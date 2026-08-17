@@ -1,0 +1,114 @@
+{
+  "schema_version": "sourcemender.live-evidence-metrics.v1",
+  "generated_at": "2026-08-17T22:41:09Z",
+  "scope": {
+    "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "time_window": "2026-08-17T18:16:41Z/2026-08-17T18:29:00Z",
+    "timezone": "UTC",
+    "brightdata_cli_version": "0.3.5",
+    "brightdata_ready": true,
+    "live_only": true,
+    "fixture_runs_included": 0
+  },
+  "discovery": {
+    "requested_candidates": 10,
+    "accepted_distinct_sources": 8,
+    "rejected_candidates": 2,
+    "acceptance_rate": 0.8,
+    "rejection_rate": 0.2,
+    "official_target_returned": false,
+    "response_fingerprint": "07ffe0f3a7cfc6f0c40709fd6a7188455f04cd9e163e46f63f4f10b195da9523"
+  },
+  "strict_collection": {
+    "live_runs": 3,
+    "passed_runs": 3,
+    "pass_rate": 1.0,
+    "records_per_run": [
+      1,
+      1,
+      1
+    ],
+    "validation_issue_count": 0,
+    "required_field_slots": 27,
+    "filled_required_field_slots": 27,
+    "required_field_completeness": 1.0,
+    "source_evidence_entries_per_run": [
+      6,
+      6,
+      6
+    ],
+    "collect_latency_ms": [
+      6874,
+      1609,
+      1611
+    ],
+    "collect_latency_mean_ms": 3364.7,
+    "collect_latency_median_ms": 1611,
+    "collect_latency_min_ms": 1609,
+    "collect_latency_max_ms": 6874,
+    "payload_fingerprints_distinct": 3,
+    "semantic_fingerprints_distinct_without_extracted_at": 1,
+    "semantically_stable_without_extracted_at": true,
+    "collector_creation_ms": 57210
+  },
+  "approval_safety": {
+    "initial_required_fields_missing": 5,
+    "heal_proposal_ms": 8024,
+    "decision": "reject",
+    "auto_approved": false,
+    "final_state": "heal_rejected",
+    "verification": {
+      "total": 14,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 4
+    }
+  },
+  "successful_heal": {
+    "contract_required_fields": 9,
+    "before_filled_fields": 5,
+    "before_missing_fields": 4,
+    "before_completeness": 0.5555555555555556,
+    "after_filled_fields": 9,
+    "after_missing_fields": 0,
+    "after_completeness": 1.0,
+    "completeness_gain_percentage_points": 44.4,
+    "fields_recovered": [
+      "submission_deadline",
+      "prize_type",
+      "hardware_prize",
+      "source_evidence"
+    ],
+    "source_evidence_entries_before": 0,
+    "source_evidence_entries_after": 6,
+    "payload_bytes_before": 322,
+    "payload_bytes_after": 1368,
+    "initial_collect_ms": 2643,
+    "heal_proposal_ms": 175593,
+    "approval_ms": 1862,
+    "recollection_ms": 2666,
+    "recovery_phase_ms": 180121,
+    "auto_approved": false,
+    "final_state": "accepted",
+    "verification": {
+      "total": 14,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "submission_deadline": "2026-08-23T23:59:00.000Z",
+    "hardware_prize": "NVIDIA DGX Spark, Apple iPad, Keychron Keyboard"
+  },
+  "post_heal_persistence": {
+    "independent_live_runs": 1,
+    "passed_runs": 1,
+    "collect_latency_ms": 1635,
+    "semantic_match_to_approval_recollection_without_extracted_at": true,
+    "verification": {
+      "total": 14,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 8
+    }
+  }
+}

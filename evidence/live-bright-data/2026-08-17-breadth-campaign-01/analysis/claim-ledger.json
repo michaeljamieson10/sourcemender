@@ -1,0 +1,84 @@
+{
+  "schema_version": "sourcemender.claim-ledger.v1",
+  "generated_for": "2026-08-17-breadth-campaign-01",
+  "claims": [
+    {
+      "id": "live-repair",
+      "status": "verified",
+      "claim": "One live collector record failed an unchanged strict contract on four missing fields; after explicit approval of a Bright Data repair proposal, the recollected record passed with those fields present.",
+      "scope": "collector c_msxk8bqf29gzigb16j on the official Into the Scrape-Verse page, 2026-08-17",
+      "evidence": [
+        "../../2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/validation-1.json",
+        "../../2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/approval.json",
+        "../../2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/validation-2.json"
+      ]
+    },
+    {
+      "id": "replay-verification",
+      "status": "verified",
+      "claim": "The accepted live repair run passed 14 of 14 stored replay checks.",
+      "numerator": 14,
+      "denominator": 14,
+      "evidence": [
+        "../../2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/verification.json"
+      ]
+    },
+    {
+      "id": "repair-output-evidence",
+      "status": "verified",
+      "claim": "The accepted document contains one record, all four previously missing fields, and six field-level source excerpts.",
+      "record_count": 1,
+      "restored_field_count": 4,
+      "source_excerpt_count": 6,
+      "evidence": [
+        "../../2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json"
+      ]
+    },
+    {
+      "id": "comment-friction",
+      "status": "verified_with_method_limits",
+      "claim": "An English keyword audit marked 907 of 5,786 unique comments as carrying an explicit friction signal, across 45 of 56 purposefully selected web-scraping videos.",
+      "numerator": 907,
+      "denominator": 5786,
+      "percentage": 15.68,
+      "limitations": [
+        "purposeful rather than random video selection",
+        "English regular-expression matcher",
+        "theme overlap",
+        "topic and friction signal rather than sentiment or causation"
+      ],
+      "evidence": [
+        "metrics.json",
+        "analyze_campaign.py"
+      ]
+    },
+    {
+      "id": "unlocker-country-device-run",
+      "status": "verified",
+      "claim": "Ten preserved country/device Web Unlocker requests for the official competition page returned HTTP 200 and the same response-body hash in this run.",
+      "numerator": 10,
+      "denominator": 10,
+      "limitations": [
+        "one public target",
+        "one campaign window",
+        "not a universal reliability or localization claim"
+      ],
+      "evidence": [
+        "metrics.json",
+        "operation-ledger.json",
+        "../scrape/competition_us_desktop.json"
+      ]
+    },
+    {
+      "id": "credit-balance",
+      "status": "unknown",
+      "claim": "Exact Bright Data credits consumed and remaining cannot be verified because the CLI token receives HTTP 403 from the balance endpoint.",
+      "credits_consumed": null,
+      "credits_remaining": null,
+      "evidence": [
+        "metrics.json",
+        "operation-ledger.json"
+      ]
+    }
+  ]
+}

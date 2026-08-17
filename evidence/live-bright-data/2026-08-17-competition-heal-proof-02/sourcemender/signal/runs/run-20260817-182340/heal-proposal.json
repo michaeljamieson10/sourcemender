@@ -1,0 +1,8 @@
+{
+  "collector_id": "c_msxk8bqf29gzigb16j",
+  "status": "awaiting_approval",
+  "next_step": "bdata scraper approve c_msxk8bqf29gzigb16j --url https://www.wemakedevs.org/hackathons/scrape-verse",
+  "response_fingerprint": "e8520b933321127de9b3cff0f50f146986fa75b1b21030a15cdc8f9126c99216",
+  "request_fingerprint": "48cfa3b8504bba67918a82675c04ebec20f24b256287954b011de8af2962832e",
+  "proposed_at": "2026-08-17T18:26:43Z"
+}

@@ -1,0 +1,92 @@
+{
+  "schema_version": "sourcemender.research-verification.v1",
+  "run_id": "run-20260817-181943",
+  "mode": "live",
+  "checks": [
+    {
+      "id": "receipt_schema",
+      "title": "The receipt declares a schema this build can read",
+      "status": "passed",
+      "detail": "sourcemender.research-receipt.v1"
+    },
+    {
+      "id": "receipt_privacy",
+      "title": "The receipt carries no secret or private path",
+      "status": "passed",
+      "detail": "no credential-shaped text and no private absolute path"
+    },
+    {
+      "id": "collect1_fingerprint",
+      "title": "The first collector payload matches its recorded hash",
+      "status": "passed",
+      "detail": "39ea77161ee77313"
+    },
+    {
+      "id": "validation1_determinism",
+      "title": "Re-validating the first payload reproduces the recorded rejection exactly",
+      "status": "passed",
+      "detail": "Failed, identical codes: RESEARCH_FIELD_MISSING"
+    },
+    {
+      "id": "heal_request_fingerprint",
+      "title": "The heal request re-derives its recorded fingerprint",
+      "status": "passed",
+      "detail": "673cf3f7c3309bef"
+    },
+    {
+      "id": "heal_response_fingerprint",
+      "title": "The proposal is anchored to the bytes Bright Data actually returned",
+      "status": "passed",
+      "detail": "5857312cb81cf2a3"
+    },
+    {
+      "id": "heal_proposal_fingerprint",
+      "title": "The heal proposal re-derives its recorded fingerprint",
+      "status": "passed",
+      "detail": "3e9f1db833eb20b2"
+    },
+    {
+      "id": "heal_proposal_answers_request",
+      "title": "The proposal answers the request that was actually sent",
+      "status": "passed",
+      "detail": "673cf3f7c3309bef"
+    },
+    {
+      "id": "approval_binding",
+      "title": "The approval names the exact proposal that was reviewed",
+      "status": "passed",
+      "detail": "3e9f1db833eb20b2 at 2026-08-17T18:20:51Z"
+    },
+    {
+      "id": "heal_round_budget",
+      "title": "The run stayed inside its repair budget",
+      "status": "passed",
+      "detail": "1 of 1 round(s)"
+    },
+    {
+      "id": "collect2_fingerprint",
+      "title": "The repaired payload matches its recorded hash",
+      "status": "skipped",
+      "detail": "this run never re-collected"
+    },
+    {
+      "id": "validation2_determinism",
+      "title": "Re-validating the repaired payload reproduces the recorded verdict exactly",
+      "status": "skipped",
+      "detail": "no stored verdict to compare against"
+    },
+    {
+      "id": "schema_stability",
+      "title": "The repaired result was judged against the same contract as the failure",
+      "status": "skipped",
+      "detail": "this run has no before/after pair"
+    },
+    {
+      "id": "document_fingerprint",
+      "title": "The accepted document matches its recorded hash",
+      "status": "skipped",
+      "detail": "no document fingerprint was recorded"
+    }
+  ],
+  "verified_at": "2026-08-17T18:21:01Z"
+}

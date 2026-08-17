@@ -1,0 +1,60 @@
+{
+  "schema_version": "sourcemender.competition-claim-ledger.v1",
+  "as_of": "2026-08-17T18:30:31Z",
+  "claims": [
+    {
+      "claim": "Bright Data found multiple public sources relevant to the Scrape-Verse query.",
+      "status": "verified_with_caveat",
+      "evidence": "8 of 10 returned candidates were accepted as usable, distinct public sources; 2 were rejected.",
+      "caveat": "The known official WeMakeDevs page was not among the eight accepted discovery results, so discovery and official-target selection must be described as separate steps."
+    },
+    {
+      "claim": "A newly generated Bright Data collector can extract a complete SourceMender hardware-grade record from the official event page.",
+      "status": "verified",
+      "evidence": "Three independent live runs passed; all 27 required-field slots were filled and all three runs contained six source-evidence excerpts."
+    },
+    {
+      "claim": "The collected business data was stable across repeated live runs.",
+      "status": "verified_with_caveat",
+      "evidence": "The three raw payload hashes differed, but the semantic fingerprint was identical after excluding the expected per-run extracted_at timestamp.",
+      "caveat": "This is a three-run short-window test against one page, not a general reliability percentage."
+    },
+    {
+      "claim": "SourceMender blocked incomplete Bright Data output instead of passing it downstream.",
+      "status": "verified",
+      "evidence": "After the contract was tightened from five to nine required fields, the live run failed with exit code 4 and named submission_deadline, prize_type, hardware_prize, and source_evidence."
+    },
+    {
+      "claim": "Bright Data repaired the isolated collector after SourceMender named the missing fields.",
+      "status": "verified_with_caveat",
+      "evidence": "Completeness rose from 5/9 to 9/9 required fields after one Bright Data heal, explicit approval, and live re-collection; all 14 verification checks passed.",
+      "caveat": "This is one controlled contract-change experiment on one newly created collector. Do not say that every repair will succeed."
+    },
+    {
+      "claim": "The repaired collector remained valid after approval.",
+      "status": "verified",
+      "evidence": "A separate post-heal Bright Data run passed in 1.635 seconds and matched the approved re-collection semantically after excluding extracted_at."
+    },
+    {
+      "claim": "SourceMender made the data cleaner by 44.4 percentage points.",
+      "status": "verified_with_required_wording",
+      "evidence": "Required-field completeness for the one controlled record improved from 55.6% (5/9) to 100% (9/9).",
+      "caveat": "Always say required-field completeness for this controlled record; do not present 44.4 points as a general data-quality uplift."
+    },
+    {
+      "claim": "SourceMender uses 13 verification checks.",
+      "status": "do_not_use",
+      "evidence": "The current live evidence contains 14 verification checks, and the successful heal passed all 14."
+    },
+    {
+      "claim": "SourceMender always heals broken scrapers or is 100% reliable.",
+      "status": "unsupported",
+      "evidence": "The run set contains one rejected proposal and one successful heal; it does not support an always/100% claim."
+    },
+    {
+      "claim": "The workflow is proven at production scale.",
+      "status": "unsupported",
+      "evidence": "The live verification covers one public page, three strict repeated collections, one successful heal, and one persistence run."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "collector_id": "c_msxk8bqf29gzigb16j",
+  "contract_id": "opportunity-hardware-grade",
+  "failing_fields": [
+    "submission_deadline",
+    "prize_type",
+    "hardware_prize",
+    "source_evidence"
+  ],
+  "issue_codes": [
+    "RESEARCH_FIELD_MISSING",
+    "RESEARCH_SOURCE_EVIDENCE_MISSING"
+  ],
+  "prompt": "The scraper output is incomplete. Recover these fields for every record, using the values visible on the page: submission_deadline (the submission deadline as an RFC 3339 UTC timestamp); prize_type (hardware, cash, credits, or mixed); hardware_prize (the exact physical hardware awarded, by name and model); source_evidence (a list of objects, one per extracted field, each with field, source_url, and source_excerpt). Keep every field that already works exactly as it is, keep the existing output field names, and do not remove fields from the schema.",
+  "verify_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+  "requested_at": "2026-08-17T18:23:47Z"
+}

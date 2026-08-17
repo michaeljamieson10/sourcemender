@@ -1,0 +1,52 @@
+{
+  "schema_version": "sourcemender.brightdata-breadth-campaign.v1",
+  "date": "2026-08-17",
+  "purpose": "Spend the available hackathon scraper-point allowance on reproducible experiments that clarify where Bright Data creates useful public-web data and where SourceMender's validation boundary matters.",
+  "budget_note": "The user reports 5000 scraper points available and approximately 20 previously used. The CLI balance endpoint returns HTTP 403 for this token, so this campaign records operations and returned records but does not invent a remaining-balance number.",
+  "preservation": {
+    "existing_media_immutable": true,
+    "existing_evidence_immutable": true,
+    "outputs_are_new": true,
+    "fable_paused_until_analysis_complete": true
+  },
+  "experiments": [
+    {
+      "id": "discovery-recall",
+      "question": "How strongly do query and intent wording affect discovery of authoritative sources?",
+      "method": "Run multiple independently worded AI discoveries with content and compare source recall, duplication, domains, and official-source coverage."
+    },
+    {
+      "id": "serp-surface",
+      "question": "What does ordinary web, news, image, and video-adjacent search reveal that AI discovery misses?",
+      "method": "Preserve localized and device-varied SERP results for sponsor, product, data-quality, and competition queries."
+    },
+    {
+      "id": "unlocker-resilience",
+      "question": "Can Bright Data retrieve useful content across varied public-page formats and access conditions?",
+      "method": "Scrape a curated multi-domain corpus in markdown or JSON, including selected mobile and country variants, and measure success, latency, and content yield."
+    },
+    {
+      "id": "structured-pipelines",
+      "question": "Which ready-made structured pipelines can supply evidence or audience insight for the film?",
+      "method": "Exercise relevant public datasets such as YouTube comments/videos, Reddit posts, GitHub files, news, product, and company surfaces where valid public targets are available."
+    },
+    {
+      "id": "browser-dynamic",
+      "question": "Can the browser surface expose dynamic text, interaction structure, and network activity not obvious in a plain fetch?",
+      "method": "Capture a new browser snapshot, screenshot, content response, and network log for the official competition page."
+    },
+    {
+      "id": "custom-scraper-contracts",
+      "question": "Can plain-language collectors produce repeatable structured records across distinct public-web use cases, and can reviewed repairs recover contract drift?",
+      "method": "Create isolated collectors, run repeated collections, validate field presence, propose bounded repairs only for observed failures, require explicit approval, and preserve every receipt."
+    }
+  ],
+  "claim_rules": [
+    "Report observed counts and denominators.",
+    "Separate discovery from known-target selection.",
+    "Separate transport success from data completeness.",
+    "Never generalize a repair result beyond its observed collector and pages.",
+    "Never call a reviewed repair autonomous.",
+    "Do not infer point usage when the balance endpoint is unavailable."
+  ]
+}

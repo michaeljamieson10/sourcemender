@@ -1,0 +1,79 @@
+{
+  "schema_version": "sourcemender.research-run.v1",
+  "run_id": "run-20260817-182340",
+  "contract_id": "opportunity-hardware-grade",
+  "collector_id": "c_msxk8bqf29gzigb16j",
+  "source_url_fingerprint": "d6d1c531d8e83fb6c2a9b1cefba46fd1063123ee5809db86cc9ab48b2f2cc53d",
+  "source_origin": "www.wemakedevs.org/hackathons",
+  "state": "accepted",
+  "heal_rounds": 1,
+  "max_heal_rounds": 1,
+  "fixture_mode": false,
+  "events": [
+    {
+      "sequence": 0,
+      "state": "collected",
+      "at": "2026-08-17T18:23:42Z",
+      "detail": "322 bytes returned",
+      "fingerprint": "9b424f9f91a3e8fedba95bece19406be4471f870325e58a6562cfeb83fc5ae93"
+    },
+    {
+      "sequence": 1,
+      "state": "validation_failed",
+      "at": "2026-08-17T18:23:42Z",
+      "detail": "rejected against contract `opportunity-hardware-grade`: RESEARCH_FIELD_MISSING x3, RESEARCH_SOURCE_EVIDENCE_MISSING x1",
+      "fingerprint": "9b424f9f91a3e8fedba95bece19406be4471f870325e58a6562cfeb83fc5ae93"
+    },
+    {
+      "sequence": 2,
+      "state": "heal_requested",
+      "at": "2026-08-17T18:23:47Z",
+      "detail": "requested repair of 4 field(s)",
+      "fingerprint": "48cfa3b8504bba67918a82675c04ebec20f24b256287954b011de8af2962832e"
+    },
+    {
+      "sequence": 3,
+      "state": "heal_proposed",
+      "at": "2026-08-17T18:26:43Z",
+      "detail": "Bright Data reported status awaiting_approval",
+      "fingerprint": "7e5e2cf52db7e79cc546735e98a086892c21f3b216f820c2ce4c7dfa0b4903ed"
+    },
+    {
+      "sequence": 4,
+      "state": "awaiting_approval",
+      "at": "2026-08-17T18:26:43Z",
+      "detail": "stopped for explicit approval",
+      "fingerprint": "7e5e2cf52db7e79cc546735e98a086892c21f3b216f820c2ce4c7dfa0b4903ed"
+    },
+    {
+      "sequence": 5,
+      "state": "heal_approved",
+      "at": "2026-08-17T18:26:57Z",
+      "detail": "operator approved the proposed repair",
+      "fingerprint": "7e5e2cf52db7e79cc546735e98a086892c21f3b216f820c2ce4c7dfa0b4903ed"
+    },
+    {
+      "sequence": 6,
+      "state": "recollected",
+      "at": "2026-08-17T18:27:01Z",
+      "detail": "1368 bytes returned",
+      "fingerprint": "be84370c99c4f30fdf55e734f7ccf5825cea3a95b611e9adb9250d8364639f5c"
+    },
+    {
+      "sequence": 7,
+      "state": "validated",
+      "at": "2026-08-17T18:27:01Z",
+      "detail": "1 record(s) satisfied contract `opportunity-hardware-grade`",
+      "fingerprint": "be84370c99c4f30fdf55e734f7ccf5825cea3a95b611e9adb9250d8364639f5c"
+    },
+    {
+      "sequence": 8,
+      "state": "accepted",
+      "at": "2026-08-17T18:27:01Z",
+      "detail": "document accepted as canonical",
+      "fingerprint": "0e4614f8953270b2b9a5212a08e5d78e5b8166683f2d5390c2039248fdc10827"
+    }
+  ],
+  "created_at": "2026-08-17T18:23:40Z",
+  "updated_at": "2026-08-17T18:27:01Z"
+}

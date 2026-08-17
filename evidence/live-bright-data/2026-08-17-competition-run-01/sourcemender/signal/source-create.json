@@ -1,0 +1,13 @@
+{
+  "brightdata_binary_source": "npx",
+  "collector_id": "c_msxk2k7r10wva5ifje",
+  "contract_id": "opportunity-hardware-grade",
+  "created_at": "2026-08-17T18:17:47Z",
+  "description": "For each hackathon or developer competition listed on the page, extract: title; organizer; event_url; source_url; extracted_at (RFC 3339 UTC); prize_type (hardware, cash, credits, or mixed); hardware_prize (exact name and model); submission_deadline (RFC 3339 UTC); source_evidence (list of {field, source_url, source_excerpt}). Return one object per event.",
+  "elapsed_ms": 57210,
+  "mode": "live",
+  "response_fingerprint": "3e17b12e25f46932aa7b875c59f290140f3c8992803ad628a516afbf700efde1",
+  "schema_version": "sourcemender.signal-source-create.v1",
+  "scraper_name": "sourcemender-competition-20260817",
+  "source_origin": "www.wemakedevs.org/hackathons"
+}

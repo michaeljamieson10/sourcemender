@@ -1,0 +1,10 @@
+{
+  "schema_version": "sourcemender.research-validation.v1",
+  "contract_id": "opportunity-hardware-grade",
+  "status": "passed",
+  "record_count": 1,
+  "payload_bytes": 1368,
+  "payload_fingerprint": "b45156f199fdb906aa9d35002b5decd0ab69a53edb8599f06e273dc0878383bb",
+  "issues": [],
+  "validated_at": "2026-08-17T18:27:20Z"
+}

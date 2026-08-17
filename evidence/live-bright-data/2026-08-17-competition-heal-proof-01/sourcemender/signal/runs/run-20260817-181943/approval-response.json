@@ -1,0 +1,1 @@
+{"collector_id":"c_msxk53s117pg9m11j2","status":"rejected","completed_steps":["planner","control_preview_runner","step_advance","user_approval"],"prompt":"","view_url":"https://brightdata.com/cp/scrapers/c_msxk53s117pg9m11j2","next_step":"bdata scraper run c_msxk53s117pg9m11j2 https://www.wemakedevs.org/hackathons/scrape-verse"}

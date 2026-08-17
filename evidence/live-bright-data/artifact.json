@@ -1,0 +1,320 @@
+{
+  "surface": "report",
+  "manifest": {
+    "version": 1,
+    "surface": "report",
+    "title": "Bright Data Live Verification",
+    "description": "Competition-safe evidence for SourceMender's Bright Data collection, validation, repair, approval, and verification workflow.",
+    "generatedAt": "2026-08-17T18:30:31Z",
+    "charts": [
+      {
+        "id": "completeness_chart",
+        "title": "Required-field completeness before and after repair",
+        "subtitle": "One controlled record; nine required fields; August 17, 2026",
+        "showDescription": true,
+        "type": "bar",
+        "dataset": "completeness_comparison",
+        "sourceId": "completeness_sql",
+        "encodings": {
+          "x": {
+            "field": "stage",
+            "type": "ordinal",
+            "label": "Collection stage"
+          },
+          "y": {
+            "field": "completeness_rate",
+            "type": "quantitative",
+            "format": "percent",
+            "label": "Required-field completeness"
+          },
+          "tooltip": [
+            {
+              "field": "filled_fields",
+              "type": "quantitative",
+              "label": "Fields filled"
+            },
+            {
+              "field": "required_fields",
+              "type": "quantitative",
+              "label": "Fields required"
+            }
+          ]
+        },
+        "valueFormat": "percent",
+        "layout": "full",
+        "maxRows": 2
+      }
+    ],
+    "tables": [
+      {
+        "id": "repair_audit_table",
+        "title": "Repair audit details",
+        "subtitle": "One controlled record; same collector and hardware-grade contract",
+        "showDescription": true,
+        "dataset": "repair_audit",
+        "defaultSort": {
+          "field": "measure",
+          "direction": "asc"
+        },
+        "density": "spacious",
+        "sourceId": "repair_audit_sql",
+        "layout": "full",
+        "columns": [
+          {
+            "field": "measure",
+            "label": "Measure"
+          },
+          {
+            "field": "before",
+            "label": "Before"
+          },
+          {
+            "field": "after",
+            "label": "After"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "id": "metrics",
+        "label": "Recomputed live evidence metrics",
+        "path": "evidence/live-bright-data/metrics.json"
+      },
+      {
+        "id": "claims",
+        "label": "Competition claim ledger",
+        "path": "evidence/live-bright-data/claims.json"
+      },
+      {
+        "id": "completeness_sql",
+        "label": "Required-field completeness chart query",
+        "path": "evidence/live-bright-data/report_source.sql"
+      },
+      {
+        "id": "repair_audit_sql",
+        "label": "Repair audit query",
+        "path": "evidence/live-bright-data/before_after.sql"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "report_title",
+        "type": "markdown",
+        "body": "# Bright Data Live Verification",
+        "layout": "full"
+      },
+      {
+        "id": "executive_summary",
+        "type": "markdown",
+        "body": "## Executive Summary\n\n- **The core workflow is now backed by live evidence.** Three independent strict Bright Data collections passed with all 27 required-field slots filled and zero validation issues.\n- **The self-healing claim succeeded in one controlled contract-change test.** Required-field completeness improved from 5/9 to 9/9 (+44.4 percentage points) after one Bright Data heal, explicit human approval, and a fresh re-collection.\n- **The evidence chain is internally consistent.** The successful heal passed all 14 current verification checks, and a separate follow-up collection remained valid in 1.635 seconds.\n- **The claims must remain scoped.** This is one page and one successful repair experiment; it does not establish an always-heals rate, production scale, or a universal 44.4-point uplift.",
+        "layout": "full",
+        "sourceId": "metrics"
+      },
+      {
+        "id": "measurement_definition",
+        "type": "markdown",
+        "body": "## What was measured\n\nThe unit of analysis is one public-event record collected from the official WeMakeDevs Scrape-Verse page. The strict contract requires nine populated fields: event identity, organizer, event and source URLs, extraction time, submission deadline, prize type, named hardware prize, and source evidence. All runs occurred between 18:16 and 18:29 UTC on August 17, 2026 through Bright Data CLI 0.3.5; fixture runs were excluded. Semantic stability comparisons remove only `extracted_at`, which must change on every fresh run, while preserving every raw payload and hash.",
+        "layout": "full",
+        "sourceId": "metrics"
+      },
+      {
+        "id": "bright_data_role",
+        "type": "markdown",
+        "body": "## Bright Data supplies the changing web layer; SourceMender supplies the evidence gate\n\nBright Data performed three distinct jobs: it discovered candidate public sources, generated collectors from natural-language field requirements, and repaired a collector when the product contract changed. SourceMender then made the result safe to use by validating the exact returned bytes, naming failures, stopping for approval, re-collecting, and re-deriving every stored fingerprint. Discovery returned eight usable sources from ten candidates, but not the known official page; the operator therefore selected the official target separately rather than pretending discovery found it.",
+        "layout": "full",
+        "sourceId": "metrics"
+      },
+      {
+        "id": "repair_finding",
+        "type": "markdown",
+        "body": "## The controlled repair recovered exactly the missing product fields\n\nThe baseline collector still returned title, organizer, event URL, source URL, and extraction time after the contract tightened. SourceMender rejected the record because deadline, prize type, named hardware, and source evidence were absent. Bright Data proposed those four additions in 175.593 seconds. After explicit approval, the fresh result contained all nine required fields and six field-level evidence excerpts; validation found zero issues. The repair phases—proposal, approval, and proof re-collection—took 180.121 seconds of measured process time.",
+        "layout": "full",
+        "sourceId": "metrics"
+      },
+      {
+        "id": "before_after_block",
+        "type": "chart",
+        "chartId": "completeness_chart",
+        "layout": "full"
+      },
+      {
+        "id": "repair_audit_block",
+        "type": "table",
+        "tableId": "repair_audit_table",
+        "layout": "full"
+      },
+      {
+        "id": "competition_wording",
+        "type": "markdown",
+        "body": "## Competition-safe wording for Fable\n\nUse: **“Bright Data extracts and repairs the web collector; SourceMender tests the returned evidence before anything ships.”** The strongest numeric sentence is: **“In our live contract-change test, SourceMender caught four missing fields; after one reviewed Bright Data repair, completeness rose from 5/9 to 9/9 and all 14 integrity checks passed.”** Do not say “13 checks,” “always heals,” “100% reliable,” “production scale,” or imply that discovery returned the official page.",
+        "layout": "full",
+        "sourceId": "claims"
+      },
+      {
+        "id": "recommended_next_steps",
+        "type": "markdown",
+        "body": "## Recommended next steps\n\n1. Let Fable build the story around the verified sequence: public web changes → Bright Data collects → SourceMender rejects four missing fields → Bright Data repairs → a human approves → SourceMender re-collects and verifies.\n2. Show the exact 5/9 → 9/9 completeness change and 14/14 verification result, with “one controlled live test” visible nearby.\n3. Preserve the rejected proposal as a safety beat: SourceMender can stop and decline a candidate rather than applying every AI-generated change.\n4. Keep all current media authoritative; any Fable output should be a new candidate that references, rather than replaces, this evidence.",
+        "layout": "full"
+      },
+      {
+        "id": "further_questions",
+        "type": "markdown",
+        "body": "## Further questions\n\n- Does the same repair pattern hold across several unrelated page layouts and contracts?\n- How often does discovery return the authoritative first-party page rather than secondary sources?\n- What repair-success and latency distribution appears over ten or more controlled failures?\n- Which of the six evidence excerpts should be shown in the competition video without making the slide too dense?",
+        "layout": "full"
+      },
+      {
+        "id": "caveats",
+        "type": "markdown",
+        "body": "## Caveats and assumptions\n\nThe experiment covers one public page, three repeated strict collections, one rejected proposal, one successful repair, and one post-heal persistence run. Percentages are descriptive of this bounded sample, not population estimates. The 44.4-point gain is required-field completeness for one record. Collection latency includes a 6.874-second first run and two later runs near 1.61 seconds; the median is more representative of the short repeated set than the mean. The official page was an operator-selected source, not a discovery hit.",
+        "layout": "full",
+        "sourceId": "metrics"
+      }
+    ]
+  },
+  "snapshot": {
+    "version": 1,
+    "generatedAt": "2026-08-17T18:30:31Z",
+    "status": "ready",
+    "datasets": {
+      "live_flow": [
+        {
+          "step": 1,
+          "stage": "Discovery",
+          "measured_result": "8/10 accepted; 2 rejected",
+          "latency_seconds": null,
+          "meaning": "Bright Data broadened the source set; SourceMender filtered unusable or duplicate candidates."
+        },
+        {
+          "step": 2,
+          "stage": "Strict collector creation",
+          "measured_result": "Created in 57.210 s",
+          "latency_seconds": 57.21,
+          "meaning": "Bright Data generated a collector from the nine-field contract brief."
+        },
+        {
+          "step": 3,
+          "stage": "Repeated strict collection",
+          "measured_result": "3/3 passed; median 1.611 s",
+          "latency_seconds": 1.611,
+          "meaning": "Median latency; business values were stable after excluding extracted_at."
+        },
+        {
+          "step": 4,
+          "stage": "Contract-drift collection",
+          "measured_result": "5/9 fields; exit code 4",
+          "latency_seconds": 2.643,
+          "meaning": "Incomplete data was blocked before downstream use."
+        },
+        {
+          "step": 5,
+          "stage": "Bright Data heal proposal",
+          "measured_result": "Proposal in 175.593 s; approval required",
+          "latency_seconds": 175.593,
+          "meaning": "The repair named only the four fields that failed."
+        },
+        {
+          "step": 6,
+          "stage": "Approved proof re-collection",
+          "measured_result": "9/9 fields; 6 excerpts; 0 issues",
+          "latency_seconds": 2.666,
+          "meaning": "The reviewed repair produced a fresh contract-valid record."
+        },
+        {
+          "step": 7,
+          "stage": "Evidence verification",
+          "measured_result": "14/14 checks passed",
+          "latency_seconds": null,
+          "meaning": "Fingerprints, approval binding, determinism, and schema stability re-derived successfully."
+        },
+        {
+          "step": 8,
+          "stage": "Independent persistence run",
+          "measured_result": "Passed in 1.635 s; semantic match",
+          "latency_seconds": 1.635,
+          "meaning": "The saved remote collector remained valid after the approval transaction."
+        }
+      ],
+      "repair_audit": [
+        {
+          "measure": "Source-evidence excerpts",
+          "before": "0",
+          "after": "6"
+        },
+        {
+          "measure": "Validation issues",
+          "before": "4",
+          "after": "0"
+        },
+        {
+          "measure": "Integrity checks passed",
+          "before": "Not yet applicable",
+          "after": "14 of 14"
+        }
+      ],
+      "completeness_comparison": [
+        {
+          "stage": "Before repair",
+          "completeness_rate": 0.5555555556,
+          "filled_fields": 5,
+          "required_fields": 9
+        },
+        {
+          "stage": "After repair",
+          "completeness_rate": 1.0,
+          "filled_fields": 9,
+          "required_fields": 9
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "id": "metrics",
+      "label": "Recomputed live evidence metrics",
+      "path": "evidence/live-bright-data/metrics.json"
+    },
+    {
+      "id": "analysis_script",
+      "label": "Live evidence metric computation",
+      "path": "evidence/live-bright-data/analyze_evidence.py"
+    },
+    {
+      "id": "completeness_sql",
+      "label": "Required-field completeness chart query",
+      "path": "evidence/live-bright-data/report_source.sql",
+      "query": {
+        "engine": "SQLite",
+        "sql": "WITH completeness_comparison(stage_order, stage, filled_fields, required_fields) AS (VALUES (1, 'Before repair', 5, 9), (2, 'After repair', 9, 9)) SELECT stage, CAST(filled_fields AS REAL) / required_fields AS completeness_rate, filled_fields, required_fields FROM completeness_comparison ORDER BY stage_order;",
+        "description": "Materializes the reviewed before/after completeness values recomputed from preserved live evidence.",
+        "language": "sql",
+        "executed_at": "2026-08-17T18:30:31Z",
+        "filters": [
+          "One controlled record",
+          "Nine hardware-grade required fields",
+          "Before and after the approved repair"
+        ],
+        "metric_definitions": [
+          "Required-field completeness = populated required fields divided by nine required fields."
+        ]
+      }
+    },
+    {
+      "id": "repair_audit_sql",
+      "label": "Repair audit query",
+      "path": "evidence/live-bright-data/before_after.sql",
+      "query": {
+        "engine": "SQLite",
+        "sql": "WITH repair_audit(measure, before_value, after_value) AS (VALUES ('Source-evidence excerpts', '0', '6'), ('Validation issues', '4', '0'), ('Integrity checks passed', 'Not yet applicable', '14 of 14')) SELECT measure, before_value AS before, after_value AS after FROM repair_audit ORDER BY measure;",
+        "description": "Materializes exact audit values from the successful live heal.",
+        "language": "sql",
+        "executed_at": "2026-08-17T18:30:31Z"
+      }
+    },
+    {
+      "id": "claims",
+      "label": "Competition claim ledger",
+      "path": "evidence/live-bright-data/claims.json"
+    }
+  ]
+}

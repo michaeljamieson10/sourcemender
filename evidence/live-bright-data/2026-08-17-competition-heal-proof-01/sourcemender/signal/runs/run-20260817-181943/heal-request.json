@@ -1,0 +1,17 @@
+{
+  "collector_id": "c_msxk53s117pg9m11j2",
+  "contract_id": "opportunity-baseline",
+  "failing_fields": [
+    "title",
+    "organizer",
+    "event_url",
+    "source_url",
+    "extracted_at"
+  ],
+  "issue_codes": [
+    "RESEARCH_FIELD_MISSING"
+  ],
+  "prompt": "The scraper output is incomplete. Recover these fields for every record, using the values visible on the page: title (the name of the event or announcement); organizer (the organization running it); event_url (the canonical event page URL); source_url (the URL the data was read from); extracted_at (the extraction time as an RFC 3339 UTC timestamp). Keep every field that already works exactly as it is, keep the existing output field names, and do not remove fields from the schema.",
+  "verify_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+  "requested_at": "2026-08-17T18:19:59Z"
+}

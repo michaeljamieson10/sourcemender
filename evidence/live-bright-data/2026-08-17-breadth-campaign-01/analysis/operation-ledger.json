@@ -1,0 +1,126 @@
+{
+  "schema_version": "sourcemender.brightdata-operation-ledger.v1",
+  "date": "2026-08-17",
+  "accounting": {
+    "balance_command": "brightdata budget --json",
+    "result": "HTTP 403: token lacks permission",
+    "credits_consumed": null,
+    "credits_remaining": null,
+    "interpretation": "Operation and returned-record counts are auditable; credit accounting is not available to this CLI token."
+  },
+  "command_validation_failures": [
+    {
+      "surface": "discover",
+      "attempt": "--num-results 25",
+      "result": "rejected because the CLI maximum is 20",
+      "network_collection_started": false
+    },
+    {
+      "surface": "search",
+      "attempt": "--format json",
+      "result": "rejected because search uses --json rather than --format",
+      "network_collection_started": false
+    }
+  ],
+  "observed_transport_or_api_failures": [
+    {
+      "surface": "SERP Google",
+      "label": "brightdata_docs_google",
+      "result": "selector #main timed out after 30 seconds"
+    },
+    {
+      "surface": "SERP Google",
+      "label": "popular_selenium",
+      "result": "redirect location rejected"
+    },
+    {
+      "surface": "SERP Google",
+      "label": "popular_scrapy",
+      "result": "redirect location rejected"
+    }
+  ],
+  "successful_serp_retries": [
+    {
+      "label": "brightdata_docs_bing_retry",
+      "duration_ms": 46028
+    },
+    {
+      "label": "popular_selenium_bing",
+      "duration_ms": 50825
+    },
+    {
+      "label": "popular_scrapy_bing",
+      "duration_ms": 51299
+    }
+  ],
+  "competition_unlocker_variants": [
+    {
+      "country": "us",
+      "device": "desktop",
+      "duration_ms": 1003
+    },
+    {
+      "country": "de",
+      "device": "mobile",
+      "duration_ms": 6864
+    },
+    {
+      "country": "gb",
+      "device": "desktop",
+      "duration_ms": 1198
+    },
+    {
+      "country": "in",
+      "device": "mobile",
+      "duration_ms": 4185
+    },
+    {
+      "country": "jp",
+      "device": "desktop",
+      "duration_ms": 1298
+    },
+    {
+      "country": "br",
+      "device": "mobile",
+      "duration_ms": 4150
+    },
+    {
+      "country": "ca",
+      "device": "desktop",
+      "duration_ms": 919
+    },
+    {
+      "country": "au",
+      "device": "mobile",
+      "duration_ms": 2930
+    },
+    {
+      "country": "fr",
+      "device": "desktop",
+      "duration_ms": 4919
+    },
+    {
+      "country": "sg",
+      "device": "mobile",
+      "duration_ms": 3229
+    }
+  ],
+  "browser_capture": {
+    "session": "sourcemender-campaign",
+    "page": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "artifacts": [
+      "browser/open.json",
+      "browser/snapshot.json",
+      "browser/network.json",
+      "browser/text.json",
+      "browser/html.json",
+      "browser/competition-fullpage.png"
+    ]
+  },
+  "preservation": {
+    "raw_social_files_are_local_only": true,
+    "raw_social_file_pattern": "evidence/**/*.local.json",
+    "existing_media_or_generated_assets_changed": false,
+    "fable_generation_state": "paused"
+  }
+}

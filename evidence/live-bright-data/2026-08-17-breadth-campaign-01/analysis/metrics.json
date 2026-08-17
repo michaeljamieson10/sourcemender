@@ -1,0 +1,184 @@
+{
+  "browser_api": {
+    "full_page_screenshot_bytes": 4284,
+    "full_page_screenshot_present": true,
+    "network_requests_observed": 34,
+    "snapshot_reference_count": 34
+  },
+  "campaign": "2026-08-17-breadth-campaign-01",
+  "comments": {
+    "comments_with_text": 5785,
+    "distinct_videos": 56,
+    "duplicate_records": 0,
+    "friction_signal_comments": 907,
+    "friction_signal_share_pct": 15.68,
+    "likes_across_unique_comments": 13251,
+    "malformed_files": [],
+    "records_by_source_file": {
+      "advanced_scraping_comments_raw.local.json": 50,
+      "ai_scraping_agent_comments_raw.local.json": 86,
+      "beautifulsoup_2026_comments_raw.local.json": 3,
+      "beautifulsoup_requests_comments_raw.local.json": 63,
+      "beautifulsoup_series_comments_raw.local.json": 271,
+      "beautifulsoup_tutorial_comments_raw.local.json": 132,
+      "beginner_advice_comments_raw.local.json": 9,
+      "beginner_live_comments_raw.local.json": 7,
+      "brightdata_flowise_comments_raw.local.json": 35,
+      "brightdata_ide_comments_raw.local.json": 2,
+      "brightdata_unlocker_5min_comments_raw.local.json": 53,
+      "brightdata_webinar_comments_raw.local.json": 1,
+      "brightdata_xpander_comments_raw.local.json": 18,
+      "browserbase_ai_scraping_comments_raw.local.json": 25,
+      "cloud_scraping_easy_comments_raw.local.json": 27,
+      "codecademy_beginner_comments_raw.local.json": 10,
+      "codewithharry_scraping_comments_raw.local.json": 244,
+      "complete_guide_2026_comments_raw.local.json": 3,
+      "comprehensive_scraping_comments_raw.local.json": 92,
+      "corey_beautifulsoup_comments_raw.local.json": 500,
+      "easy_beautifulsoup_comments_raw.local.json": 30,
+      "ecommerce_puppeteer_comments_raw.local.json": 16,
+      "end_to_end_beautifulsoup_comments_raw.local.json": 19,
+      "freecodecamp_crash_comments_raw.local.json": 500,
+      "getting_started_comments_raw.local.json": 3,
+      "hindi_beautifulsoup_comments_raw.local.json": 500,
+      "hindi_great_learning_comments_raw.local.json": 42,
+      "million_dollar_101_comments_raw.local.json": 223,
+      "million_dollar_project_comments_raw.local.json": 27,
+      "million_dollar_saas_comments_raw.local.json": 43,
+      "node_scraper_app_comments_raw.local.json": 6,
+      "official_scraper_studio_comments_raw.local.json": 1,
+      "playwright_beginners_2026_comments_raw.local.json": 6,
+      "playwright_captcha_comments_raw.local.json": 96,
+      "playwright_crash_course_comments_raw.local.json": 8,
+      "playwright_python_intro_comments_raw.local.json": 52,
+      "python_ai_scraper_comments_raw.local.json": 233,
+      "python_scraping_all_you_need_comments_raw.local.json": 192,
+      "real_website_python_comments_raw.local.json": 426,
+      "requests_tutorial_comments_raw.local.json": 423,
+      "scrape_99_percent_comments_raw.local.json": 61,
+      "scrape_verse_launch_comments_raw.local.json": 3,
+      "scraping_speed_comments_raw.local.json": 3,
+      "scrapy_2026_comments_raw.local.json": 2,
+      "scrapy_playwright_dynamic_comments_raw.local.json": 24,
+      "scrapy_splash_dynamic_comments_raw.local.json": 13,
+      "scrapy_tutorial_comments_raw.local.json": 77,
+      "selenium_course_comments_raw.local.json": 340,
+      "sentdex_scraping_comments_raw.local.json": 185,
+      "step_by_step_scraping_comments_raw.local.json": 3,
+      "stop_selenium_playwright_comments_raw.local.json": 70,
+      "third_party_scraper_review_comments_raw.local.json": 4,
+      "traversy_node_cheerio_comments_raw.local.json": 228,
+      "traversy_python_intro_comments_raw.local.json": 213,
+      "traversy_ultimate_comments_raw.local.json": 70,
+      "undetectable_playwright_comments_raw.local.json": 13
+    },
+    "requested_record_ceiling": 28000,
+    "returned_records": 5786,
+    "source_files": 56,
+    "theme_method": {
+      "interpretation": "topic/friction signal, not sentiment or causal proof",
+      "kind": "case-insensitive regular-expression match",
+      "language_limit": "patterns are English; non-English and code-only comments can be undercounted",
+      "overlap": "a comment may match more than one theme",
+      "sampling_limit": "videos were purposefully selected around web-scraping workflows, not randomly sampled from all developers"
+    },
+    "themes": {
+      "access_and_anti_bot": {
+        "comments": 119,
+        "friction_comments": 83,
+        "likes_on_matching_comments": 653,
+        "share_of_unique_comments_pct": 2.06,
+        "videos": 32
+      },
+      "business_and_monitoring": {
+        "comments": 234,
+        "friction_comments": 58,
+        "likes_on_matching_comments": 1095,
+        "share_of_unique_comments_pct": 4.04,
+        "videos": 34
+      },
+      "data_shape_and_quality": {
+        "comments": 295,
+        "friction_comments": 121,
+        "likes_on_matching_comments": 258,
+        "share_of_unique_comments_pct": 5.1,
+        "videos": 35
+      },
+      "dynamic_pages_and_browsers": {
+        "comments": 345,
+        "friction_comments": 84,
+        "likes_on_matching_comments": 2040,
+        "share_of_unique_comments_pct": 5.96,
+        "videos": 42
+      },
+      "maintenance_and_page_change": {
+        "comments": 78,
+        "friction_comments": 43,
+        "likes_on_matching_comments": 187,
+        "share_of_unique_comments_pct": 1.35,
+        "videos": 22
+      },
+      "speed_scale_and_limits": {
+        "comments": 59,
+        "friction_comments": 18,
+        "likes_on_matching_comments": 302,
+        "share_of_unique_comments_pct": 1.02,
+        "videos": 23
+      }
+    },
+    "unique_comments": 5786,
+    "videos_with_friction_signals": 45
+  },
+  "credit_accounting": {
+    "balance_endpoint_status": 403,
+    "claim_rule": "Report operations and returned records; do not equate them to credits without account billing data.",
+    "exact_credits_consumed": null,
+    "exact_credits_remaining": null
+  },
+  "discovery": {
+    "completed_runs": 12,
+    "runs": 12,
+    "totals": {
+      "candidate_results": 680,
+      "duration_seconds": 583,
+      "extracted": 0,
+      "queries": 60,
+      "raw_results": 240,
+      "reranked": 240,
+      "unlocked": 198
+    },
+    "unique_result_domains": 141,
+    "unique_result_urls": 238
+  },
+  "generated_at": "2026-08-17T22:41:09.819978+00:00",
+  "search": {
+    "malformed_files": [],
+    "organic_results": 178,
+    "successful_output_files": 23,
+    "unique_organic_urls": 155
+  },
+  "structured_pipelines": {
+    "comments_declared_by_video_metadata": 3093,
+    "other_pipeline_files": 6,
+    "other_pipeline_records": 6,
+    "video_metadata_files": 10,
+    "video_metadata_records": 10,
+    "views_declared_by_video_metadata": 4288771
+  },
+  "web_unlocker": {
+    "body_bytes": {
+      "max": 412068,
+      "min": 137536,
+      "total": 4770817
+    },
+    "competition_body_sha256_counts": {
+      "9efc1adca0f026ee365a0cf28c7ccd44809ad1ceec8e9d07b5f97b7a0dcd30f0": 10
+    },
+    "competition_unique_body_hashes": 1,
+    "competition_variant_count": 10,
+    "requests_with_output": 14,
+    "status_counts": {
+      "200": 14
+    }
+  }
+}

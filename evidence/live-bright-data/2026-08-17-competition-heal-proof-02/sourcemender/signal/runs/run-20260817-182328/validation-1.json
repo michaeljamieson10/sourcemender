@@ -1,0 +1,10 @@
+{
+  "schema_version": "sourcemender.research-validation.v1",
+  "contract_id": "opportunity-baseline",
+  "status": "passed",
+  "record_count": 1,
+  "payload_bytes": 322,
+  "payload_fingerprint": "a989bbaa0d6bf98443550c029a603066d3090b96093340c66002fa460796007d",
+  "issues": [],
+  "validated_at": "2026-08-17T18:23:29Z"
+}

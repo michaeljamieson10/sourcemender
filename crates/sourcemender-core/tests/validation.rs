@@ -119,6 +119,34 @@ fn a_collector_envelope_is_unwrapped() {
     }
 }
 
+#[test]
+fn a_per_input_collector_envelope_is_unwrapped() {
+    let payload = serde_json::to_vec(&json!([{
+        "hackathons": [{
+            "title": "Into the Scrape-Verse",
+            "organizer": "WeMakeDevs with Bright Data",
+            "event_url": "https://forms.gle/sDXYyuaDTPwhWtca7",
+            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "extracted_at": "2026-08-17T12:00:00Z"
+        }],
+        "input": {
+            "url": "https://www.wemakedevs.org/hackathons/scrape-verse"
+        }
+    }]))
+    .unwrap();
+
+    let outcome = validate_payload(
+        &payload,
+        &ExtractionContract::baseline(),
+        UtcTimestamp::parse("2026-08-17T12:01:00Z").unwrap(),
+    );
+
+    assert_eq!(outcome.report.status, ValidationStatus::Passed);
+    assert_eq!(outcome.report.record_count, 1);
+    let document = outcome.document.expect("the nested record is accepted");
+    assert_eq!(document.records[0].title.as_str(), "Into the Scrape-Verse");
+}
+
 // --- transport-level failures --------------------------------------------
 
 #[test]

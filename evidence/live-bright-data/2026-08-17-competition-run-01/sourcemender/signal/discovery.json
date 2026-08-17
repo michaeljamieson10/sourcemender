@@ -1,0 +1,50 @@
+{
+  "schema_version": "sourcemender.research-discovery.v1",
+  "query": "ScrapeVerse hackathon Bright Data Web-Slinger track DGX Spark submission requirements and deadline",
+  "intent": "Find the official public page containing the Bright Data sponsor track, hardware prize, submission deadline, organizer, and source evidence needed for a hackathon opportunity record",
+  "sources": [
+    {
+      "url": "https://dev.to/challenges/brightdata-2025-05-07",
+      "title": "Bright Data Real-Time AI Agents Challenge",
+      "snippet": "May 7, 2025 — Key Dates Contest start: May 07, 2025 Submissions due: May 25, 2025. Contest entry period ends May 18, 2025 at"
+    },
+    {
+      "url": "https://contests.hackernoon.com/data-infrastructure-ai-and-automation-by-bright-data",
+      "title": "Data Infrastructure, AI & Automation Sponsored by Bright ...",
+      "snippet": "Submissions open. January 5, 2026​. ​. Submissions close. August 10, 2026​. ​. Results announced. Monthly & Per Cycle. Enter Hackathon. Bright Data (POU) (1).Read more"
+    },
+    {
+      "url": "https://www.instagram.com/reel/DbvgAKxN02F/",
+      "title": "I can't wait to see who will win this NVIDIA DGX Spark AI ...",
+      "snippet": "We are hosting the Into the Scrap-Verse hackathon from August 17th to 23rd, online and open to all. The theme is data scraping using the Bright ...Read more"
+    },
+    {
+      "url": "https://x.com/HelloVyom/status/2087500705615802566",
+      "title": "Into the Scrape-Verse a week on self-healing scrapers. ...",
+      "snippet": "$15,000 in prizes. Three tracks: → Web-Slinger - best use of Bright Data. NVIDIA DGX Spark, or $5,000 cash → Suit-Up - best UI. iPad for ...Read more"
+    },
+    {
+      "url": "https://www.instagram.com/p/Dbs5thVAU9X/",
+      "title": "Into the Scrape-Verse hackathon. 🚀 From August 17 to 23, ...",
+      "snippet": "Win an NVIDIA DGX Spark AI Supercomputer worth $5,000. Track winners will also receive Keychron Keyboards for every team member. Bright ...Read more"
+    },
+    {
+      "url": "https://x.com/WeMakeDevs/status/2086454937169580475",
+      "title": "WeMakeDevs",
+      "snippet": "The Scrape-Verse Hackathon is bringing together builders to create with Bright Data possible with web scraping. NVIDIA DGX Spark or $5,000 for ..."
+    },
+    {
+      "url": "https://www.linkedin.com/posts/kunal-kushwaha_win-an-nvidia-dgx-spark-supercomputer-worth-activity-7491505335996809216-Htr0",
+      "title": "Win an NVIDIA DGX Spark Supercomputer worth $5000 ...",
+      "snippet": "We are hosting the Into the Scrap-Verse hackathon from August 17th to 23rd, online and open to all. The theme is data scraping using the Bright ..."
+    },
+    {
+      "url": "https://www.linkedin.com/pulse/hackathon-scrape-verse-wemakedevs-2026-resquare-3z4zf",
+      "title": "[Hackathon] Into the Scrape-Verse WeMakeDevs 2026",
+      "snippet": "Submission Deadline: August 23, 2026 a 7-day online hackathon&nbsp;... running August 17–23, 2026. The grand prize is an NVIDIA DGX Spark ..."
+    }
+  ],
+  "rejected": 2,
+  "response_fingerprint": "07ffe0f3a7cfc6f0c40709fd6a7188455f04cd9e163e46f63f4f10b195da9523",
+  "discovered_at": "2026-08-17T18:16:41Z"
+}

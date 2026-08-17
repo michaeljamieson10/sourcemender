@@ -1,0 +1,13 @@
+{
+  "brightdata_binary_source": "npx",
+  "collector_id": "c_msxk8bqf29gzigb16j",
+  "contract_id": "opportunity-baseline",
+  "created_at": "2026-08-17T18:22:02Z",
+  "description": "For each hackathon or developer competition listed on the page, extract title; organizer; event_url; source_url; extracted_at (RFC 3339 UTC). Return a JSON array with one flat object per event. Put these fields directly on each top-level array element; do not wrap records inside events, data, results, records, items, or rows.",
+  "elapsed_ms": 42986,
+  "mode": "live",
+  "response_fingerprint": "1de07e99dc63bbe25be544bd04d9a65f738668bd548c783a34686c2fdf2c1ed4",
+  "schema_version": "sourcemender.signal-source-create.v1",
+  "scraper_name": "sourcemender-heal-proof2-20260817",
+  "source_origin": "www.wemakedevs.org/hackathons"
+}

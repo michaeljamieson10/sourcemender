@@ -314,7 +314,25 @@ fn extract_records(
             let mut records = Vec::with_capacity(items.len());
             for (index, item) in items.into_iter().enumerate() {
                 match item {
-                    Value::Object(map) => records.push(map),
+                    Value::Object(map) => {
+                        // Scraper Studio returns one result per input URL. For
+                        // list-shaped extractions that can mean an outer array
+                        // whose item is itself an envelope such as
+                        // `{ "hackathons": [...], "input": {...} }`.
+                        // Reduce that transport layer before treating the item
+                        // as a domain record. The exact live bytes remain
+                        // untouched and fingerprinted; only validation's view
+                        // of the records is normalized.
+                        if let Some(nested) = known_record_envelope(&map) {
+                            let wrapped = Value::Array(nested.clone());
+                            let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
+                            if let Some(mut extracted) = extract_records(&bytes, issues) {
+                                records.append(&mut extracted);
+                            }
+                        } else {
+                            records.push(map);
+                        }
+                    }
                     other => {
                         issues.push(ValidationIssue::record(
                             IssueCode::ResearchUnexpectedShape,
@@ -329,12 +347,10 @@ fn extract_records(
         Value::Object(object) => {
             // A collector may wrap its rows in an envelope. Accept the common
             // spellings, then fall back to treating the object as one record.
-            for key in ["data", "results", "records", "items", "rows"] {
-                if let Some(Value::Array(items)) = object.get(key) {
-                    let wrapped = Value::Array(items.clone());
-                    let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
-                    return extract_records(&bytes, issues);
-                }
+            if let Some(items) = known_record_envelope(&object) {
+                let wrapped = Value::Array(items.clone());
+                let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
+                return extract_records(&bytes, issues);
             }
             if object.is_empty() {
                 issues.push(ValidationIssue::new(
@@ -364,6 +380,28 @@ fn extract_records(
             None
         }
     }
+}
+
+/// Return rows from a known collector envelope.
+///
+/// `events`, `hackathons`, and `opportunities` are the list names observed from
+/// live Scraper Studio collectors for this domain. The transport may place one
+/// of them either at the root or inside its per-input result array. Keeping the
+/// allowlist explicit avoids interpreting an arbitrary array-valued field such
+/// as `source_evidence` as another record set.
+fn known_record_envelope(object: &Map<String, Value>) -> Option<&Vec<Value>> {
+    [
+        "data",
+        "results",
+        "records",
+        "items",
+        "rows",
+        "events",
+        "hackathons",
+        "opportunities",
+    ]
+    .into_iter()
+    .find_map(|key| object.get(key).and_then(Value::as_array))
 }
 
 /// Recognise the "success page instead of data" family of failures.

@@ -1,0 +1,35 @@
+{
+  "schema_version": "sourcemender.research-validation.v1",
+  "contract_id": "opportunity-hardware-grade",
+  "status": "failed",
+  "record_count": 1,
+  "payload_bytes": 322,
+  "payload_fingerprint": "9b424f9f91a3e8fedba95bece19406be4471f870325e58a6562cfeb83fc5ae93",
+  "issues": [
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "submission_deadline",
+      "detail": "contract `opportunity-hardware-grade` requires the submission deadline as an RFC 3339 UTC timestamp"
+    },
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "prize_type",
+      "detail": "contract requires a recognised prize type"
+    },
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "hardware_prize",
+      "detail": "contract `opportunity-hardware-grade` requires the exact physical hardware awarded, by name and model"
+    },
+    {
+      "code": "RESEARCH_SOURCE_EVIDENCE_MISSING",
+      "record_index": 0,
+      "field": "source_evidence",
+      "detail": "contract `opportunity-hardware-grade` requires a list of objects, one per extracted field, each with field, source_url, and source_excerpt"
+    }
+  ],
+  "validated_at": "2026-08-17T18:23:42Z"
+}

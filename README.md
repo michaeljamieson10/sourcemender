@@ -18,6 +18,20 @@ The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
 
+## Verified live evidence
+
+The repository includes a preserved August 17, 2026 Bright Data run against the
+official Into the Scrape-Verse page. In one controlled contract-change test,
+required-field completeness for one record rose from 5/9 (55.6%) to 9/9 (100%)
+after an explicitly approved collector repair. The accepted result contained
+six source excerpts, passed all 14 replay checks, and passed a separate
+post-repair collection.
+
+See the [live-evidence guide](evidence/live-bright-data/README.md),
+[reproducible metrics](evidence/live-bright-data/metrics.json), and
+[claim ledger](evidence/live-bright-data/claims.json). The claim ledger marks
+the limits of this evidence, including what the project does not claim.
+
 ## Quick start
 
 Build the Rust CLI:

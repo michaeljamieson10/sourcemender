@@ -1,0 +1,41 @@
+{
+  "schema_version": "sourcemender.research-validation.v1",
+  "contract_id": "opportunity-baseline",
+  "status": "failed",
+  "record_count": 1,
+  "payload_bytes": 318,
+  "payload_fingerprint": "39ea77161ee773131b204ae30c1d792608d63488a04382ea535c5d2da0f5e18c",
+  "issues": [
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "title",
+      "detail": "contract `opportunity-baseline` requires the name of the event or announcement"
+    },
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "organizer",
+      "detail": "contract `opportunity-baseline` requires the organization running it"
+    },
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "event_url",
+      "detail": "contract `opportunity-baseline` requires the canonical event page URL"
+    },
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "source_url",
+      "detail": "contract `opportunity-baseline` requires the URL the data was read from"
+    },
+    {
+      "code": "RESEARCH_FIELD_MISSING",
+      "record_index": 0,
+      "field": "extracted_at",
+      "detail": "contract `opportunity-baseline` requires the extraction time as an RFC 3339 UTC timestamp"
+    }
+  ],
+  "validated_at": "2026-08-17T18:19:44Z"
+}

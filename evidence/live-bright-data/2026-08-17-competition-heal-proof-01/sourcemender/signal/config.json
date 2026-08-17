@@ -1,0 +1,7 @@
+{
+  "schema_version": "sourcemender.signal-config.v1",
+  "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+  "contract_id": "opportunity-baseline",
+  "collector_id": "c_msxk53s117pg9m11j2",
+  "max_heal_rounds": 1
+}

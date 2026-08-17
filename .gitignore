@@ -8,3 +8,24 @@
 !.env.example
 token.json
 client_secret_*.json
+
+# Local-only research inputs may include public account identifiers or raw text.
+# Keep the preserved source corpus available for reproducibility without ever
+# publishing it from this submission repository.
+evidence/**/*.local.json
+
+# The breadth campaign's raw provider responses include full third-party page
+# bodies, transcripts, signed CDN URLs, and public account metadata. Preserve
+# them locally; publish only the anonymous analysis and claim ledger.
+evidence/live-bright-data/2026-08-17-breadth-campaign-01/browser/
+evidence/live-bright-data/2026-08-17-breadth-campaign-01/discovery/
+evidence/live-bright-data/2026-08-17-breadth-campaign-01/pipelines/
+evidence/live-bright-data/2026-08-17-breadth-campaign-01/scrape/
+evidence/live-bright-data/2026-08-17-breadth-campaign-01/search/
+
+# Failed temporary report-render screenshots are diagnostic scratch artifacts,
+# not submission evidence. Keep them locally without publishing them.
+evidence/live-bright-data/report.html.tmp-*.verification-failure.png
+
+__pycache__/
+*.py[cod]

@@ -1,0 +1,29 @@
+{
+  "schema_version": "sourcemender.research-receipt.v1",
+  "run_id": "run-20260817-182328",
+  "mode": "live",
+  "final_state": "accepted",
+  "brightdata_binary_source": "npx",
+  "contract_id": "opportunity-baseline",
+  "collector_id": "c_msxk8bqf29gzigb16j",
+  "source_url_fingerprint": "d6d1c531d8e83fb6c2a9b1cefba46fd1063123ee5809db86cc9ab48b2f2cc53d",
+  "source_origin": "www.wemakedevs.org/hackathons",
+  "initial_validation": {
+    "status": "passed",
+    "contract_id": "opportunity-baseline",
+    "record_count": 1,
+    "payload_fingerprint": "a989bbaa0d6bf98443550c029a603066d3090b96093340c66002fa460796007d",
+    "issue_codes": [],
+    "failing_fields": []
+  },
+  "heal_rounds": 0,
+  "max_heal_rounds": 1,
+  "document_fingerprint": "555889760b36d14eabc8c2cd8517882fa7188925233aed668c87da542545947c",
+  "artifacts": [],
+  "durations": {
+    "collect_ms": 1636,
+    "validate_ms": 0
+  },
+  "started_at": "2026-08-17T18:23:28Z",
+  "completed_at": "2026-08-17T18:23:29Z"
+}

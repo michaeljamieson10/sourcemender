@@ -1,0 +1,484 @@
+<style>
+:root{
+  --bg:#080d14; --panel:#0d1520; --panel-2:#111c2a; --line:#1e2e42;
+  --ink:#e8eef6; --muted:#8fa4bd; --dim:#5f7d9c;
+  --ok:#6fd394; --fail:#e66767; --warn:#e6b85c; --info:#7cc4f5; --gold:#f0cc7a;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;line-height:1.55}
+.page{max-width:1100px;margin:0 auto;padding:56px 28px 96px}
+.mono,code{font-family:var(--mono);font-size:.92em}
+code{background:rgba(124,196,245,.09);border:1px solid rgba(124,196,245,.18);
+  border-radius:5px;padding:1px 6px;color:#cfe6fa}
+
+.masthead{display:flex;justify-content:space-between;align-items:flex-start;
+  gap:20px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.brand-mark{font-weight:760;font-size:19px;letter-spacing:-.2px}
+.brand-sub{display:block;color:var(--muted);font-size:13px;letter-spacing:.3px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:11.5px;letter-spacing:.6px;
+  padding:5px 11px;border-radius:999px;border:1px solid;white-space:nowrap}
+.mode-live{color:var(--ok);border-color:rgba(111,211,148,.45);background:rgba(111,211,148,.09)}
+.mode-fixture{color:var(--warn);border-color:rgba(230,184,92,.45);background:rgba(230,184,92,.09)}
+.chip-ok{color:var(--info);border-color:rgba(124,196,245,.4);background:rgba(124,196,245,.08)}
+.chip-fail{color:var(--fail);border-color:rgba(230,103,103,.5);background:rgba(230,103,103,.1)}
+
+.title{font-size:44px;line-height:1.1;letter-spacing:-1.1px;margin:38px 0 12px;font-weight:780}
+.lede{color:var(--muted);font-size:17px;max-width:62ch;margin:0 0 30px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fact{background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.fact-k{color:var(--muted);font-size:11px;letter-spacing:1.1px;text-transform:uppercase}
+.fact-v{font-size:14px;word-break:break-word}
+
+.verdict{margin:30px 0;padding:24px 26px;border-radius:14px;border:1px solid}
+.verdict h2{margin:0 0 8px;font-size:24px;letter-spacing:-.4px}
+.verdict p{margin:0;color:var(--muted);max-width:70ch}
+.verdict-verify{margin-top:12px !important;font-family:var(--mono);font-size:13px}
+.verdict-ok{border-color:rgba(111,211,148,.36);background:linear-gradient(180deg,rgba(111,211,148,.11),rgba(111,211,148,.03))}
+.verdict-ok h2{color:var(--ok)}
+.verdict-warn{border-color:rgba(230,184,92,.36);background:linear-gradient(180deg,rgba(230,184,92,.1),rgba(230,184,92,.03))}
+.verdict-warn h2{color:var(--warn)}
+.verdict-fail{border-color:rgba(230,103,103,.4);background:linear-gradient(180deg,rgba(230,103,103,.1),rgba(230,103,103,.03))}
+.verdict-fail h2{color:var(--fail)}
+
+.panel{margin:34px 0;padding:26px;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px}
+.panel-title{margin:0 0 6px;font-size:13px;letter-spacing:1.6px;
+  text-transform:uppercase;color:var(--muted);font-weight:700}
+.panel-lede{margin:0 0 22px;color:var(--muted);font-size:14.5px;max-width:74ch}
+
+.acts{list-style:none;margin:0;padding:0}
+.act{display:grid;grid-template-columns:32px 1fr;gap:14px;padding-bottom:26px}
+.act:last-child{padding-bottom:0}
+.act-rail{position:relative;display:flex;justify-content:center}
+.act-rail::before{content:"";position:absolute;top:18px;bottom:-26px;width:2px;background:var(--line)}
+.act:last-child .act-rail::before{display:none}
+.act-dot{width:13px;height:13px;border-radius:50%;margin-top:6px;z-index:1;
+  border:2px solid var(--bg);box-shadow:0 0 0 2px currentColor}
+.act-ok{color:var(--ok)} .act-fail{color:var(--fail)} .act-heal{color:var(--gold)}
+.act-dot{background:currentColor}
+.act-body h3{margin:0 0 5px;font-size:17.5px;color:var(--ink);letter-spacing:-.2px}
+.act-body p{margin:0;color:var(--muted);font-size:14.5px;max-width:72ch}
+.act-fields{margin-top:8px !important}
+.codes{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+.code{font-family:var(--mono);font-size:11.5px;padding:4px 9px;border-radius:6px;
+  color:var(--fail);border:1px solid rgba(230,103,103,.35);background:rgba(230,103,103,.08)}
+
+.chain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.link{padding:15px 17px;border:1px solid var(--line);border-radius:11px;background:var(--panel-2)}
+.link-bound{border-color:rgba(124,196,245,.34);position:relative}
+.link-bound::before{content:"";position:absolute;left:26px;top:-13px;height:12px;width:2px;
+  background:linear-gradient(180deg,transparent,var(--info))}
+.link-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.link-label{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.link-badge{font-family:var(--mono);font-size:10.5px;color:var(--info);
+  border:1px solid rgba(124,196,245,.3);border-radius:999px;padding:3px 9px}
+.link-fp{display:block;margin:9px 0 7px;font-size:14px;color:#cfe6fa;word-break:break-all;
+  background:none;border:none;padding:0}
+.link-hint{margin:0;color:var(--muted);font-size:13.5px}
+
+.verify{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.v-row{display:grid;grid-template-columns:26px 1fr;gap:11px;padding:11px 12px;border-radius:9px}
+.v-row:nth-child(odd){background:rgba(255,255,255,.016)}
+.v-mark{font-size:15px;font-weight:700;line-height:1.4}
+.v-ok .v-mark{color:var(--ok)} .v-fail .v-mark{color:var(--fail)} .v-skip .v-mark{color:var(--muted)}
+.v-fail{background:rgba(230,103,103,.08) !important;border:1px solid rgba(230,103,103,.3)}
+.v-title{font-size:14.5px}
+.v-id{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.v-detail{margin:5px 0 0;color:var(--muted);font-size:13px;word-break:break-word}
+.v-skip .v-title,.v-skip .v-detail{color:var(--muted);opacity:.72}
+.v-diff{display:flex;gap:16px;flex-wrap:wrap;margin-top:7px;font-size:12.5px;color:var(--muted)}
+
+.t-hero{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:18px 20px;margin-bottom:16px;
+  border:1px solid rgba(124,196,245,.28);border-radius:11px;background:rgba(124,196,245,.06)}
+.t-hero-k{font-size:11.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted)}
+.t-hero-v{font-size:30px;font-weight:720;color:var(--info);letter-spacing:-.8px}
+.t-hero-hint{color:var(--muted);font-size:13px}
+.timings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.t-row{background:var(--panel-2);padding:12px 15px;display:flex;justify-content:space-between;
+  gap:10px;font-size:13.5px}
+.t-row span:first-child{color:var(--muted)}
+
+.ranks{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-direction:column;gap:14px}
+.rank{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:14px 16px;
+  border:1px solid var(--line);border-radius:11px;background:var(--panel-2);position:relative}
+.rank-top{border-color:rgba(240,204,122,.4);background:rgba(240,204,122,.06)}
+.rank-n{font-family:var(--mono);font-size:17px;color:var(--muted);font-weight:700}
+.rank-top .rank-n{color:var(--gold)}
+.rank-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.rank-title{font-size:16px;font-weight:650}
+.rank-score{font-size:19px;color:var(--info);font-weight:720}
+.rank-top .rank-score{color:var(--gold)}
+.rank-why{margin:5px 0 0;color:var(--muted);font-size:13.5px;max-width:74ch}
+.rank-bar{grid-column:1/-1;height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:10px}
+.rank-bar span{display:block;height:100%;background:var(--info);border-radius:2px}
+.rank-top .rank-bar span{background:var(--gold)}
+.briefing{margin:0;padding:16px 20px;border-left:3px solid var(--info);
+  background:rgba(124,196,245,.05);color:var(--ink);font-size:15px;border-radius:0 9px 9px 0}
+
+/* at a glance */
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:30px 0}
+.g-tile{background:var(--panel);padding:20px 18px;display:flex;flex-direction:column;gap:5px}
+.g-v{font-size:34px;font-weight:760;letter-spacing:-1px;line-height:1}
+.g-gold{color:var(--gold)} .g-ok{color:var(--ok)} .g-fail{color:var(--fail)}
+.g-k{font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+
+/* the repair itself */
+.d-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px}
+.d-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+.d-table thead th{text-align:left;padding:11px 14px;font-size:10.5px;letter-spacing:1.3px;
+  text-transform:uppercase;color:var(--muted);background:var(--panel-2);
+  border-bottom:1px solid var(--line);font-weight:700}
+.d-table th[scope=row]{text-align:left;padding:10px 14px;font-weight:500;white-space:nowrap;
+  border-bottom:1px solid rgba(30,46,66,.55)}
+.d-table td{padding:10px 14px;border-bottom:1px solid rgba(30,46,66,.55);
+  vertical-align:top;word-break:break-word}
+.d-req{font-family:var(--mono);font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;
+  color:var(--info);border:1px solid rgba(124,196,245,.3);border-radius:999px;padding:1px 6px;margin-left:7px}
+.d-null{color:var(--muted);opacity:.55;font-style:italic}
+.d-state{font-family:var(--mono);font-size:11px;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--muted);white-space:nowrap}
+.d-repaired{background:rgba(111,211,148,.07)}
+.d-repaired .d-after{color:var(--ok);font-weight:600}
+.d-repaired .d-before{color:var(--fail)}
+.d-repaired .d-state{color:var(--ok)}
+.d-changed{background:rgba(124,196,245,.05)}
+.d-changed .d-state{color:var(--info)}
+.d-missing .d-state{color:var(--fail)}
+.d-lost{background:rgba(230,103,103,.1)}
+.d-lost .d-state{color:var(--fail);font-weight:700}
+.d-same{opacity:.78}
+.d-caption{margin:12px 0 0;color:var(--muted);font-size:13px}
+.d-ok{color:var(--ok)} .d-bad{color:var(--fail);font-weight:600}
+
+/* the contract */
+.contract{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.c-chip{display:flex;gap:12px;align-items:baseline;padding:9px 13px;border-radius:9px;
+  background:var(--panel-2);border:1px solid var(--line);flex-wrap:wrap}
+.c-chip span{color:var(--muted);font-size:13.5px}
+.c-chip-fail{border-color:rgba(230,103,103,.4);background:rgba(230,103,103,.07)}
+.c-chip-fail code{color:var(--fail);background:rgba(230,103,103,.1);border-color:rgba(230,103,103,.3)}
+
+/* discovery */
+.discovery{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.disc{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;
+  padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.disc-score{font-size:17px;font-weight:720;color:var(--info);text-align:center}
+.disc-title{display:block;font-size:14.5px}
+.disc-origin{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+
+.foot{margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
+.foot-row{display:flex;justify-content:space-between;gap:14px;padding:6px 0;
+  font-size:13px;color:var(--muted);border-bottom:1px solid rgba(30,46,66,.5)}
+.foot-row span:last-child{color:var(--ink)}
+.foot-note{margin:18px 0 0;color:var(--muted);font-size:12.5px;max-width:74ch}
+
+@media print{
+  body{background:#fff;color:#111}
+  .page{max-width:none;padding:0}
+  .panel,.glance,.verdict,.d-wrap{break-inside:avoid;border-color:#ccc;background:#fff}
+  .g-v,.title,.verdict h2{color:#111}
+  .foot-note{color:#555}
+}
+@media (max-width:640px){
+  .page{padding:32px 16px 64px}
+  .title{font-size:32px}
+  .act{grid-template-columns:24px 1fr}
+}
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark">SourceMender</span>
+      <span class="brand-sub">self-healing public-web evidence</span>
+    </div>
+    <div class="chips">
+      <span class="chip mode-live">LIVE · real Bright Data Scraper Studio</span>
+      <span class="chip chip-ok" title="8 not applicable">6 checks verified</span>
+    </div>
+  </header>
+  <h1 class="title">Run evidence</h1>
+  <p class="lede">
+    Every identity below was re-derived from the bytes this run left on disk.
+    Nothing here is asserted &mdash; it is recomputed, and it is checkable.
+  </p>
+  <div class="facts">
+    <div class="fact"><span class="fact-k">run</span><span class="fact-v mono">run-20260817-181814</span></div>
+    <div class="fact"><span class="fact-k">collector</span><span class="fact-v mono">c_msxk2k7r10wva5ifje</span></div>
+    <div class="fact"><span class="fact-k">source</span><span class="fact-v">www.wemakedevs.org/hackathons</span></div>
+    <div class="fact"><span class="fact-k">contract</span><span class="fact-v mono">opportunity-hardware-grade</span></div>
+  </div>
+  <section class="glance">
+    <div class="g-tile"><span class="g-v">1</span><span class="g-k">records accepted</span></div>
+    <div class="g-tile"><span class="g-v g-gold">0</span><span class="g-k">fields repaired</span></div>
+    <div class="g-tile"><span class="g-v">—</span><span class="g-k">recovery time</span></div>
+    <div class="g-tile"><span class="g-v g-ok">6/6</span><span class="g-k">checks verified</span></div>
+  </section>
+  <section class="verdict verdict-fail">
+    <h2>Collection rejected &mdash; nothing shipped downstream</h2>
+    <p>The deterministic gate refused this result. No downstream stage received it.</p>
+    <p class="verdict-verify">6 check(s) verified, 8 not applicable</p>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">What happened</h2>
+    <ol class="acts">
+    <li class="act act-ok">
+      <div class="act-rail"><span class="act-dot"></span></div>
+      <div class="act-body">
+        <h3>Collected</h3>
+        <p>1 record(s) returned. The result satisfied its contract.</p>
+        
+        <div class="codes"></div>
+      </div>
+    </li>
+    </ol>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">What the contract demanded</h2>
+    <p class="panel-lede"><code>opportunity-hardware-grade</code> &mdash; Hardware grade — prize, deadline, and source evidence required. The fields marked in red are the ones the collector could not satisfy, and they are exactly what the heal request asked for.</p>
+    <ul class="contract">
+      <li class="c-chip"><code>title</code><span>the name of the event or announcement</span></li>
+      <li class="c-chip"><code>organizer</code><span>the organization running it</span></li>
+      <li class="c-chip"><code>event_url</code><span>the canonical event page URL</span></li>
+      <li class="c-chip"><code>source_url</code><span>the URL the data was read from</span></li>
+      <li class="c-chip"><code>extracted_at</code><span>the extraction time as an RFC 3339 UTC timestamp</span></li>
+      <li class="c-chip"><code>prize_type</code><span>hardware, cash, credits, or mixed</span></li>
+      <li class="c-chip"><code>hardware_prize</code><span>the exact physical hardware awarded, by name and model</span></li>
+      <li class="c-chip"><code>submission_deadline</code><span>the submission deadline as an RFC 3339 UTC timestamp</span></li>
+      <li class="c-chip"><code>source_evidence</code><span>a list of objects, one per extracted field, each with field, source_url, and source_excerpt</span></li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">The chain</h2>
+    <p class="panel-lede">Each identity is recomputed from its own contents. Change any byte and the link that depends on it stops matching.</p>
+    <ol class="chain">
+      <li class="link">
+        <div class="link-head">
+          <span class="link-label">collected payload</span>
+          
+        </div>
+        <code class="link-fp">b1ef938ee9d3c8e6403f13fd</code>
+        <p class="link-hint">sha-256 of exactly the bytes the collector returned</p>
+      </li>
+    </ol>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">Independent verification</h2>
+    <p class="panel-lede">Produced by <code>sourcemender signal verify</code>, which re-reads the stored evidence and re-derives every identity. The determinism checks re-run the validator on the stored bytes and require the identical verdict.</p>
+    <ul class="verify">
+      <li class="v-row v-ok">
+        <span class="v-mark">✓</span>
+        <div class="v-body">
+          <span class="v-title">The receipt declares a schema this build can read</span>
+          <span class="v-id mono">receipt.schema</span>
+          <p class="v-detail">sourcemender.research-receipt.v1</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-ok">
+        <span class="v-mark">✓</span>
+        <div class="v-body">
+          <span class="v-title">The receipt carries no secret or private path</span>
+          <span class="v-id mono">receipt.privacy</span>
+          <p class="v-detail">no credential-shaped text and no private absolute path</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-ok">
+        <span class="v-mark">✓</span>
+        <div class="v-body">
+          <span class="v-title">The first collector payload matches its recorded hash</span>
+          <span class="v-id mono">collect-1.fingerprint</span>
+          <p class="v-detail">b1ef938ee9d3c8e6</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-ok">
+        <span class="v-mark">✓</span>
+        <div class="v-body">
+          <span class="v-title">Re-validating the first payload reproduces the recorded rejection exactly</span>
+          <span class="v-id mono">validation-1.determinism</span>
+          <p class="v-detail">Passed, 1 record(s)</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The heal request re-derives its recorded fingerprint</span>
+          <span class="v-id mono">heal-request.fingerprint</span>
+          <p class="v-detail">this run requested no repair</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The proposal is anchored to the bytes Bright Data actually returned</span>
+          <span class="v-id mono">heal-response.fingerprint</span>
+          <p class="v-detail">this run received no proposal</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The heal proposal re-derives its recorded fingerprint</span>
+          <span class="v-id mono">heal-proposal.fingerprint</span>
+          <p class="v-detail">this run received no proposal</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The proposal answers the request that was actually sent</span>
+          <span class="v-id mono">heal-proposal.answers-request</span>
+          <p class="v-detail">this run has no request/proposal pair</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The approval names the exact proposal that was reviewed</span>
+          <span class="v-id mono">approval.binding</span>
+          <p class="v-detail">this run approved nothing</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-ok">
+        <span class="v-mark">✓</span>
+        <div class="v-body">
+          <span class="v-title">The run stayed inside its repair budget</span>
+          <span class="v-id mono">heal.round-budget</span>
+          <p class="v-detail">0 of 1 round(s)</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The repaired payload matches its recorded hash</span>
+          <span class="v-id mono">collect-2.fingerprint</span>
+          <p class="v-detail">this run never re-collected</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">Re-validating the repaired payload reproduces the recorded verdict exactly</span>
+          <span class="v-id mono">validation-2.determinism</span>
+          <p class="v-detail">no stored verdict to compare against</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-skip">
+        <span class="v-mark">–</span>
+        <div class="v-body">
+          <span class="v-title">The repaired result was judged against the same contract as the failure</span>
+          <span class="v-id mono">schema.stability</span>
+          <p class="v-detail">this run has no before/after pair</p>
+          
+        </div>
+      </li>
+      <li class="v-row v-ok">
+        <span class="v-mark">✓</span>
+        <div class="v-body">
+          <span class="v-title">The accepted document matches its recorded hash</span>
+          <span class="v-id mono">document.fingerprint</span>
+          <p class="v-detail">faa1456459d9421f</p>
+          
+        </div>
+      </li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">Measured</h2>
+    <div class="timings">
+      <div class="t-row"><span>collect</span><span class="mono">1.6 s</span></div>
+      <div class="t-row"><span>validate</span><span class="mono">0 ms</span></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2 class="panel-title">How the source was found</h2>
+    <p class="panel-lede">Bright Data ranked these by AI-evaluated intent before any collector existed. 2 candidate(s) were rejected as unusable or duplicate rather than passed through.</p>
+    <ol class="discovery">
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">Bright Data Real-Time AI Agents Challenge</span>
+          <span class="disc-origin mono">dev.to/challenges</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">Data Infrastructure, AI &amp; Automation Sponsored by Bright ...</span>
+          <span class="disc-origin mono">contests.hackernoon.com/data-infrastructure-ai-and-automation-by-bright-data</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">I can&#39;t wait to see who will win this NVIDIA DGX Spark AI ...</span>
+          <span class="disc-origin mono">www.instagram.com/reel</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">Into the Scrape-Verse a week on self-healing scrapers. ...</span>
+          <span class="disc-origin mono">x.com/HelloVyom</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">Into the Scrape-Verse hackathon. 🚀 From August 17 to 23, ...</span>
+          <span class="disc-origin mono">www.instagram.com/p</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">WeMakeDevs</span>
+          <span class="disc-origin mono">x.com/WeMakeDevs</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">Win an NVIDIA DGX Spark Supercomputer worth $5000 ...</span>
+          <span class="disc-origin mono">www.linkedin.com/posts</span>
+        </div>
+      </li>
+      <li class="disc">
+        <span class="disc-score mono">—</span>
+        <div class="disc-body">
+          <span class="disc-title">[Hackathon] Into the Scrape-Verse WeMakeDevs 2026</span>
+          <span class="disc-origin mono">www.linkedin.com/pulse</span>
+        </div>
+      </li>
+    </ol>
+  </section>
+  <footer class="foot">
+    <div class="foot-row"><span>Bright Data CLI</span><span class="mono">—</span></div>
+    <div class="foot-row"><span>resolved via</span><span class="mono">npx</span></div>
+    <div class="foot-row"><span>source URL</span><span class="mono">d6d1c531d8e83fb6c2a9b1ce</span></div>
+    <div class="foot-row"><span>started</span><span class="mono">2026-08-17T18:18:14Z</span></div>
+    <div class="foot-row"><span>completed</span><span class="mono">2026-08-17T18:18:16Z</span></div>
+    <p class="foot-note">
+      This page contains identities only &mdash; no credentials, no private paths, and no full source URL with its
+      query string. Encoding refuses to emit a receipt that would leak any of them.
+    </p>
+  </footer>
+</div>
