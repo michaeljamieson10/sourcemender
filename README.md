@@ -10,6 +10,14 @@ Every payload, validation report, repair request, proposal, approval, and final
 document is fingerprinted. `sourcemender signal verify` re-hashes the stored
 evidence and replays the validator instead of trusting a receipt.
 
+## Demo video
+
+Watch the 6:33 Bright Data demonstration,
+[The Scraper That Heals Itself](https://www.youtube.com/watch?v=M2B01XJhWZo).
+The 4K presentation master is intentionally kept outside this source repository;
+the repository contains the deterministic collection, repair, and verification
+code used by the demonstration.
+
 ## Quick start
 
 Build the Rust CLI:
