@@ -1,0 +1,31 @@
+[
+  {
+    "url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "title": "Into the Scrape-Verse — WeMakeDevs",
+    "snippet": "SourceMender demo: build a self-healing web-data application with Bright Data Scraper Studio. Prizes include an NVIDIA DGX Spark.",
+    "relevance": 96
+  },
+  {
+    "url": "https://example.net/events/local-model-builders-jam",
+    "title": "Local Model Builders Jam",
+    "snippet": "Fine-tune and evaluate a small open-weights model on consumer hardware.",
+    "relevance": 84
+  },
+  {
+    "url": "https://example.org/challenges/edge-ai-devkit",
+    "title": "Edge AI Devkit Challenge",
+    "snippet": "Ship an on-device inference demo running fully offline on the supplied developer kit.",
+    "relevance": 71
+  },
+  {
+    "url": "https://www.wemakedevs.org/hackathons/scrape-verse/rules",
+    "title": "Into the Scrape-Verse — official rules",
+    "snippet": "Duplicate origin: the same source already ranked above.",
+    "relevance": 65
+  },
+  {
+    "url": "not-a-usable-url",
+    "title": "Aggregator listicle with a broken link",
+    "relevance": 40
+  }
+]

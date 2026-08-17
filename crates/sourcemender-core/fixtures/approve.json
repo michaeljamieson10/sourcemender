@@ -1,0 +1,5 @@
+{
+  "collector_id": "c_sourcemenderdemo01",
+  "status": "done",
+  "next_step": "Verify with `brightdata scraper run c_sourcemenderdemo01 https://www.wemakedevs.org/hackathons/scrape-verse --pretty`"
+}

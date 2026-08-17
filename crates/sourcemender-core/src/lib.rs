@@ -1,0 +1,75 @@
+//! SourceMender — deterministic extraction contracts for Bright Data research
+//! collection.
+//!
+//! This crate is deliberately pure: no subprocess, no network, no ambient
+//! clock. It owns the versioned record schema, the extraction contract, and the
+//! deterministic validator that decides whether a collector run is acceptable.
+//!
+//! Execution lives in `sourcemender-cli`, which reuses the existing bounded worker
+//! transport. Keeping the decision logic here means the whole gate — including
+//! the exact arguments that would be handed to Bright Data — is testable
+//! without spawning a process or spending a credit.
+
+//! The modules follow the shape of one run, in order: describe what is
+//! acceptable (`contract`), find sources (`discover`), talk to Bright Data
+//! (`brightdata`), judge what came back (`opportunity`, `issue`, `validate`),
+//! ask for a repair (`heal`), track where the run stands (`run`), reason about
+//! what survived (`analysis`), and prove afterwards that all of it happened
+//! (`receipt`, `verify`, `report`).
+
+mod analysis;
+mod brightdata;
+mod contract;
+mod discover;
+mod heal;
+mod issue;
+mod opportunity;
+mod receipt;
+mod report;
+mod run;
+mod validate;
+mod verify;
+
+pub use sourcemender_foundation::{
+    contains_private_path, secret_prefix_is_inside_url, Fingerprint, ProjectRelativePath,
+    UtcTimestamp,
+};
+
+pub use analysis::{
+    parse_analysis, AnalysisError, AnalysisRequest, RankedOpportunity, ResearchAnalysis,
+    ANALYSIS_SCHEMA_VERSION, DEFAULT_ANALYSIS_TIMEOUT_SECONDS,
+};
+pub use brightdata::{
+    environment_allowlist, AdapterError, ApprovalDecision, BinarySource, BoundedPrompt,
+    CollectorId, HealStatus, Redactor, ResolvedBinary, ScraperName, ScraperOperation, TimeoutClass,
+    API_KEY_ENV, BINARY_ENV, CLI_ALIAS, CLI_BINARY, CLI_PACKAGE, MAX_CAPTURED_OUTPUT_BYTES,
+    MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS, REDACTION_PLACEHOLDER,
+};
+pub use contract::{ExtractionContract, FieldName};
+pub use discover::{
+    default_intent, parse_discovery, DiscoveredSource, DiscoveryError, DiscoveryReport,
+    DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES,
+};
+pub use heal::{HealProposal, HealRequest};
+pub use issue::{IssueCode, ValidationIssue};
+pub use opportunity::{
+    CalendarDate, DateParseError, LocationType, PrizeType, ResearchDocument, ResearchOpportunity,
+    SourceEvidence, SourceUrl, UrlProblem, ALLOWED_URL_SCHEMES, SCHEMA_VERSION,
+};
+pub use receipt::{
+    AnalysisIdentity, ApprovalRecord, ArtifactRef, ReceiptError, RunDurations, RunMode, RunReceipt,
+    ValidationSummary, RECEIPT_SCHEMA_VERSION,
+};
+pub use report::{build_record_diff, render_html, DiffRow, DiffState, RecordDiff, ReportInputs};
+pub use run::{
+    PendingApproval, RunError, RunEvent, RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS,
+    JOURNAL_SCHEMA_VERSION, MAX_JOURNAL_EVENTS,
+};
+pub use validate::{
+    validate_document_bytes, validate_payload, ValidationOutcome, ValidationReport,
+    ValidationStatus, MAX_PAYLOAD_BYTES, REPORT_SCHEMA_VERSION,
+};
+pub use verify::{
+    verify_run, CheckId, CheckStatus, RunEvidence, VerificationCheck, VerificationReport,
+    VERIFICATION_SCHEMA_VERSION,
+};

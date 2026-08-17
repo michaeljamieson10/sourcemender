@@ -1,0 +1,10 @@
+/target/
+/bin/
+*.log
+*.tmp
+.DS_Store
+.env
+.env.*
+!.env.example
+token.json
+client_secret_*.json

@@ -1,0 +1,23 @@
+[package]
+name = "sourcemender-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Public SourceMender command-line interface"
+
+[[bin]]
+name = "sourcemender"
+path = "src/main.rs"
+
+[dependencies]
+sourcemender-core = { version = "0.1.0", path = "../sourcemender-core" }
+sourcemender-foundation = { version = "0.1.0", path = "../sourcemender-foundation" }
+ctrlc.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

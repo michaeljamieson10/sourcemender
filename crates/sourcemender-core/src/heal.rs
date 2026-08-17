@@ -1,0 +1,370 @@
+//! Turning a deterministic failure into a bounded, reviewable repair request.
+//!
+//! The heal prompt is *derived* from the validation report, never hand-written
+//! at the call site. That matters for two reasons: the request can only ever
+//! ask for fields the validator actually rejected, and the same failure always
+//! produces the same prompt — so the request has a stable fingerprint that an
+//! approval can be bound to.
+
+use serde::{Deserialize, Serialize};
+use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+
+use crate::brightdata::{AdapterError, BoundedPrompt, CollectorId, MAX_HEAL_PROMPT_CHARS};
+use crate::contract::{ExtractionContract, FieldName};
+use crate::issue::IssueCode;
+use crate::opportunity::SourceUrl;
+use crate::validate::ValidationReport;
+
+/// A bounded repair request, derived from a rejection.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HealRequest {
+    pub collector_id: CollectorId,
+    pub contract_id: String,
+    /// The fields the validator named. Empty when the failure was structural.
+    pub failing_fields: Vec<FieldName>,
+    pub issue_codes: Vec<IssueCode>,
+    pub prompt: BoundedPrompt,
+    pub verify_url: SourceUrl,
+    pub requested_at: UtcTimestamp,
+}
+
+impl HealRequest {
+    /// Build the request from a failed report.
+    ///
+    /// Returns `None` when the report passed — there is deliberately no way to
+    /// request a repair for something that validated.
+    pub fn from_report(
+        report: &ValidationReport,
+        contract: &ExtractionContract,
+        collector_id: CollectorId,
+        verify_url: SourceUrl,
+        requested_at: UtcTimestamp,
+    ) -> Result<Option<Self>, AdapterError> {
+        if report.status.passed() {
+            return Ok(None);
+        }
+        let failing_fields = report.failing_fields();
+        let issue_codes = report.codes();
+        let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, contract, &failing_fields))?;
+        Ok(Some(Self {
+            collector_id,
+            contract_id: contract.contract_id.clone(),
+            failing_fields,
+            issue_codes,
+            prompt,
+            verify_url,
+            requested_at,
+        }))
+    }
+
+    /// Stable identity for this request.
+    ///
+    /// Scope, stated exactly because a fingerprint is only as good as what it
+    /// covers: the collector, the contract, the fields the validator named, and
+    /// the prompt actually sent to Bright Data. Editing any of those in a stored
+    /// request breaks this identity.
+    ///
+    /// Two fields sit outside it, deliberately. `requested_at`, so that retrying
+    /// the same repair for the same failure produces the same fingerprint and an
+    /// approval survives a resume at a different time. And `issue_codes` /
+    /// `verify_url`, which are descriptive: the codes restate the diagnosis the
+    /// `failing_fields` already carry, and the URL is woven into a next-step
+    /// hint rather than sent to the heal call. Widening the definition would
+    /// invalidate every receipt written before the change, which is a worse
+    /// property for an evidence format than the narrow gap it closes.
+    #[must_use]
+    pub fn fingerprint(&self) -> Fingerprint {
+        let mut payload = String::new();
+        payload.push_str(self.collector_id.as_str());
+        payload.push('\n');
+        payload.push_str(&self.contract_id);
+        payload.push('\n');
+        for field in &self.failing_fields {
+            payload.push_str(field.as_str());
+            payload.push(',');
+        }
+        payload.push('\n');
+        payload.push_str(self.prompt.as_str());
+        Fingerprint::sha256_namespaced("research-heal-request", payload)
+    }
+}
+
+/// Compose the natural-language repair instruction.
+///
+/// Bounded by construction: the field list is truncated before the prompt can
+/// exceed Bright Data's documented 1000-character limit, and structural
+/// failures fall back to a short description of what came back instead.
+fn build_prompt(
+    report: &ValidationReport,
+    contract: &ExtractionContract,
+    failing_fields: &[FieldName],
+) -> String {
+    let mut prompt = String::new();
+
+    if failing_fields.is_empty() {
+        // Nothing field-scoped failed, so the result was structurally wrong.
+        // Describe the observed shape rather than inventing a field to blame.
+        let observed = report
+            .codes()
+            .first()
+            .copied()
+            .map_or("the result was unusable", IssueCode::summary);
+        prompt.push_str(&format!(
+            "The scraper is not returning usable structured data: {observed}. \
+             Return a JSON array of objects, one per opportunity, using the existing output field names. \
+             Do not return HTML, an error page, or an empty result."
+        ));
+        return prompt;
+    }
+
+    prompt.push_str(
+        "The scraper output is incomplete. Recover these fields for every record, \
+         using the values visible on the page: ",
+    );
+
+    let mut described = Vec::new();
+    for field in failing_fields {
+        let clause = format!("{} ({})", field.as_str(), field.description());
+        // Reserve room for the trailing instruction so the prompt can never
+        // exceed the documented limit.
+        let projected = prompt.chars().count()
+            + described
+                .iter()
+                .map(|c: &String| c.chars().count() + 2)
+                .sum::<usize>()
+            + clause.chars().count()
+            + TRAILER.chars().count()
+            + 8;
+        if projected > MAX_HEAL_PROMPT_CHARS {
+            break;
+        }
+        described.push(clause);
+    }
+    prompt.push_str(&described.join("; "));
+    prompt.push_str(TRAILER);
+
+    let _ = contract;
+    prompt
+}
+
+/// Appended to every field-scoped repair request.
+///
+/// The stability clause is the important half: a repair that renames fields or
+/// drops working ones would satisfy the letter of the request while breaking
+/// every downstream consumer.
+const TRAILER: &str = ". Keep every field that already works exactly as it is, \
+     keep the existing output field names, and do not remove fields from the schema.";
+
+/// What Bright Data proposed in response to a heal request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HealProposal {
+    pub collector_id: CollectorId,
+    /// The status Bright Data reported, verbatim.
+    pub status: String,
+    /// Redacted next-step hint from the CLI envelope, when present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_step: Option<String>,
+    /// Fingerprint of the redacted response envelope.
+    pub response_fingerprint: Fingerprint,
+    /// Fingerprint of the request this answers.
+    pub request_fingerprint: Fingerprint,
+    pub proposed_at: UtcTimestamp,
+}
+
+impl HealProposal {
+    /// The identity an approval must match.
+    ///
+    /// Binds the request *and* the response: approving a proposal you reviewed
+    /// must not silently apply to a different one produced later.
+    #[must_use]
+    pub fn fingerprint(&self) -> Fingerprint {
+        Fingerprint::sha256_namespaced(
+            "research-heal-proposal",
+            format!(
+                "{}\n{}\n{}\n{}",
+                self.collector_id.as_str(),
+                self.status,
+                self.request_fingerprint.to_hex(),
+                self.response_fingerprint.to_hex()
+            ),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validate::validate_payload;
+    use serde_json::json;
+
+    fn now() -> UtcTimestamp {
+        UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()
+    }
+
+    fn url() -> SourceUrl {
+        SourceUrl::parse("https://www.wemakedevs.org/hackathons/scrape-verse").unwrap()
+    }
+
+    fn collector() -> CollectorId {
+        CollectorId::parse("c_mpohus372o5tmid1jk").unwrap()
+    }
+
+    fn baseline_shaped_payload() -> Vec<u8> {
+        serde_json::to_vec(&json!([{
+            "title": "Into the Scrape-Verse",
+            "organizer": "WeMakeDevs",
+            "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "extracted_at": "2026-08-17T11:59:00Z"
+        }]))
+        .unwrap()
+    }
+
+    fn failed_report() -> (ValidationReport, ExtractionContract) {
+        let contract = ExtractionContract::hardware_grade();
+        let report = validate_payload(&baseline_shaped_payload(), &contract, now()).report;
+        assert!(!report.status.passed());
+        (report, contract)
+    }
+
+    #[test]
+    fn a_passing_report_can_never_request_a_repair() {
+        let contract = ExtractionContract::baseline();
+        let report = validate_payload(&baseline_shaped_payload(), &contract, now()).report;
+        assert!(report.status.passed());
+        let request =
+            HealRequest::from_report(&report, &contract, collector(), url(), now()).unwrap();
+        assert!(request.is_none());
+    }
+
+    #[test]
+    fn the_prompt_names_exactly_the_fields_the_validator_rejected() {
+        let (report, contract) = failed_report();
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .expect("a failed report yields a request");
+        let prompt = request.prompt.as_str();
+        assert!(prompt.contains("hardware_prize"));
+        assert!(prompt.contains("submission_deadline"));
+        assert!(prompt.contains("source_evidence"));
+        // Fields that were fine must not be dragged into the repair.
+        assert!(!prompt.contains("organizer"));
+    }
+
+    #[test]
+    fn the_prompt_always_demands_schema_stability() {
+        let (report, contract) = failed_report();
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        let prompt = request.prompt.as_str();
+        assert!(prompt.contains("keep the existing output field names"));
+        assert!(prompt.contains("do not remove fields"));
+    }
+
+    #[test]
+    fn the_prompt_stays_within_the_documented_limit_even_with_every_field_failing() {
+        let mut contract = ExtractionContract::hardware_grade();
+        contract.required_fields = FieldName::all().to_vec();
+        let report = validate_payload(b"[{}]", &contract, now()).report;
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        assert!(request.prompt.as_str().chars().count() <= MAX_HEAL_PROMPT_CHARS);
+        assert!(request.prompt.as_str().contains("Keep every field"));
+    }
+
+    #[test]
+    fn a_structural_failure_asks_for_structure_rather_than_a_field() {
+        let contract = ExtractionContract::hardware_grade();
+        let report = validate_payload(b"<html><body>hi</body></html>", &contract, now()).report;
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        let prompt = request.prompt.as_str();
+        assert!(prompt.contains("JSON array of objects"));
+        assert!(prompt.contains("Do not return HTML"));
+        assert!(request.failing_fields.is_empty());
+    }
+
+    #[test]
+    fn the_same_failure_always_fingerprints_the_same_way() {
+        let (report, contract) = failed_report();
+        let first = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        // A later retry of the same repair, at a different instant.
+        let later = UtcTimestamp::parse("2026-08-17T13:30:00Z").unwrap();
+        let second = HealRequest::from_report(&report, &contract, collector(), url(), later)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            first.fingerprint(),
+            second.fingerprint(),
+            "an approval must survive a resume at a different time"
+        );
+    }
+
+    /// Pins the documented scope in both directions, so neither half can drift
+    /// without a test noticing.
+    #[test]
+    fn the_identity_covers_what_was_sent_and_nothing_situational() {
+        let (report, contract) = failed_report();
+        let base = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+
+        // Inside identity: the prompt Bright Data was actually given.
+        let mut rewritten = base.clone();
+        rewritten.prompt = BoundedPrompt::heal_prompt("do something else entirely").unwrap();
+        assert_ne!(base.fingerprint(), rewritten.fingerprint());
+
+        // Inside identity: the fields the validator named.
+        let mut narrowed = base.clone();
+        narrowed.failing_fields = vec![FieldName::Title];
+        assert_ne!(base.fingerprint(), narrowed.fingerprint());
+
+        // Outside identity, on purpose: a resume at a different instant must
+        // still match the approval that was issued.
+        let mut later = base.clone();
+        later.requested_at = UtcTimestamp::parse("2026-08-17T18:00:00Z").unwrap();
+        assert_eq!(base.fingerprint(), later.fingerprint());
+    }
+
+    #[test]
+    fn a_different_failure_fingerprints_differently() {
+        let (report, contract) = failed_report();
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+
+        let structural = validate_payload(b"<html><body>hi</body></html>", &contract, now()).report;
+        let other = HealRequest::from_report(&structural, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        assert_ne!(request.fingerprint(), other.fingerprint());
+    }
+
+    #[test]
+    fn a_proposal_fingerprint_binds_both_the_request_and_the_response() {
+        let base = HealProposal {
+            collector_id: collector(),
+            status: "awaiting_approval".to_owned(),
+            next_step: Some("verify with scraper run".to_owned()),
+            response_fingerprint: Fingerprint::sha256(b"response-a"),
+            request_fingerprint: Fingerprint::sha256(b"request-a"),
+            proposed_at: now(),
+        };
+        let mut different_response = base.clone();
+        different_response.response_fingerprint = Fingerprint::sha256(b"response-b");
+        let mut different_request = base.clone();
+        different_request.request_fingerprint = Fingerprint::sha256(b"request-b");
+
+        assert_ne!(base.fingerprint(), different_response.fingerprint());
+        assert_ne!(base.fingerprint(), different_request.fingerprint());
+        // The timestamp is not part of identity, so a resume still matches.
+        let mut later = base.clone();
+        later.proposed_at = UtcTimestamp::parse("2026-08-17T14:00:00Z").unwrap();
+        assert_eq!(base.fingerprint(), later.fingerprint());
+    }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "sourcemender-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Deterministic extraction contracts, validation, and self-healing state for Bright Data collection"
+
+[dependencies]
+sourcemender-foundation = { version = "0.1.0", path = "../sourcemender-foundation" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

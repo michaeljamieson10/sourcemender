@@ -1,0 +1,147 @@
+use std::{fmt, io::Read, str::FromStr};
+
+use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
+use sha2::{Digest, Sha256};
+
+use crate::FoundationError;
+
+/// An exact SHA-256 digest with deterministic lowercase hexadecimal encoding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Fingerprint([u8; 32]);
+
+impl Fingerprint {
+    pub const BYTE_LEN: usize = 32;
+    pub const HEX_LEN: usize = 64;
+
+    pub const fn from_digest(digest: [u8; Self::BYTE_LEN]) -> Self {
+        Self(digest)
+    }
+
+    pub fn sha256(bytes: impl AsRef<[u8]>) -> Self {
+        let digest: [u8; Self::BYTE_LEN] = Sha256::digest(bytes.as_ref()).into();
+        Self(digest)
+    }
+
+    /// Match the learning-v1 `namespace + "\\n" + canonical_payload` hash.
+    pub fn sha256_namespaced(namespace: &str, canonical_payload: impl AsRef<[u8]>) -> Self {
+        let mut hasher = Sha256::new();
+        hasher.update(namespace.as_bytes());
+        hasher.update(b"\n");
+        hasher.update(canonical_payload.as_ref());
+        Self(hasher.finalize().into())
+    }
+
+    pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<Self> {
+        let mut hasher = Sha256::new();
+        let mut buffer = [0_u8; 64 * 1024];
+        loop {
+            let read = reader.read(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+        }
+        Ok(Self(hasher.finalize().into()))
+    }
+
+    pub const fn as_bytes(&self) -> &[u8; Self::BYTE_LEN] {
+        &self.0
+    }
+
+    pub fn to_hex(self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(Self::HEX_LEN);
+        for byte in self.0 {
+            output.push(char::from(HEX[usize::from(byte >> 4)]));
+            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+        output
+    }
+
+    pub fn short(self, characters: usize) -> String {
+        let hex = self.to_hex();
+        hex[..characters.min(Self::HEX_LEN)].to_owned()
+    }
+}
+
+impl fmt::Display for Fingerprint {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.to_hex())
+    }
+}
+
+impl FromStr for Fingerprint {
+    type Err = FoundationError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value.len() != Self::HEX_LEN || !value.is_ascii() {
+            return Err(FoundationError::InvalidFingerprint);
+        }
+        let mut digest = [0_u8; Self::BYTE_LEN];
+        for (index, pair) in value.as_bytes().chunks_exact(2).enumerate() {
+            let high = decode_nibble(pair[0]).ok_or(FoundationError::InvalidFingerprint)?;
+            let low = decode_nibble(pair[1]).ok_or(FoundationError::InvalidFingerprint)?;
+            digest[index] = (high << 4) | low;
+        }
+        Ok(Self(digest))
+    }
+}
+
+impl Serialize for Fingerprint {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&self.to_hex())
+    }
+}
+
+impl<'de> Deserialize<'de> for Fingerprint {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        Self::from_str(&value).map_err(D::Error::custom)
+    }
+}
+
+const fn decode_nibble(value: u8) -> Option<u8> {
+    match value {
+        b'0'..=b'9' => Some(value - b'0'),
+        b'a'..=b'f' => Some(value - b'a' + 10),
+        b'A'..=b'F' => Some(value - b'A' + 10),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha256_matches_known_vector() {
+        assert_eq!(
+            Fingerprint::sha256(b"abc").to_string(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn namespaced_hash_matches_python_construction() {
+        let expected = Fingerprint::sha256(b"observation\n{\"domain\":\"audio\"}");
+        assert_eq!(
+            Fingerprint::sha256_namespaced("observation", b"{\"domain\":\"audio\"}"),
+            expected
+        );
+    }
+
+    #[test]
+    fn parser_accepts_uppercase_but_formats_canonically() {
+        let upper = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+        assert_eq!(
+            upper.parse::<Fingerprint>().unwrap().to_string(),
+            upper.to_lowercase()
+        );
+    }
+}

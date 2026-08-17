@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Into the Scrape-Verse",
+    "organizer": "WeMakeDevs",
+    "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "announcement_date": "2026-08-01",
+    "location_type": "remote",
+    "location_name": "",
+    "solo_allowed": true,
+    "team_minimum": 1,
+    "team_maximum": 4,
+    "requirements_summary": "Build a project that uses Bright Data Scraper Studio to create and run a custom web scraper, driven through a coding-agent workflow.",
+    "eligibility_summary": "Open to developers worldwide. Solo or teams of up to four.",
+    "extracted_at": "2026-08-17T11:59:00Z"
+  },
+  {
+    "title": "Edge AI Devkit Challenge",
+    "organizer": "Embedded Vision Alliance",
+    "event_url": "https://example.org/challenges/edge-ai-devkit",
+    "source_url": "https://example.org/challenges/edge-ai-devkit",
+    "announcement_date": "2026-07-14",
+    "location_type": "remote",
+    "location_name": "",
+    "solo_allowed": true,
+    "team_minimum": 1,
+    "team_maximum": 3,
+    "requirements_summary": "Ship an on-device inference demo running fully offline on the supplied developer kit.",
+    "eligibility_summary": "Open worldwide except where prohibited.",
+    "extracted_at": "2026-08-17T11:59:00Z"
+  },
+  {
+    "title": "Local Model Builders Jam",
+    "organizer": "Open Weights Collective",
+    "event_url": "https://example.net/events/local-model-builders-jam",
+    "source_url": "https://example.net/events/local-model-builders-jam",
+    "announcement_date": "2026-07-28",
+    "location_type": "hybrid",
+    "location_name": "Berlin",
+    "solo_allowed": true,
+    "team_minimum": 1,
+    "team_maximum": 5,
+    "requirements_summary": "Fine-tune and evaluate a small open-weights model on consumer hardware.",
+    "eligibility_summary": "Open to all; in-person track limited to registered attendees.",
+    "extracted_at": "2026-08-17T11:59:00Z"
+  }
+]

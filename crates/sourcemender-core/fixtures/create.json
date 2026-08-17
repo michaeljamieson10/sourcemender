@@ -1,0 +1,6 @@
+{
+  "collector_id": "c_sourcemenderdemo01",
+  "name": "sourcemender-opportunities",
+  "status": "done",
+  "next_step": "Run it with `brightdata scraper run c_sourcemenderdemo01 https://www.wemakedevs.org/hackathons/scrape-verse --pretty`"
+}

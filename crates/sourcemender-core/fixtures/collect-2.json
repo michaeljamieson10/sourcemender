@@ -1,0 +1,85 @@
+[
+  {
+    "title": "Into the Scrape-Verse",
+    "organizer": "WeMakeDevs",
+    "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+    "announcement_date": "2026-08-01",
+    "submission_deadline": "2026-08-23T23:59:59Z",
+    "location_type": "remote",
+    "location_name": "",
+    "solo_allowed": true,
+    "team_minimum": 1,
+    "team_maximum": 4,
+    "prize_type": "hardware",
+    "hardware_prize": "NVIDIA DGX Spark personal AI supercomputer",
+    "estimated_prize_value_usd": 5000,
+    "requirements_summary": "Build a project that uses Bright Data Scraper Studio to create and run a custom web scraper, driven through a coding-agent workflow.",
+    "eligibility_summary": "Open to developers worldwide. Solo or teams of up to four.",
+    "source_evidence": [
+      {
+        "field": "hardware_prize",
+        "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+        "source_excerpt": "Web-Slinger Track (Best Use of Bright Data): NVIDIA DGX Spark personal AI supercomputer"
+      },
+      {
+        "field": "submission_deadline",
+        "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+        "source_excerpt": "August 17-23, 2026"
+      }
+    ],
+    "extracted_at": "2026-08-17T12:14:00Z"
+  },
+  {
+    "title": "Edge AI Devkit Challenge",
+    "organizer": "Embedded Vision Alliance",
+    "event_url": "https://example.org/challenges/edge-ai-devkit",
+    "source_url": "https://example.org/challenges/edge-ai-devkit",
+    "announcement_date": "2026-07-14",
+    "submission_deadline": "2026-09-30T23:59:59Z",
+    "location_type": "remote",
+    "location_name": "",
+    "solo_allowed": true,
+    "team_minimum": 1,
+    "team_maximum": 3,
+    "prize_type": "hardware",
+    "hardware_prize": "NVIDIA Jetson Orin Nano Super Developer Kit",
+    "estimated_prize_value_usd": 249,
+    "requirements_summary": "Ship an on-device inference demo running fully offline on the supplied developer kit.",
+    "eligibility_summary": "Open worldwide except where prohibited.",
+    "source_evidence": [
+      {
+        "field": "hardware_prize",
+        "source_url": "https://example.org/challenges/edge-ai-devkit",
+        "source_excerpt": "Grand prize: NVIDIA Jetson Orin Nano Super Developer Kit"
+      }
+    ],
+    "extracted_at": "2026-08-17T12:14:00Z"
+  },
+  {
+    "title": "Local Model Builders Jam",
+    "organizer": "Open Weights Collective",
+    "event_url": "https://example.net/events/local-model-builders-jam",
+    "source_url": "https://example.net/events/local-model-builders-jam",
+    "announcement_date": "2026-07-28",
+    "submission_deadline": "2026-08-31T21:00:00Z",
+    "location_type": "hybrid",
+    "location_name": "Berlin",
+    "solo_allowed": true,
+    "team_minimum": 1,
+    "team_maximum": 5,
+    "prize_type": "mixed",
+    "hardware_prize": "AMD Radeon AI PRO R9700 workstation card",
+    "estimated_prize_value_usd": 1300,
+    "requirements_summary": "Fine-tune and evaluate a small open-weights model on consumer hardware.",
+    "eligibility_summary": "Open to all; in-person track limited to registered attendees.",
+    "source_evidence": [
+      {
+        "field": "hardware_prize",
+        "source_url": "https://example.net/events/local-model-builders-jam",
+        "source_excerpt": "Top prize: AMD Radeon AI PRO R9700 workstation card plus cloud credits"
+      }
+    ],
+    "extracted_at": "2026-08-17T12:14:00Z"
+  }
+]

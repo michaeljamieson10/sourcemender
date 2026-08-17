@@ -1,0 +1,12 @@
+{
+  "collector_id": "c_sourcemenderdemo01",
+  "status": "awaiting_approval",
+  "prompt": "The scraper output is incomplete. Recover these fields for every record, using the values visible on the page: prize_type (hardware, cash, credits, or mixed); hardware_prize (the exact physical hardware awarded, by name and model); submission_deadline (the submission deadline as an RFC 3339 UTC timestamp); source_evidence (for each extracted field, the source URL and the exact text it came from). Keep every field that already works exactly as it is, keep the existing output field names, and do not remove fields from the schema.",
+  "next_step": "Review the proposed diff, then run `brightdata scraper approve c_sourcemenderdemo01` to commit it, or add --reject to discard it.",
+  "changed_fields": [
+    "prize_type",
+    "hardware_prize",
+    "submission_deadline",
+    "source_evidence"
+  ]
+}
