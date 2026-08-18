@@ -117,6 +117,20 @@ the summary therefore does not erase an obligation. Start at
 [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs) for the
 complete check registry.
 
+## What did the controlled live proof establish?
+
+For one newly created collector on one official public page, tightening the
+contract exposed four missing fields. One Bright Data heal, explicit approval,
+and re-collection moved required-field completeness from 5/9 (55.6%) to 9/9
+(100%), a 44.4 percentage-point recovery for that controlled record. The
+resulting evidence chain passed all 14 registered checks. A separate post-heal
+run passed in 1.635 seconds and matched the approved result semantically after
+excluding the expected per-run extraction timestamp.
+
+Those are controlled measurements, not a general repair-success rate. The
+[claim ledger](../evidence/live-bright-data/claims.json) records the evidence,
+required wording, and caveat for each submission claim.
+
 ## What role does AI play?
 
 AI has two bounded roles:
