@@ -141,6 +141,41 @@ fn identifier_admission_returns_the_canonical_candidate_on_every_path() {
 }
 
 #[test]
+fn persisted_line_readers_share_required_and_optional_shape_rules() {
+    fn required(input: &str) -> Result<String, serde_json::Error> {
+        let mut deserializer = serde_json::Deserializer::from_str(input);
+        deserialize_canonical_single_line(&mut deserializer, 5, "invalid test line")
+    }
+
+    fn optional(input: &str) -> Result<Option<String>, serde_json::Error> {
+        let mut deserializer = serde_json::Deserializer::from_str(input);
+        deserialize_optional_canonical_single_line(
+            &mut deserializer,
+            5,
+            "invalid optional test line",
+        )
+    }
+
+    assert_eq!(required(r#""valid""#).unwrap(), "valid");
+    for input in [r#""""#, r#""sixsix""#, r#""two\nlines""#] {
+        assert!(
+            required(input)
+                .unwrap_err()
+                .to_string()
+                .contains("invalid test line"),
+            "unexpectedly admitted {input}"
+        );
+    }
+
+    assert_eq!(optional("null").unwrap(), None);
+    assert_eq!(optional(r#""valid""#).unwrap().as_deref(), Some("valid"));
+    assert!(optional(r#""two\nlines""#)
+        .unwrap_err()
+        .to_string()
+        .contains("invalid optional test line"));
+}
+
+#[test]
 fn registry_keys_are_ascii_bounded_and_case_explicit() {
     for key in ["live", "collect-1.fingerprint", "source_url", "v2"] {
         assert!(is_lowercase_registry_key(key), "rejected {key:?}");
