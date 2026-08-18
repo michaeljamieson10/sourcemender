@@ -273,7 +273,9 @@ duplicate ids, duplicate fields, and impossible bounds; direct lookup cannot
 silently attach one row's explanation or policy to another identity.
 The first check admits the receipt only when its execution mode, run clock,
 document identity, analysis identity, and lifecycle state tell one coherent
-top-level story. Its compact validation summaries must also agree on status,
+top-level story. Receipt schema and privacy results leave that boundary as
+named `ReceiptChecks` fields, so they cannot trade places during report
+assembly. Its compact validation summaries must also agree on status,
 record count, named contract, and whether a named diagnosis exists. A verdict
 therefore cannot be relabeled under another contract in the receipt that cites
 it. Receipt privacy scans both the raw evidence bytes and every decoded JSON
