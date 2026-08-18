@@ -87,7 +87,9 @@ environment access from every other core module, including grouped or direct
    declaration, has a unique canonical ASCII identity, and still has machine-
    and human-readable meaning. Shipped contract profiles likewise cannot compile
    with duplicate ids, empty fields, duplicate requirements, inverted record
-   bounds, or a zero freshness window. The 14-check verification registry
+   bounds, or a zero freshness window. Replayed custom contracts also reject
+   invalid record ranges and zero freshness windows before validation can use
+   them. The 14-check verification registry
    carries the same identity, row, and explanation proofs, so an omitted,
    duplicated, or unnamed proof obligation cannot silently shrink a report.
 3. **The workflow derives repair scope from the rejection.**

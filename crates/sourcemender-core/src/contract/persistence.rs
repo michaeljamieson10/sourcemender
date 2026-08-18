@@ -47,6 +47,11 @@ impl<'de> Deserialize<'de> for ExtractionContract {
                 "contract maximum must be between its minimum and {MAX_CONTRACT_RECORDS}"
             )));
         }
+        if matches!(unchecked.max_extraction_age_seconds, Some(0)) {
+            return Err(D::Error::custom(
+                "contract freshness window must be greater than zero seconds",
+            ));
+        }
         Ok(Self {
             contract_id: unchecked.contract_id,
             label: unchecked.label,

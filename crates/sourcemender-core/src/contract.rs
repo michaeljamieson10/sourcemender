@@ -68,6 +68,25 @@ const HARDWARE_GRADE_SPEC: ContractSpec = ContractSpec {
 
 const CONTRACT_SPECS: [&ContractSpec; 2] = [&BASELINE_SPEC, &HARDWARE_GRADE_SPEC];
 
+const COLLECTOR_BRIEF_PREFIX: &str =
+    "For each hackathon or developer competition listed on the page, extract: ";
+const COLLECTOR_BRIEF_SUFFIX: &str = ". Return one object per event.";
+const COMPACT_COLLECTOR_BRIEF_PREFIX: &str = "One JSON object per hackathon: ";
+
+/// Keep shape hints whose meaning cannot reliably be inferred from a key when
+/// the widest admitted custom contract needs the compact brief form.
+fn compact_brief_hint(field: FieldName) -> Option<&'static str> {
+    match field {
+        FieldName::AnnouncementDate
+        | FieldName::SubmissionDeadline
+        | FieldName::LocationType
+        | FieldName::PrizeType
+        | FieldName::SourceEvidence
+        | FieldName::ExtractedAt => field.brief_hint(),
+        _ => None,
+    }
+}
+
 // A shipped profile must be meaningful before it can become selectable. Keep
 // these structural guarantees at compile time; tests separately protect the
 // public ids, ordering, persistence boundary, and relationships between rows.
@@ -189,20 +208,42 @@ impl ExtractionContract {
     /// a limit the prose has to be written to fit, and a test can hold it to.
     #[must_use]
     pub fn collector_brief(&self) -> String {
+        let verbose = self.render_collector_brief(
+            COLLECTOR_BRIEF_PREFIX,
+            COLLECTOR_BRIEF_SUFFIX,
+            FieldName::brief_hint,
+        );
+        if verbose.chars().count() <= crate::brightdata::MAX_DESCRIPTION_CHARS {
+            return verbose;
+        }
+
+        // An admitted custom profile may require all 18 registered fields.
+        // Retain every key while shortening only explanatory prose and hints
+        // that the key already makes clear.
+        self.render_collector_brief(COMPACT_COLLECTOR_BRIEF_PREFIX, ".", compact_brief_hint)
+    }
+
+    /// Render one deterministic prompt form without filtering required keys.
+    fn render_collector_brief(
+        &self,
+        prefix: &str,
+        suffix: &str,
+        hint_for: fn(FieldName) -> Option<&'static str>,
+    ) -> String {
         let mut brief = String::with_capacity(crate::brightdata::MAX_DESCRIPTION_CHARS);
-        brief.push_str("For each hackathon or developer competition listed on the page, extract: ");
+        brief.push_str(prefix);
         for (index, field) in self.required_fields.iter().enumerate() {
             if index > 0 {
                 brief.push_str("; ");
             }
             brief.push_str(field.as_str());
-            if let Some(hint) = field.brief_hint() {
+            if let Some(hint) = hint_for(*field) {
                 brief.push_str(" (");
                 brief.push_str(hint);
                 brief.push(')');
             }
         }
-        brief.push_str(". Return one object per event.");
+        brief.push_str(suffix);
         brief
     }
 

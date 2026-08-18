@@ -37,6 +37,12 @@ The CLI orchestration lives in
 effects, but all admission, state-transition, and verification decisions are
 delegated to the deterministic core.
 
+Contract-to-collector prose also scales through that core boundary. Shipped
+profiles retain their stable full brief; a widest-case custom profile falls
+back to a compact form that keeps every required key and the format hints that
+cannot safely be inferred, while remaining inside Scraper Studio's 500-character
+description limit.
+
 ### Where the proofs live
 
 Runtime modules stay focused on the invariant they implement. Their exhaustive

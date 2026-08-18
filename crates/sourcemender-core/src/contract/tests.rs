@@ -109,6 +109,10 @@ fn persisted_contracts_use_the_shared_bounded_identity_rule() {
     excessive_maximum["max_records"] = serde_json::json!(MAX_CONTRACT_RECORDS + 1);
     assert!(serde_json::from_value::<ExtractionContract>(excessive_maximum).is_err());
 
+    let mut zero_freshness_window = baseline.clone();
+    zero_freshness_window["max_extraction_age_seconds"] = serde_json::json!(0);
+    assert!(serde_json::from_value::<ExtractionContract>(zero_freshness_window).is_err());
+
     let mut unknown_member = baseline;
     unknown_member["future_policy"] = serde_json::json!(true);
     assert!(serde_json::from_value::<ExtractionContract>(unknown_member).is_err());
@@ -139,6 +143,27 @@ fn every_shipped_contract_produces_a_brief_bright_data_will_accept() {
             );
         }
         assert!(crate::brightdata::BoundedPrompt::description(&brief).is_ok());
+    }
+}
+
+#[test]
+fn the_largest_custom_contract_still_produces_an_admissible_brief() {
+    let mut contract = ExtractionContract::baseline();
+    contract.contract_id = "all-registered-fields".to_owned();
+    contract.required_fields = FieldName::all().to_vec();
+
+    let brief = contract.collector_brief();
+    assert!(
+        brief.chars().count() <= crate::brightdata::MAX_DESCRIPTION_CHARS,
+        "all-field brief has {} characters; the adapter limit is {}",
+        brief.chars().count(),
+        crate::brightdata::MAX_DESCRIPTION_CHARS
+    );
+    assert!(crate::brightdata::BoundedPrompt::description(&brief).is_ok());
+    assert!(brief.starts_with(COMPACT_COLLECTOR_BRIEF_PREFIX));
+    assert!(brief.contains("list of {field, source_url, source_excerpt}"));
+    for field in FieldName::all() {
+        assert!(brief.contains(field.as_str()), "brief omitted `{field}`");
     }
 }
 

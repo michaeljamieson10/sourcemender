@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 use sourcemender_core::{
     CheckId, FieldName, IssueCode, TimeoutClass, DEFAULT_ANALYSIS_TIMEOUT_SECONDS,
     DEFAULT_MAX_HEAL_ROUNDS, MAX_ANALYSIS_RESPONSE_BYTES, MAX_CAPTURED_OUTPUT_BYTES,
-    MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS,
-    MAX_JOURNAL_EVENT_DETAIL_CHARS, MAX_PAYLOAD_BYTES, MAX_RANKED_ENTRIES, MAX_RECEIPT_BYTES,
-    MAX_RECEIPT_HEAL_ROUNDS, MAX_VALIDATION_ISSUES, MAX_VERIFICATION_METADATA_BYTES,
+    MAX_DESCRIPTION_CHARS, MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES,
+    MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS, MAX_PAYLOAD_BYTES, MAX_RANKED_ENTRIES,
+    MAX_RECEIPT_BYTES, MAX_RECEIPT_HEAL_ROUNDS, MAX_VALIDATION_ISSUES,
+    MAX_VERIFICATION_METADATA_BYTES,
 };
 
 fn manifest(relative: &str) -> String {
@@ -382,7 +383,7 @@ fn reviewer_claim_counts_track_the_typed_registries() {
         "| Receipt diagnosis | {issue_count} codes / {field_count} fields |"
     )));
     assert!(scalability.contains(&format!(
-        "| Contract profile | {field_count} unique fields / 200-character label |"
+        "| Contract profile and generated collector brief | {field_count} unique fields / 200-character label / {MAX_DESCRIPTION_CHARS}-character brief |"
     )));
 
     let check_count = CheckId::all().len();
