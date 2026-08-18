@@ -133,8 +133,10 @@ environment access from every other core module, including grouped or direct
    fingerprint protocol.
 6. **Verification distrusts the receipt.** It re-hashes stored artifacts and
    replays both validator verdicts. Missing or unreadable evidence fails when
-   the receipt claimed that evidence existed. The receipt's final lifecycle
-   state must also match the validation and repair frontier it retains. Every
+   the receipt claimed that evidence existed. Before replay, receipt seeding
+   already refuses to promote a fixture journal into a live-mode claim. The
+   receipt's final lifecycle state must also match the validation and repair
+   frontier it retains. Every
    retained verdict summary must name the receipt's one contract, and every
    completed collector phase must retain its custom Collector ID. An accepted
    document identity must retain a passing validation frontier, and an analysis

@@ -198,6 +198,8 @@ conservative pre-replay predicate: it may describe a coherent live recovery,
 but it cannot make that recovery verified. `RunModeSpec` in
 [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs) keeps each mode's
 persisted identity beside its unmistakable live, fixture, or unknown banner.
+Receipt seeding also treats the journal's fixture flag as a one-way downgrade:
+a caller cannot accidentally promote fixture history into a live receipt.
 `verify_run()` is the authority and
 is intentionally readable in evidence order:
 

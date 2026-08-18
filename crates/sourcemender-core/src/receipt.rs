@@ -282,8 +282,17 @@ const fn default_max_heal_rounds() -> u32 {
 
 impl RunReceipt {
     /// Seed a receipt from the journal, then fill in the produced identities.
+    ///
+    /// A fixture journal always produces a fixture receipt, even if a caller
+    /// supplies a less conservative mode by mistake. A live journal may still
+    /// be labelled fixture or unknown for conservative reporting.
     #[must_use]
     pub fn from_journal(journal: &RunJournal, mode: RunMode, binary_source: BinarySource) -> Self {
+        let mode = if journal.fixture_mode {
+            RunMode::Fixture
+        } else {
+            mode
+        };
         Self {
             schema_version: RECEIPT_SCHEMA_VERSION.to_owned(),
             run_id: journal.run_id.clone(),

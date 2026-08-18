@@ -114,6 +114,21 @@ fn execution_modes_have_stable_wire_and_banner_text() {
 }
 
 #[test]
+fn a_fixture_journal_cannot_seed_a_live_receipt() {
+    let mut fixture_journal = journal();
+    fixture_journal.fixture_mode = true;
+
+    let receipt =
+        RunReceipt::from_journal(&fixture_journal, RunMode::Live, BinarySource::Configured);
+
+    assert_eq!(receipt.mode, RunMode::Fixture);
+
+    let conservative =
+        RunReceipt::from_journal(&journal(), RunMode::Fixture, BinarySource::Configured);
+    assert_eq!(conservative.mode, RunMode::Fixture);
+}
+
+#[test]
 fn a_receipt_only_claims_a_live_heal_for_a_complete_consistent_chain() {
     let receipt = healed_receipt();
     assert!(receipt.proves_live_self_heal());
