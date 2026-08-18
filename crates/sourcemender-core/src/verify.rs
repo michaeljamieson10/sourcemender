@@ -788,6 +788,21 @@ mod tests {
     }
 
     #[test]
+    fn editing_approval_metadata_is_caught_even_when_its_binding_matches() {
+        let mut fixture = fixture();
+        let mut approval: ApprovalRecord = serde_json::from_slice(&fixture.approval).unwrap();
+        approval.auto_approved = true;
+        fixture.approval = serde_json::to_vec(&approval).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ApprovalBinding),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
     fn a_proposal_answering_a_different_request_is_caught() {
         let mut fixture = fixture();
         let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();

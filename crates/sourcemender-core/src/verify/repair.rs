@@ -26,7 +26,7 @@ pub(super) fn verify_repair_chain(
         ),
         verify_heal_proposal(&proposal, receipt.heal_proposal_fingerprint),
         verify_proposal_answers_request(&request, &proposal, receipt),
-        verify_approval_binding(&approval, &proposal, receipt.approval.is_some()),
+        verify_approval_binding(&approval, &proposal, receipt.approval.as_ref()),
     ]
 }
 
@@ -156,10 +156,18 @@ fn verify_proposal_answers_request(
 fn verify_approval_binding(
     approval: &Evidence<ApprovalRecord>,
     proposal: &Evidence<HealProposal>,
-    claimed: bool,
+    recorded: Option<&ApprovalRecord>,
 ) -> VerificationCheck {
-    match (approval, proposal) {
-        (Evidence::Present(record), Evidence::Present(proposal)) => {
+    match (approval, proposal, recorded) {
+        (Evidence::Present(record), Evidence::Present(proposal), Some(recorded)) => {
+            if record != recorded {
+                return VerificationCheck::failed(
+                    CheckId::ApprovalBinding,
+                    "the stored approval differs from the receipt's approval record",
+                    approval_identity(recorded),
+                    approval_identity(record),
+                );
+            }
             let expected = proposal.fingerprint();
             if record.proposal_fingerprint == expected {
                 VerificationCheck::passed(
@@ -184,13 +192,27 @@ fn verify_approval_binding(
                 )
             }
         }
-        (approval, proposal) => unusable_evidence(
+        (approval, proposal, recorded) => unusable_evidence(
             CheckId::ApprovalBinding,
             weaker(approval.state(), proposal.state()),
-            claimed,
+            recorded.is_some(),
             "this run approved nothing",
         ),
     }
+}
+
+/// Compact, human-readable identity for the safe fields in one decision.
+fn approval_identity(record: &ApprovalRecord) -> String {
+    let decision = match record.decision {
+        crate::brightdata::ApprovalDecision::Approve => "approve",
+        crate::brightdata::ApprovalDecision::Reject => "reject",
+    };
+    format!(
+        "{decision}, proposal {}, at {}, auto_approved={}",
+        record.proposal_fingerprint.short(16),
+        record.decided_at,
+        record.auto_approved
+    )
 }
 
 /// One evidence artifact, in one of the three states that matter.
