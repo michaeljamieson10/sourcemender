@@ -1078,6 +1078,19 @@ mod tests {
             status_of(&codes_report, CheckId::HealRequestFingerprint),
             CheckStatus::Failed
         );
+
+        let mut time_fixture = fixture();
+        let mut request: HealRequest = serde_json::from_slice(&time_fixture.heal_request).unwrap();
+        let stable_identity = request.fingerprint();
+        request.requested_at = UtcTimestamp::parse("2036-08-17T12:00:00Z").unwrap();
+        assert_eq!(request.fingerprint(), stable_identity);
+        time_fixture.heal_request = serde_json::to_vec(&request).unwrap();
+
+        let time_report = verify_run(&evidence(&time_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&time_report, CheckId::HealRequestFingerprint),
+            CheckStatus::Failed
+        );
     }
 
     #[test]

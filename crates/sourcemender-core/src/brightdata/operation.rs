@@ -95,7 +95,8 @@ pub enum ScraperOperation {
         collector_id: CollectorId,
         /// Bounded instruction derived from deterministic failures.
         prompt: BoundedPrompt,
-        /// Woven into the CLI's next-step hint. Not sent to the heal call.
+        /// Passed separately as `--url` for the CLI's verification/next-step
+        /// context; it is not part of the AI repair prompt.
         verify_url: SourceUrl,
     },
     /// Commit or discard a heal that is awaiting approval.

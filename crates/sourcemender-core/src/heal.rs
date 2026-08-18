@@ -75,14 +75,14 @@ impl HealRequest {
     /// the prompt actually sent to Bright Data. Editing any of those in a stored
     /// request breaks this identity.
     ///
-    /// Two fields sit outside it, deliberately. `requested_at`, so that retrying
-    /// the same repair for the same failure produces the same fingerprint and an
-    /// approval survives a resume at a different time. And `issue_codes` /
-    /// `verify_url`, which are descriptive: the codes restate the diagnosis the
-    /// `failing_fields` already carry, and the URL is woven into a next-step
-    /// hint rather than sent to the heal call. Widening the definition would
-    /// invalidate every receipt written before the change, which is a worse
-    /// property for an evidence format than the narrow gap it closes.
+    /// Three fields sit outside it for historical compatibility. `requested_at`
+    /// stays situational, so retrying the same repair for the same failure keeps
+    /// one identity across a resume. `issue_codes` restate the diagnosis carried
+    /// by `failing_fields`. `verify_url` travels separately as `--url` context
+    /// rather than inside the AI repair prompt. Widening the definition would
+    /// invalidate existing receipts, so independent verification binds the
+    /// codes and URL back to the recorded rejection and source and confines the
+    /// timestamp to the run's recorded lifetime.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let prefix: [&[u8]; 4] = [

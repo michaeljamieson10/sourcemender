@@ -127,6 +127,13 @@ fn verify_request_lineage(
             issue_codes(&request.issue_codes),
         ));
     }
+    if !(receipt.started_at..=receipt.completed_at).contains(&request.requested_at) {
+        return Err(RequestMismatch::new(
+            "the heal request timestamp falls outside the recorded run",
+            format!("{} through {}", receipt.started_at, receipt.completed_at),
+            request.requested_at.to_string(),
+        ));
+    }
 
     Ok(())
 }
