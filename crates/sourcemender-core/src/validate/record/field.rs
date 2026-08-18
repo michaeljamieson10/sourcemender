@@ -3,11 +3,11 @@
 //! These helpers enforce presence, JSON type, normalization, and field-level
 //! size or format bounds. Cross-field domain rules remain in the parent.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use sourcemender_foundation::UtcTimestamp;
 
 use super::super::json_kind;
-use crate::contract::{ExtractionContract, FieldName};
+use crate::contract::FieldName;
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::opportunity::{
     evidence_excerpt_is_admissible, parse_timestamp, CalendarDate, SourceEvidence, SourceUrl,
@@ -16,6 +16,8 @@ use crate::opportunity::{
 use crate::text::{
     char_prefix, collapse_printable_whitespace_bounded, printable_collapsed_char_count,
 };
+
+use super::RecordView;
 
 /// Collapse one untrusted field without first allocating its complete normalized form.
 ///
@@ -33,20 +35,19 @@ fn normalize_bounded_text(value: &str, max_chars: usize) -> Result<String, usize
 
 /// Emit the contract-specific diagnostic shared by typed required fields.
 fn report_missing_required_field(
+    view: RecordView<'_>,
     code: IssueCode,
     field: FieldName,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) {
-    if contract.requires(field) {
+    if view.contract.requires(field) {
         issues.push(ValidationIssue::field(
             code,
-            index,
+            view.index,
             field.as_str(),
             format!(
                 "contract `{}` requires {}",
-                contract.contract_id,
+                view.contract.contract_id,
                 field.description()
             ),
         ));
@@ -55,23 +56,15 @@ fn report_missing_required_field(
 
 /// A required, non-blank, bounded string.
 pub(super) fn text_field(
-    record: &Map<String, Value>,
+    view: RecordView<'_>,
     field: FieldName,
     max_chars: usize,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<String> {
-    let required = contract.requires(field);
-    match record.get(field.as_str()) {
+    let required = view.contract.requires(field);
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            report_missing_required_field(
-                IssueCode::ResearchFieldMissing,
-                field,
-                index,
-                contract,
-                issues,
-            );
+            report_missing_required_field(view, IssueCode::ResearchFieldMissing, field, issues);
             None
         }
         Some(Value::String(value)) => {
@@ -80,7 +73,7 @@ pub(super) fn text_field(
                 Err(actual) => {
                     issues.push(ValidationIssue::field(
                         IssueCode::ResearchFieldTooLong,
-                        index,
+                        view.index,
                         field.as_str(),
                         format!("{actual} characters exceeds the {max_chars} limit"),
                     ));
@@ -91,7 +84,7 @@ pub(super) fn text_field(
                 if required {
                     issues.push(ValidationIssue::field(
                         IssueCode::ResearchFieldEmpty,
-                        index,
+                        view.index,
                         field.as_str(),
                         "field is present but blank",
                     ));
@@ -103,7 +96,7 @@ pub(super) fn text_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a string, found {}", json_kind(other)),
             ));
@@ -119,31 +112,32 @@ pub(super) fn text_field(
 /// sees it silently accepted as absent would make `ExtractionContract::requires`
 /// a suggestion rather than a rule.
 pub(super) fn optional_text(
-    record: &Map<String, Value>,
+    view: RecordView<'_>,
     field: FieldName,
     max_chars: usize,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<String> {
-    match record.get(field.as_str()) {
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if contract.requires(field) {
+            if view.contract.requires(field) {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldMissing,
-                    index,
+                    view.index,
                     field.as_str(),
-                    format!("contract `{}` requires this field", contract.contract_id),
+                    format!(
+                        "contract `{}` requires this field",
+                        view.contract.contract_id
+                    ),
                 ));
             }
             None
         }
         Some(Value::String(value)) => match normalize_bounded_text(value, max_chars) {
             Ok(normalized) => {
-                if normalized.is_empty() && contract.requires(field) {
+                if normalized.is_empty() && view.contract.requires(field) {
                     issues.push(ValidationIssue::field(
                         IssueCode::ResearchFieldEmpty,
-                        index,
+                        view.index,
                         field.as_str(),
                         "field is present but blank",
                     ));
@@ -155,7 +149,7 @@ pub(super) fn optional_text(
             Err(actual) => {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldTooLong,
-                    index,
+                    view.index,
                     field.as_str(),
                     format!("{actual} characters exceeds the {max_chars} limit"),
                 ));
@@ -165,7 +159,7 @@ pub(super) fn optional_text(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a string, found {}", json_kind(other)),
             ));
@@ -175,29 +169,21 @@ pub(super) fn optional_text(
 }
 
 pub(super) fn url_field(
-    record: &Map<String, Value>,
+    view: RecordView<'_>,
     field: FieldName,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<SourceUrl> {
-    let required = contract.requires(field);
-    match record.get(field.as_str()) {
+    let required = view.contract.requires(field);
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            report_missing_required_field(
-                IssueCode::ResearchFieldMissing,
-                field,
-                index,
-                contract,
-                issues,
-            );
+            report_missing_required_field(view, IssueCode::ResearchFieldMissing, field, issues);
             None
         }
         Some(Value::String(value)) if value.trim().is_empty() => {
             if required {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldEmpty,
-                    index,
+                    view.index,
                     field.as_str(),
                     "URL is present but blank",
                 ));
@@ -209,7 +195,7 @@ pub(super) fn url_field(
             Err(problem) => {
                 issues.push(ValidationIssue::field(
                     url_problem_code(problem),
-                    index,
+                    view.index,
                     field.as_str(),
                     match problem {
                         UrlProblem::SchemeDisallowed => "scheme is not https or http".to_owned(),
@@ -225,7 +211,7 @@ pub(super) fn url_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a URL string, found {}", json_kind(other)),
             ));
@@ -235,28 +221,20 @@ pub(super) fn url_field(
 }
 
 pub(super) fn date_field(
-    record: &Map<String, Value>,
+    view: RecordView<'_>,
     field: FieldName,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<CalendarDate> {
-    match record.get(field.as_str()) {
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            report_missing_required_field(
-                IssueCode::ResearchFieldMissing,
-                field,
-                index,
-                contract,
-                issues,
-            );
+            report_missing_required_field(view, IssueCode::ResearchFieldMissing, field, issues);
             None
         }
         Some(Value::String(value)) if value.trim().is_empty() => {
-            if contract.requires(field) {
+            if view.contract.requires(field) {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldEmpty,
-                    index,
+                    view.index,
                     field.as_str(),
                     "date is present but blank",
                 ));
@@ -268,7 +246,7 @@ pub(super) fn date_field(
             Err(_) => {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchDateMalformed,
-                    index,
+                    view.index,
                     field.as_str(),
                     "expected YYYY-MM-DD",
                 ));
@@ -278,7 +256,7 @@ pub(super) fn date_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a date string, found {}", json_kind(other)),
             ));
@@ -288,28 +266,20 @@ pub(super) fn date_field(
 }
 
 pub(super) fn timestamp_field(
-    record: &Map<String, Value>,
+    view: RecordView<'_>,
     field: FieldName,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<UtcTimestamp> {
-    match record.get(field.as_str()) {
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            report_missing_required_field(
-                IssueCode::ResearchFieldMissing,
-                field,
-                index,
-                contract,
-                issues,
-            );
+            report_missing_required_field(view, IssueCode::ResearchFieldMissing, field, issues);
             None
         }
         Some(Value::String(value)) if value.trim().is_empty() => {
-            if contract.requires(field) {
+            if view.contract.requires(field) {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldEmpty,
-                    index,
+                    view.index,
                     field.as_str(),
                     "timestamp is present but blank",
                 ));
@@ -321,7 +291,7 @@ pub(super) fn timestamp_field(
             None => {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchDateMalformed,
-                    index,
+                    view.index,
                     field.as_str(),
                     "expected an RFC 3339 UTC timestamp",
                 ));
@@ -331,7 +301,7 @@ pub(super) fn timestamp_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a timestamp string, found {}", json_kind(other)),
             ));
@@ -341,21 +311,13 @@ pub(super) fn timestamp_field(
 }
 
 pub(super) fn number_field(
-    record: &Map<String, Value>,
+    view: RecordView<'_>,
     field: FieldName,
-    index: usize,
-    contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<u64> {
-    match record.get(field.as_str()) {
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            report_missing_required_field(
-                IssueCode::ResearchFieldMissing,
-                field,
-                index,
-                contract,
-                issues,
-            );
+            report_missing_required_field(view, IssueCode::ResearchFieldMissing, field, issues);
             None
         }
         Some(Value::Number(number)) => match number.as_u64() {
@@ -363,7 +325,7 @@ pub(super) fn number_field(
             None => {
                 issues.push(ValidationIssue::field(
                     invalid_number_code(field),
-                    index,
+                    view.index,
                     field.as_str(),
                     "expected a non-negative whole number",
                 ));
@@ -373,7 +335,7 @@ pub(super) fn number_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 invalid_number_code(field),
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a number, found {}", json_kind(other)),
             ));
@@ -393,17 +355,15 @@ const fn invalid_number_code(field: FieldName) -> IssueCode {
 }
 
 pub(super) fn evidence_field(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
+    view: RecordView<'_>,
     issues: &mut Vec<ValidationIssue>,
 ) -> Vec<SourceEvidence> {
-    let Some(entries) = evidence_entries(record, index, contract, issues) else {
+    let Some(entries) = evidence_entries(view, issues) else {
         return Vec::new();
     };
     let mut evidence = Vec::with_capacity(entries.len());
     for entry in entries {
-        if let Some(parsed) = parse_evidence_entry(entry, index, issues) {
+        if let Some(parsed) = parse_evidence_entry(entry, view.index, issues) {
             evidence.push(parsed);
         }
     }
@@ -412,20 +372,17 @@ pub(super) fn evidence_field(
 
 /// Admit the bounded list before individual citations are interpreted.
 fn evidence_entries<'a>(
-    record: &'a Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
+    view: RecordView<'a>,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<&'a [Value]> {
     let field = FieldName::SourceEvidence;
-    let required = contract.requires(field);
-    let entries = match record.get(field.as_str()) {
+    let required = view.contract.requires(field);
+    let entries = match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
             report_missing_required_field(
+                view,
                 IssueCode::ResearchSourceEvidenceMissing,
                 field,
-                index,
-                contract,
                 issues,
             );
             return None;
@@ -434,7 +391,7 @@ fn evidence_entries<'a>(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a list, found {}", json_kind(other)),
             ));
@@ -445,7 +402,7 @@ fn evidence_entries<'a>(
         if required {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchSourceEvidenceMissing,
-                index,
+                view.index,
                 field.as_str(),
                 "evidence list is empty",
             ));
@@ -455,7 +412,7 @@ fn evidence_entries<'a>(
     if entries.len() > MAX_EVIDENCE_ENTRIES {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchFieldTooLong,
-            index,
+            view.index,
             field.as_str(),
             format!(
                 "{} entries exceeds the {MAX_EVIDENCE_ENTRIES} limit",

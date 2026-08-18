@@ -24,6 +24,18 @@ use field::{
 /// Enough examples to explain schema drift without hiding known-field errors.
 const MAX_UNKNOWN_FIELD_ISSUES_PER_RECORD: usize = 32;
 
+/// Immutable identity shared by every rule that validates one record.
+///
+/// Diagnostics remain a separate mutable argument so every rule makes its
+/// observable effect explicit, while these three same-record values cannot be
+/// accidentally mixed across helper calls.
+#[derive(Clone, Copy)]
+struct RecordView<'a> {
+    record: &'a Map<String, Value>,
+    index: usize,
+    contract: &'a ExtractionContract,
+}
+
 /// Validate one record and normalize it. Returns `None` when the record is too
 /// broken to normalize; every reason is recorded in `issues` either way.
 pub(super) fn validate_record(
@@ -34,16 +46,21 @@ pub(super) fn validate_record(
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<ResearchOpportunity> {
     let before = issues.len();
-    check_unknown_fields(record, index, contract, issues);
+    let view = RecordView {
+        record,
+        index,
+        contract,
+    };
+    check_unknown_fields(view, issues);
 
-    let identity = read_identity(record, index, contract, issues);
-    let timeline = read_timeline(record, index, contract, issues);
-    check_timeline(timeline, index, contract, now, issues);
-    let location = read_location(record, index, contract, issues);
-    let prize = read_prize(record, index, contract, issues);
-    let team = read_team(record, index, contract, issues);
-    let solo_allowed = solo_allowed_field(record, index, contract, issues);
-    let narrative = read_narrative(record, index, contract, issues);
+    let identity = read_identity(view, issues);
+    let timeline = read_timeline(view, issues);
+    check_timeline(timeline, view, now, issues);
+    let location = read_location(view, issues);
+    let prize = read_prize(view, issues);
+    let team = read_team(view, issues);
+    let solo_allowed = solo_allowed_field(view, issues);
+    let narrative = read_narrative(view, issues);
 
     ensure_structural_fields(
         [
@@ -53,8 +70,7 @@ pub(super) fn validate_record(
             (identity.source_url.is_some(), FieldName::SourceUrl),
             (timeline.extracted_at.is_some(), FieldName::ExtractedAt),
         ],
-        index,
-        contract,
+        view,
         issues,
     );
 
@@ -91,30 +107,11 @@ struct IdentityFields {
     source_url: Option<SourceUrl>,
 }
 
-fn read_identity(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> IdentityFields {
-    let title = text_field(
-        record,
-        FieldName::Title,
-        MAX_TITLE_CHARS,
-        index,
-        contract,
-        issues,
-    );
-    let organizer = text_field(
-        record,
-        FieldName::Organizer,
-        MAX_ORGANIZER_CHARS,
-        index,
-        contract,
-        issues,
-    );
-    let event_url = url_field(record, FieldName::EventUrl, index, contract, issues);
-    let source_url = url_field(record, FieldName::SourceUrl, index, contract, issues);
+fn read_identity(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> IdentityFields {
+    let title = text_field(view, FieldName::Title, MAX_TITLE_CHARS, issues);
+    let organizer = text_field(view, FieldName::Organizer, MAX_ORGANIZER_CHARS, issues);
+    let event_url = url_field(view, FieldName::EventUrl, issues);
+    let source_url = url_field(view, FieldName::SourceUrl, issues);
     IdentityFields {
         title,
         organizer,
@@ -131,22 +128,10 @@ struct Timeline {
     extracted_at: Option<UtcTimestamp>,
 }
 
-fn read_timeline(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> Timeline {
-    let announcement_date =
-        date_field(record, FieldName::AnnouncementDate, index, contract, issues);
-    let submission_deadline = timestamp_field(
-        record,
-        FieldName::SubmissionDeadline,
-        index,
-        contract,
-        issues,
-    );
-    let extracted_at = timestamp_field(record, FieldName::ExtractedAt, index, contract, issues);
+fn read_timeline(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> Timeline {
+    let announcement_date = date_field(view, FieldName::AnnouncementDate, issues);
+    let submission_deadline = timestamp_field(view, FieldName::SubmissionDeadline, issues);
+    let extracted_at = timestamp_field(view, FieldName::ExtractedAt, issues);
     Timeline {
         announcement_date,
         submission_deadline,
@@ -159,22 +144,10 @@ struct LocationFields {
     location_name: String,
 }
 
-fn read_location(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> LocationFields {
-    let location_type = location_type_field(record, index, contract, issues);
-    let location_name = optional_text(
-        record,
-        FieldName::LocationName,
-        MAX_LOCATION_CHARS,
-        index,
-        contract,
-        issues,
-    )
-    .unwrap_or_default();
+fn read_location(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> LocationFields {
+    let location_type = location_type_field(view, issues);
+    let location_name = optional_text(view, FieldName::LocationName, MAX_LOCATION_CHARS, issues)
+        .unwrap_or_default();
     LocationFields {
         location_type,
         location_name,
@@ -187,19 +160,12 @@ struct PrizeFields {
     estimated_value_usd: Option<u64>,
 }
 
-fn read_prize(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> PrizeFields {
-    let prize_type = prize_type_field(record, index, contract, issues);
+fn read_prize(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> PrizeFields {
+    let prize_type = prize_type_field(view, issues);
     let hardware_prize = text_field(
-        record,
+        view,
         FieldName::HardwarePrize,
         MAX_HARDWARE_PRIZE_CHARS,
-        index,
-        contract,
         issues,
     )
     .unwrap_or_default();
@@ -211,7 +177,7 @@ fn read_prize(
     if prize_type.requires_hardware_description() && hardware_prize.is_empty() {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchHardwarePrizeUndescribed,
-            index,
+            view.index,
             FieldName::HardwarePrize.as_str(),
             format!("prize_type is {prize_type:?} but no hardware is named"),
         ));
@@ -220,7 +186,7 @@ fn read_prize(
     PrizeFields {
         prize_type,
         hardware_prize,
-        estimated_value_usd: prize_value_field(record, index, contract, issues),
+        estimated_value_usd: prize_value_field(view, issues),
     }
 }
 
@@ -229,15 +195,10 @@ struct TeamFields {
     maximum: Option<u32>,
 }
 
-fn read_team(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> TeamFields {
-    let raw_minimum = number_field(record, FieldName::TeamMinimum, index, contract, issues);
-    let raw_maximum = number_field(record, FieldName::TeamMaximum, index, contract, issues);
-    check_team_bounds(raw_minimum, raw_maximum, index, issues);
+fn read_team(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> TeamFields {
+    let raw_minimum = number_field(view, FieldName::TeamMinimum, issues);
+    let raw_maximum = number_field(view, FieldName::TeamMaximum, issues);
+    check_team_bounds(raw_minimum, raw_maximum, view.index, issues);
     let minimum = raw_minimum.and_then(|value| u32::try_from(value).ok());
     let maximum = raw_maximum.and_then(|value| u32::try_from(value).ok());
     TeamFields { minimum, maximum }
@@ -249,31 +210,22 @@ struct NarrativeFields {
     evidence: Vec<SourceEvidence>,
 }
 
-fn read_narrative(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> NarrativeFields {
+fn read_narrative(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> NarrativeFields {
     let requirements = optional_text(
-        record,
+        view,
         FieldName::RequirementsSummary,
         MAX_SUMMARY_CHARS,
-        index,
-        contract,
         issues,
     )
     .unwrap_or_default();
     let eligibility = optional_text(
-        record,
+        view,
         FieldName::EligibilitySummary,
         MAX_SUMMARY_CHARS,
-        index,
-        contract,
         issues,
     )
     .unwrap_or_default();
-    let evidence = evidence_field(record, index, contract, issues);
+    let evidence = evidence_field(view, issues);
     NarrativeFields {
         requirements,
         eligibility,
@@ -281,17 +233,12 @@ fn read_narrative(
     }
 }
 
-fn check_unknown_fields(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) {
-    if contract.allow_unknown_fields {
+fn check_unknown_fields(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) {
+    if view.contract.allow_unknown_fields {
         return;
     }
     let mut reported = 0;
-    for key in record.keys() {
+    for key in view.record.keys() {
         if FieldName::from_wire(key).is_none() {
             if reported >= MAX_UNKNOWN_FIELD_ISSUES_PER_RECORD {
                 break;
@@ -299,7 +246,7 @@ fn check_unknown_fields(
             if has_issue_capacity(issues) {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchSchemaDrift,
-                    index,
+                    view.index,
                     key,
                     "field is not part of the contract",
                 ));
@@ -311,8 +258,7 @@ fn check_unknown_fields(
 
 fn check_timeline(
     timeline: Timeline,
-    index: usize,
-    contract: &ExtractionContract,
+    view: RecordView<'_>,
     now: UtcTimestamp,
     issues: &mut Vec<ValidationIssue>,
 ) {
@@ -322,7 +268,7 @@ fn check_timeline(
         if announced.at_utc_midnight() > deadline.as_datetime() {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchDateOrderImpossible,
-                index,
+                view.index,
                 FieldName::AnnouncementDate.as_str(),
                 format!("announced {announced} but the deadline is {deadline}"),
             ));
@@ -333,12 +279,12 @@ fn check_timeline(
         return;
     };
     let age_seconds = (now.as_datetime() - extracted.as_datetime()).whole_seconds();
-    if let Some(age_limit) = contract.max_extraction_age_seconds {
+    if let Some(age_limit) = view.contract.max_extraction_age_seconds {
         let age_limit = i64::try_from(age_limit).unwrap_or(i64::MAX);
         if age_seconds > age_limit {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchStaleExtraction,
-                index,
+                view.index,
                 FieldName::ExtractedAt.as_str(),
                 format!("extracted {age_seconds} seconds ago; contract allows {age_limit}"),
             ));
@@ -350,29 +296,27 @@ fn check_timeline(
     if age_seconds < -CLOCK_SKEW_TOLERANCE_SECONDS {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchStaleExtraction,
-            index,
+            view.index,
             FieldName::ExtractedAt.as_str(),
             format!("extracted {} seconds in the future", -age_seconds),
         ));
     }
 }
 
-fn location_type_field(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> LocationType {
+fn location_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> LocationType {
     let field = FieldName::LocationType;
-    let required = contract.requires(field);
-    match record.get(field.as_str()) {
+    let required = view.contract.requires(field);
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
             if required {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldMissing,
-                    index,
+                    view.index,
                     field.as_str(),
-                    format!("contract `{}` requires this field", contract.contract_id),
+                    format!(
+                        "contract `{}` requires this field",
+                        view.contract.contract_id
+                    ),
                 ));
             }
             LocationType::Unknown
@@ -388,14 +332,19 @@ fn location_type_field(
                         "location_type must be one of remote, in_person, or hybrid",
                     )
                 };
-                issues.push(ValidationIssue::field(code, index, field.as_str(), detail));
+                issues.push(ValidationIssue::field(
+                    code,
+                    view.index,
+                    field.as_str(),
+                    detail,
+                ));
             }
             location_type
         }
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a string, found {}", json_kind(other)),
             ));
@@ -404,20 +353,15 @@ fn location_type_field(
     }
 }
 
-fn prize_type_field(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> PrizeType {
+fn prize_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> PrizeType {
     let field = FieldName::PrizeType;
-    let required = contract.requires(field);
-    match record.get(field.as_str()) {
+    let required = view.contract.requires(field);
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
             if required {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldMissing,
-                    index,
+                    view.index,
                     field.as_str(),
                     "contract requires a recognised prize type",
                 ));
@@ -431,14 +375,14 @@ fn prize_type_field(
                     PrizeType::Unknown if value.trim().is_empty() => {
                         issues.push(ValidationIssue::field(
                             IssueCode::ResearchFieldEmpty,
-                            index,
+                            view.index,
                             field.as_str(),
                             "field is present but blank",
                         ));
                     }
                     PrizeType::Unknown => issues.push(ValidationIssue::field(
                         IssueCode::ResearchFieldMissing,
-                        index,
+                        view.index,
                         field.as_str(),
                         "contract requires a recognised prize type",
                     )),
@@ -447,7 +391,7 @@ fn prize_type_field(
                     // and quietly switch off the hardware-description rule.
                     PrizeType::Other => issues.push(ValidationIssue::field(
                         IssueCode::ResearchFieldType,
-                        index,
+                        view.index,
                         field.as_str(),
                         "prize_type must be one of hardware, cash, credits, or mixed",
                     )),
@@ -459,7 +403,7 @@ fn prize_type_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a string, found {}", json_kind(other)),
             ));
@@ -468,18 +412,13 @@ fn prize_type_field(
     }
 }
 
-fn prize_value_field(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> Option<u64> {
+fn prize_value_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> Option<u64> {
     let field = FieldName::EstimatedPrizeValueUsd;
-    let value = number_field(record, field, index, contract, issues)?;
+    let value = number_field(view, field, issues)?;
     if value > MAX_PRIZE_VALUE_USD {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchPrizeValueInvalid,
-            index,
+            view.index,
             field.as_str(),
             format!("{value} exceeds the plausible maximum {MAX_PRIZE_VALUE_USD}"),
         ));
@@ -489,21 +428,19 @@ fn prize_value_field(
     }
 }
 
-fn solo_allowed_field(
-    record: &Map<String, Value>,
-    index: usize,
-    contract: &ExtractionContract,
-    issues: &mut Vec<ValidationIssue>,
-) -> Option<bool> {
+fn solo_allowed_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> Option<bool> {
     let field = FieldName::SoloAllowed;
-    match record.get(field.as_str()) {
+    match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if contract.requires(field) {
+            if view.contract.requires(field) {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldMissing,
-                    index,
+                    view.index,
                     field.as_str(),
-                    format!("contract `{}` requires this field", contract.contract_id),
+                    format!(
+                        "contract `{}` requires this field",
+                        view.contract.contract_id
+                    ),
                 ));
             }
             None
@@ -512,7 +449,7 @@ fn solo_allowed_field(
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
-                index,
+                view.index,
                 field.as_str(),
                 format!("expected a boolean, found {}", json_kind(other)),
             ));
@@ -524,15 +461,14 @@ fn solo_allowed_field(
 /// Report missing identity fields even when a custom contract forgot them.
 fn ensure_structural_fields(
     fields: [(bool, FieldName); 5],
-    index: usize,
-    contract: &ExtractionContract,
+    view: RecordView<'_>,
     issues: &mut Vec<ValidationIssue>,
 ) {
     for (present, field) in fields {
-        if !present && !contract.requires(field) {
+        if !present && !view.contract.requires(field) {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldMissing,
-                index,
+                view.index,
                 field.as_str(),
                 "a record cannot be recorded without this field",
             ));
