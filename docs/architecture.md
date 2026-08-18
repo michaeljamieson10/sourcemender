@@ -63,6 +63,8 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    same-second events remain legal for atomic multi-event boundaries. Resume
    re-checks the closed journal envelope, event order, lifecycle edges, times,
    repair count, final state, and pending proposal lineage before accepting it.
+   Event explanations are length-bounded and privacy-admitted on both append
+   and resume.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    The decision then names that proposal fingerprint; the proposal names both

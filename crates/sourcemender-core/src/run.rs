@@ -16,7 +16,7 @@
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::{contains_private_path, Fingerprint, UtcTimestamp};
 
 use crate::brightdata::CollectorId;
 use crate::heal::{HealProposal, HealRequest};
@@ -110,6 +110,12 @@ pub enum RunError {
         /// Maximum character count retained in one event.
         max: usize,
     },
+    /// A transition explanation contained a private absolute path.
+    #[error("run event detail contains a private absolute path")]
+    EventDetailPrivatePath,
+    /// A transition explanation contained credential-shaped text.
+    #[error("run event detail contains credential-shaped text")]
+    EventDetailSecret,
     /// Persisted journal fields did not describe one coherent timeline.
     #[error("run journal is inconsistent: {detail}")]
     InvalidJournal {
@@ -352,13 +358,25 @@ where
     use serde::de::Error as _;
 
     let detail = String::deserialize(deserializer)?;
+    validate_event_detail(&detail).map_err(D::Error::custom)?;
+    Ok(detail)
+}
+
+fn validate_event_detail(detail: &str) -> Result<(), RunError> {
     let actual = detail.chars().count();
     if actual > MAX_JOURNAL_EVENT_DETAIL_CHARS {
-        return Err(D::Error::custom(format_args!(
-            "run event detail is {actual} characters; the limit is {MAX_JOURNAL_EVENT_DETAIL_CHARS}"
-        )));
+        return Err(RunError::EventDetailTooLong {
+            actual,
+            max: MAX_JOURNAL_EVENT_DETAIL_CHARS,
+        });
     }
-    Ok(detail)
+    if contains_private_path(detail) {
+        return Err(RunError::EventDetailPrivatePath);
+    }
+    if crate::brightdata::secret_prefix_outside_url(detail).is_some() {
+        return Err(RunError::EventDetailSecret);
+    }
+    Ok(())
 }
 
 impl RunJournal {
@@ -527,7 +545,8 @@ impl RunJournal {
     /// Returns [`RunError::InvalidTransition`] when the lifecycle graph has no
     /// edge to `next`, [`RunError::JournalFull`] at the event ceiling, or
     /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward,
-    /// or [`RunError::EventDetailTooLong`] when the explanation is unbounded.
+    /// or a detail error when the explanation is unbounded or unsafe to
+    /// persist.
     pub fn transition(
         &mut self,
         next: RunState,
@@ -544,13 +563,7 @@ impl RunJournal {
             });
         }
         let detail = detail.as_ref();
-        let actual = detail.chars().count();
-        if actual > MAX_JOURNAL_EVENT_DETAIL_CHARS {
-            return Err(RunError::EventDetailTooLong {
-                actual,
-                max: MAX_JOURNAL_EVENT_DETAIL_CHARS,
-            });
-        }
+        validate_event_detail(detail)?;
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
@@ -1049,6 +1062,46 @@ mod tests {
     }
 
     #[test]
+    fn event_detail_cannot_persist_private_paths_or_credentials() {
+        for (detail, expected) in [
+            (
+                "/home/operator/private/collector.json".to_owned(),
+                RunError::EventDetailPrivatePath,
+            ),
+            (
+                format!("worker returned {}{}", "sk-live", "A".repeat(16)),
+                RunError::EventDetailSecret,
+            ),
+        ] {
+            let mut journal = journal();
+            let before = journal.clone();
+            assert_eq!(
+                journal
+                    .transition(
+                        RunState::Collected,
+                        at("2026-08-17T12:00:30Z"),
+                        &detail,
+                        None,
+                    )
+                    .unwrap_err(),
+                expected
+            );
+            assert_eq!(journal, before);
+        }
+
+        let public_slug = "source https://example.com/news/sk-group-and-nvidia";
+        let mut journal = journal();
+        journal
+            .transition(
+                RunState::Collected,
+                at("2026-08-17T12:00:30Z"),
+                public_slug,
+                None,
+            )
+            .unwrap();
+    }
+
+    #[test]
     fn a_run_stops_at_the_approval_boundary_by_default() {
         let (journal, _) = awaiting_approval();
         assert_eq!(journal.state, RunState::AwaitingApproval);
@@ -1251,6 +1304,11 @@ mod tests {
         let mut pending = baseline.clone();
         pending["pending_approval"] = serde_json::Value::Null;
         cases.push((pending, "no pending proposal"));
+
+        let mut private_detail = baseline.clone();
+        private_detail["events"][0]["detail"] =
+            serde_json::json!("read /home/operator/private/collector.json");
+        cases.push((private_detail, "private absolute path"));
 
         let mut unknown = baseline;
         unknown["operator_note"] = serde_json::json!("not part of v1");
