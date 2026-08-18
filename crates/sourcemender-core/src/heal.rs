@@ -62,6 +62,21 @@ impl HealRequest {
         if report.status.passed() {
             return Ok(None);
         }
+        if report.schema_version != crate::validate::REPORT_SCHEMA_VERSION {
+            return Err(AdapterError::InvalidRepairDiagnosis {
+                reason: "validation schema is not supported",
+            });
+        }
+        if report.contract_id != contract.contract_id {
+            return Err(AdapterError::InvalidRepairDiagnosis {
+                reason: "verdict contract does not match the requested repair contract",
+            });
+        }
+        if report.issues.is_empty() {
+            return Err(AdapterError::InvalidRepairDiagnosis {
+                reason: "failed verdict carries no named issue",
+            });
+        }
         let failing_fields = report.failing_fields();
         let issue_codes = report.codes();
         let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, &failing_fields))?;
@@ -327,6 +342,32 @@ mod tests {
         let request =
             HealRequest::from_report(&report, &contract, collector(), url(), now()).unwrap();
         assert!(request.is_none());
+    }
+
+    #[test]
+    fn a_repair_requires_a_current_matching_named_diagnosis() {
+        let (report, contract) = failed_report();
+
+        let mut wrong_schema = report.clone();
+        wrong_schema.schema_version = "sourcemender.research-validation.v999".to_owned();
+        assert!(matches!(
+            HealRequest::from_report(&wrong_schema, &contract, collector(), url(), now()),
+            Err(AdapterError::InvalidRepairDiagnosis { .. })
+        ));
+
+        let mut wrong_contract = report.clone();
+        wrong_contract.contract_id = "opportunity-baseline".to_owned();
+        assert!(matches!(
+            HealRequest::from_report(&wrong_contract, &contract, collector(), url(), now()),
+            Err(AdapterError::InvalidRepairDiagnosis { .. })
+        ));
+
+        let mut unnamed = report;
+        unnamed.issues.clear();
+        assert!(matches!(
+            HealRequest::from_report(&unnamed, &contract, collector(), url(), now()),
+            Err(AdapterError::InvalidRepairDiagnosis { .. })
+        ));
     }
 
     #[test]

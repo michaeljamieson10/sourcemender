@@ -44,6 +44,12 @@ pub enum AdapterError {
         /// Refused scraper name.
         value: String,
     },
+    /// A stored validation verdict was not safe to turn into a repair request.
+    #[error("repair diagnosis is not trustworthy: {reason}")]
+    InvalidRepairDiagnosis {
+        /// Stable explanation of the violated evidence invariant.
+        reason: &'static str,
+    },
 }
 
 /// A validated Bright Data collector id.

@@ -52,7 +52,8 @@ collect -> validate -> name failures -> request repair -> review proposal
 The contract never moves to make a repair pass. The collector implementation
 may adapt, but acceptance criteria remain stable. One repair round is allowed
 by default, so failure stops instead of becoming an unbounded credit-burning
-loop.
+loop. A repair cannot even be requested unless the persisted verdict uses the
+current schema, names at least one issue, and matches the selected contract.
 
 ## Where does human control live?
 

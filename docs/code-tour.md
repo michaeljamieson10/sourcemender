@@ -96,6 +96,8 @@ before returning mutable state to the CLI.
 failure it derives the field list and issue codes from the report, bounds the
 prompt, and tells Scraper Studio to preserve the working schema. The model is
 allowed to repair extraction logic; it is not allowed to redefine acceptance.
+The report must use the current validation schema, match the selected contract,
+and carry a named diagnosis before any Bright Data repair request is built.
 
 ### 4. A receipt is a claim until replay succeeds
 
