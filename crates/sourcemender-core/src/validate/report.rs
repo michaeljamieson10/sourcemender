@@ -111,17 +111,14 @@ impl ValidationReport {
         for issue in &self.issues {
             *counts.entry(issue.code.as_str()).or_default() += 1;
         }
-        let mut summary = String::new();
+        let mut headline = format!("rejected against contract `{}`: ", self.contract_id);
         for (index, (code, count)) in counts.iter().enumerate() {
             if index != 0 {
-                summary.push_str(", ");
+                headline.push_str(", ");
             }
-            let _ = write!(summary, "{code} x{count}");
+            let _ = write!(headline, "{code} x{count}");
         }
-        format!(
-            "rejected against contract `{}`: {summary}",
-            self.contract_id
-        )
+        headline
     }
 }
 
