@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { evidenceRun, fields, formatMs } from './data/run'
+import walkthroughTranscript from '../review/2026-08-18-react-candidate-04-functional-demo/narration/script.txt?raw'
 
 /**
  * The demo replays the preserved live run from the checked-in evidence.
@@ -472,6 +473,41 @@ export function DemoRun({ onOpenExcerpt }: { onOpenExcerpt: (fieldKey: string) =
             exact ones stored in <span className="mono">validation-1</span>.
           </p>
         )}
+      </div>
+
+      <div className="demo-watch">
+        <div className="demo-watch-copy">
+          <span className="demo-watch-chip">64-second functional walkthrough</span>
+          <h3 id="walkthrough-title">Prefer to watch it run?</h3>
+          <p>
+            A recorded pass of this exact replay — Run, the approval decision, a source excerpt,
+            and 14/14 verification — narrated, captioned, and served from this repository with no
+            external dependency.
+          </p>
+          <details className="demo-watch-transcript">
+            <summary>Exact narration transcript</summary>
+            <p>{walkthroughTranscript.trim()}</p>
+          </details>
+        </div>
+        <video
+          className="demo-watch-video"
+          controls
+          playsInline
+          preload="metadata"
+          width={1440}
+          height={900}
+          poster="/media/sourcemender-functional-walkthrough-poster.png"
+          aria-labelledby="walkthrough-title"
+        >
+          <source src="/media/sourcemender-functional-walkthrough-64s.mp4" type="video/mp4" />
+          <track
+            kind="captions"
+            src="/media/sourcemender-functional-walkthrough-64s.en.vtt"
+            srcLang="en"
+            label="English"
+            default
+          />
+        </video>
       </div>
     </section>
   )

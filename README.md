@@ -18,6 +18,17 @@ The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
 
+A self-contained alternative lives in this repository: the interactive React
+evidence experience replays the verified live run (Run → Approve → Verify),
+and embeds a narrated, captioned
+[64-second functional walkthrough](apps/evidence-experience/public/media/sourcemender-functional-walkthrough-64s.mp4)
+served locally from
+[apps/evidence-experience/public/media/](apps/evidence-experience/public/media/),
+with provenance and receipts in
+[the candidate-04 review set](apps/evidence-experience/review/2026-08-18-react-candidate-04-functional-demo/README.md).
+The long presentation stays on YouTube; the short functional demo needs no
+network at all.
+
 ![SourceMender live Bright Data repair report showing the six-stage run journey, four fields repaired, and fourteen checks verified](docs/assets/2026-08-18-live-report-v3-hero.png)
 
 A narrated 4K report showcase — the same live evidence walked in 74 seconds

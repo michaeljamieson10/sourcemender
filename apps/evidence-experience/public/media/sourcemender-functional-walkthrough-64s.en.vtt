@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:01.005 --> 00:07.207
+This is SourceMender. One verified live run, preserved as evidence, ready to replay.
+
+2
+00:07.701 --> 00:10.512
+Nine required fields. Let's run it.
+
+3
+00:10.362 --> 00:15.347
+Bright Data's collector answers, and the gate rejects it. Five of nine.
+
+4
+00:15.197 --> 00:18.164
+The four missing fields are named exactly.
+
+5
+00:18.014 --> 00:21.260
+SourceMender writes the repair request itself.
+
+6
+00:21.110 --> 00:24.825
+Only those four fields, one round. And it stops.
+
+7
+00:24.675 --> 00:27.712
+Nothing ships until a person decides.
+
+8
+00:27.562 --> 00:29.120
+Approving now.
+
+9
+00:28.970 --> 00:32.494
+Bright Data rebuilds and re-runs the collector.
+
+10
+00:32.344 --> 00:35.642
+Nearly three minutes live, compressed here.
+
+11
+00:35.492 --> 00:41.973
+Nine of nine. The four gaps fill with real values, and the five good fields haven't moved.
+
+12
+00:41.823 --> 00:44.703
+Each recovery is evidence backed.
+
+13
+00:44.553 --> 00:48.373
+The deadline arrives with the exact words of the public page.
+
+14
+00:48.223 --> 00:49.816
+Now prove it.
+
+15
+00:49.666 --> 00:52.964
+Fourteen deterministic checks replay the stored bytes.
+
+16
+00:52.814 --> 00:54.494
+Fourteen of fourteen.
+
+17
+00:54.344 --> 01:01.086
+Five of nine to nine of nine, one approved repair, one hundred eighty seconds of live recovery.
+
+18
+01:00.936 --> 01:02.390
+That's SourceMender.

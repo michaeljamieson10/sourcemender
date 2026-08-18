@@ -2692,6 +2692,76 @@ code {
   gap: 8px;
 }
 
+
+/* The recorded walkthrough: a supporting option beside the working demo. */
+.demo-watch {
+  display: grid;
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.014);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.demo-watch-chip {
+  display: inline-block;
+  width: fit-content;
+  margin-bottom: 12px;
+  padding: 5px 11px;
+  border: 1px solid rgba(114, 220, 234, 0.35);
+  border-radius: 999px;
+  color: var(--cyan);
+  background: rgba(114, 220, 234, 0.06);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.demo-watch-copy h3 {
+  margin: 0 0 9px;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+
+.demo-watch-copy > p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.demo-watch-transcript summary {
+  color: var(--cyan);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.demo-watch-transcript p {
+  margin: 10px 0 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.demo-watch-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: #000;
+  aspect-ratio: 1440 / 900;
+}
+
 /* --- end live-run replay demo ------------------------------------------ */
 
 /* --- end Fable polish pass --------------------------------------------- */
@@ -2861,6 +2931,7 @@ code {
   .source-card { margin-top: 26px; padding: 22px; }
   .source-card blockquote { font-size: 19px; }
 
+  .demo-watch { padding: 16px; grid-template-columns: 1fr; gap: 16px; }
   .demo-grid { grid-template-columns: 1fr; }
   .demo-record { border-right: 0; border-bottom: 1px solid var(--line); }
   .demo-topbar { padding: 14px 16px; }

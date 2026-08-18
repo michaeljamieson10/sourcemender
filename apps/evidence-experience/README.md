@@ -15,6 +15,21 @@ The interface is deliberately organized around a judge's first questions:
 The application imports the checked-in run JSON directly. No demo values are
 fetched from a separate service, and no live credentials are needed.
 
+## The functional walkthrough (embedded, local)
+
+The interactive Run → Approve → Verify replay is the primary experience. A
+recorded 64-second pass of it — narrated and captioned — is embedded beside
+it and served entirely from this repository:
+
+- canonical local media: `public/media/sourcemender-functional-walkthrough-64s.mp4`
+  (byte-identical to the preferred candidate-04 cut, see the provenance
+  sidecar next to it), with a poster still and WebVTT captions
+- authoritative review copy and receipts:
+  `review/2026-08-18-react-candidate-04-functional-demo/`
+
+The long-form 4K presentation film is a separate artifact that remains on
+YouTube by design and is deliberately not copied into this repository.
+
 ## The Fable polish pass (candidate 02)
 
 On top of the preserved Codex baseline (`9981d84`), this branch adds:
