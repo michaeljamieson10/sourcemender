@@ -854,7 +854,7 @@ mod tests {
         let mut fixture = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
         receipt.heal_rounds = receipt.max_heal_rounds + 1;
-        fixture.receipt = receipt.to_canonical_json().unwrap();
+        fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(
@@ -869,7 +869,7 @@ mod tests {
         let mut zero_rounds = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&zero_rounds.receipt).unwrap();
         receipt.heal_rounds = 0;
-        zero_rounds.receipt = receipt.to_canonical_json().unwrap();
+        zero_rounds.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
         let report = verify_run(&evidence(&zero_rounds), &contract(), now());
         assert_eq!(
             status_of(&report, CheckId::HealRoundBudget),
@@ -879,7 +879,7 @@ mod tests {
         let mut missing_request = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&missing_request.receipt).unwrap();
         receipt.heal_request_fingerprint = None;
-        missing_request.receipt = receipt.to_canonical_json().unwrap();
+        missing_request.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
         let report = verify_run(&evidence(&missing_request), &contract(), now());
         assert_eq!(
             status_of(&report, CheckId::HealRoundBudget),
@@ -1155,7 +1155,7 @@ mod tests {
 
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
         receipt.approval = Some(approval);
-        fixture.receipt = receipt.to_canonical_json().unwrap();
+        fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(
@@ -1203,7 +1203,7 @@ mod tests {
 
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
         receipt.approval = Some(approval);
-        fixture.receipt = receipt.to_canonical_json().unwrap();
+        fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(

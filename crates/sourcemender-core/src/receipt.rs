@@ -415,6 +415,9 @@ impl RunReceipt {
         {
             return Some(problem);
         }
+        if let Some(problem) = self.repair_claim_problem() {
+            return Some(problem);
+        }
 
         let document_state = matches!(
             self.final_state,
@@ -443,6 +446,55 @@ impl RunReceipt {
             && matches!(self.final_state, RunState::Analyzed | RunState::Produced)
         {
             return Some("analyzed-or-later receipt is missing its analysis identity");
+        }
+        None
+    }
+
+    /// Check the staged request → proposal → decision → result claim.
+    fn repair_claim_problem(&self) -> Option<&'static str> {
+        let has_request = self.heal_request_fingerprint.is_some();
+        let has_proposal = self.heal_proposal_fingerprint.is_some();
+        let has_approval = self.approval.is_some();
+        let has_result = self.final_validation.is_some();
+        let claims_repair = has_request || has_proposal || has_approval || has_result;
+
+        if self.heal_rounds > self.max_heal_rounds {
+            return Some("receipt repair count exceeds its recorded budget");
+        }
+        if self.heal_rounds == 0 && claims_repair {
+            return Some("receipt claims repair evidence but records zero repair rounds");
+        }
+        if self.heal_rounds > 0 && !has_request {
+            return Some("receipt records a repair round without its request identity");
+        }
+        if has_proposal && !has_request {
+            return Some("receipt records a proposal without its repair request");
+        }
+        if has_approval && !has_proposal {
+            return Some("receipt records a decision without its proposal identity");
+        }
+        if has_request
+            && self
+                .initial_validation
+                .as_ref()
+                .is_none_or(|summary| summary.status.passed())
+        {
+            return Some("receipt records a repair request without a failed initial verdict");
+        }
+
+        if let Some(approval) = self.approval.as_ref() {
+            if self.heal_proposal_fingerprint != Some(approval.proposal_fingerprint) {
+                return Some("receipt decision names a different repair proposal");
+            }
+            if !(self.started_at..=self.completed_at).contains(&approval.decided_at) {
+                return Some("receipt decision time falls outside the run");
+            }
+            if has_result && !matches!(approval.decision, ApprovalDecision::Approve) {
+                return Some("receipt records a repaired result after rejecting the proposal");
+            }
+        }
+        if has_result && !has_approval {
+            return Some("receipt records a repaired result without an approval");
         }
         None
     }
@@ -1023,6 +1075,31 @@ mod tests {
             .clear();
         assert!(matches!(
             unnamed_failure.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut missing_request = healed_receipt();
+        missing_request.heal_request_fingerprint = None;
+        assert!(matches!(
+            missing_request.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut stale_decision = healed_receipt();
+        stale_decision
+            .approval
+            .as_mut()
+            .unwrap()
+            .proposal_fingerprint = Fingerprint::sha256(b"another proposal");
+        assert!(matches!(
+            stale_decision.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut rejected_result = healed_receipt();
+        rejected_result.approval.as_mut().unwrap().decision = ApprovalDecision::Reject;
+        assert!(matches!(
+            rejected_result.to_canonical_json().unwrap_err(),
             ReceiptError::InvalidShape(_)
         ));
     }
