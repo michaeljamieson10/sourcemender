@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn persisted_reports_cannot_exceed_the_runtime_issue_budget() {
+fn persisted_reports_reapply_runtime_and_metadata_bounds() {
     let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "not JSON");
     let report = ValidationReport {
         schema_version: REPORT_SCHEMA_VERSION.to_owned(),
@@ -18,19 +18,28 @@ fn persisted_reports_cannot_exceed_the_runtime_issue_budget() {
     assert!(serde_json::from_slice::<ValidationReport>(&encoded).is_err());
 
     let baseline: Value = serde_json::from_slice(&encoded).unwrap();
-    let mut unsafe_contract = baseline.clone();
+    let mut bounded = baseline.clone();
+    bounded["issues"].as_array_mut().unwrap().truncate(1);
+
+    let mut future_schema = bounded.clone();
+    future_schema["schema_version"] = serde_json::json!("sourcemender.research-validation.v999");
+    assert!(serde_json::from_value::<ValidationReport>(future_schema).is_ok());
+
+    for unsafe_schema in ["x".repeat(129), "validation\u{1b}[2J.v1".to_owned()] {
+        let mut unsafe_report = bounded.clone();
+        unsafe_report["schema_version"] = serde_json::json!(unsafe_schema);
+        assert!(serde_json::from_value::<ValidationReport>(unsafe_report).is_err());
+    }
+
+    let mut unsafe_contract = bounded.clone();
     unsafe_contract["contract_id"] = serde_json::json!("x".repeat(129));
     assert!(serde_json::from_value::<ValidationReport>(unsafe_contract).is_err());
 
-    let mut passed_with_issues = baseline.clone();
-    passed_with_issues["issues"]
-        .as_array_mut()
-        .unwrap()
-        .truncate(1);
+    let mut passed_with_issues = bounded.clone();
     passed_with_issues["status"] = serde_json::json!("passed");
     assert!(serde_json::from_value::<ValidationReport>(passed_with_issues).is_err());
 
-    let mut failed_without_issues = baseline;
+    let mut failed_without_issues = bounded;
     failed_without_issues["issues"] = serde_json::json!([]);
     assert!(serde_json::from_value::<ValidationReport>(failed_without_issues).is_err());
 }

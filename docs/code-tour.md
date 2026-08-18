@@ -93,7 +93,8 @@ provenance—are admitted by one domain rule and reused by journals, repair
 requests, analyses, and receipts instead of being reinterpreted at each file.
 Versioned domain artifacts reject unsupported schemas at admission. Proof
 carriers that must diagnose a schema mismatch can remain parseable, but their
-current-schema check cannot pass.
+current-schema check cannot pass; even those future schema labels remain one
+bounded printable line.
 Receipt encoding performs read-back admission before writing, so a value
 constructed through the public API cannot create an artifact that replay would
 later refuse.

@@ -6,12 +6,17 @@ use serde::Deserialize;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::issue::ValidationIssue;
+use crate::text::is_canonical_single_line;
 
 use super::{ValidationReport, ValidationStatus, MAX_VALIDATION_ISSUES};
+
+/// Proof carriers may name a future schema, but never retain unbounded text.
+const MAX_VALIDATION_SCHEMA_CHARS: usize = 128;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct UncheckedValidationReport {
+    #[serde(deserialize_with = "deserialize_schema_version")]
     schema_version: String,
     #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     contract_id: String,
@@ -22,6 +27,21 @@ struct UncheckedValidationReport {
     #[serde(deserialize_with = "deserialize_issues")]
     issues: Vec<ValidationIssue>,
     validated_at: UtcTimestamp,
+}
+
+fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let schema = String::deserialize(deserializer)?;
+    if !is_canonical_single_line(&schema, MAX_VALIDATION_SCHEMA_CHARS) {
+        return Err(D::Error::custom(
+            "validation schema must be one bounded printable line",
+        ));
+    }
+    Ok(schema)
 }
 
 impl<'de> Deserialize<'de> for ValidationReport {
