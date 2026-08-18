@@ -20,7 +20,7 @@ not claim distributed production throughput.
 | Receipt metadata | 128-character schema/CLI version, 64-character commit, 2,048-character source origin | `receipt::persistence` | Refuse unbounded or noncanonical text on encode and replay |
 | Unknown-field examples per record | 32 | `validate::record` | Preserve room for actionable known-field failures |
 | Records in persisted contracts | 1–500 | `ExtractionContract` | Refuse invalid ranges; validate at most the contract ceiling |
-| Records in accepted documents | 1–500 | `opportunity::persistence` | Refuse empty or excess documents during replay |
+| Records in accepted documents | 1–500 | `opportunity::persistence` | Refuse empty or excess documents during encode and replay |
 | Contract profile | 18 unique fields / 200-character label | `contract::persistence` | Refuse duplicates or unbounded labels during replay |
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |

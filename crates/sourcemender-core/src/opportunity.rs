@@ -282,9 +282,11 @@ impl ResearchDocument {
     /// # Errors
     ///
     /// Returns a JSON serialization error if a document member cannot be
-    /// encoded.
+    /// encoded or would violate the same bounded shape enforced during replay.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, serde_json::Error> {
-        serde_json::to_vec(self)
+        let bytes = serde_json::to_vec(self)?;
+        serde_json::from_slice::<Self>(&bytes)?;
+        Ok(bytes)
     }
 
     /// Content identity of the byte-stable canonical document.
@@ -700,6 +702,19 @@ mod tests {
                 .collect(),
         );
         assert!(serde_json::from_value::<ResearchDocument>(excess).is_err());
+    }
+
+    #[test]
+    fn canonical_document_encoding_reapplies_replay_admission() {
+        let mut document = ResearchDocument::new(
+            "opportunity-hardware-grade",
+            vec![sample()],
+            UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap(),
+        );
+        document.records[0].title = "x".repeat(MAX_TITLE_CHARS + 1);
+
+        assert!(document.to_canonical_json().is_err());
+        assert!(document.fingerprint().is_err());
     }
 
     #[test]
