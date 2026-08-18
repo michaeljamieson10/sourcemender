@@ -2,9 +2,10 @@ use super::*;
 use crate::heal::{HealProposal, HealRequest};
 use crate::receipt::{ApprovalRecord, RunMode, ValidationSummary};
 use crate::run::{RunId, RunJournal, RunState};
-use crate::validate::validate_payload;
+use crate::validate::{validate_payload, MAX_PAYLOAD_BYTES};
 use crate::{BinarySource, SourceUrl};
 use serde_json::json;
+use sourcemender_foundation::Fingerprint;
 
 fn now() -> UtcTimestamp {
     UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()
