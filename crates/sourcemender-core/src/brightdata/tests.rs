@@ -408,6 +408,25 @@ fn no_operation_can_reach_a_shell_or_smuggle_a_credential() {
     assert!(environment_allowlist().contains(&API_KEY_ENV));
 }
 
+#[test]
+fn worker_environment_policy_is_closed_and_stable() {
+    assert_eq!(
+        environment_allowlist(),
+        &[
+            API_KEY_ENV,
+            "PATH",
+            "HOME",
+            "XDG_CONFIG_HOME",
+            "TMPDIR",
+            "NPM_CONFIG_CACHE",
+            "NO_COLOR",
+            "CI",
+            "LANG",
+            "LC_ALL",
+        ]
+    );
+}
+
 // Binary resolution, time budgets, and effect classification.
 
 #[test]
