@@ -49,6 +49,11 @@ impl SourceUrl {
     /// [`UrlProblem::SchemeDisallowed`] for a non-HTTP scheme, or
     /// [`UrlProblem::TooLong`] when the bounded URL length is exceeded.
     pub fn parse(value: &str) -> Result<Self, UrlProblem> {
+        Self::validate(value).map(|admitted| Self(admitted.to_owned()))
+    }
+
+    /// Validate without deciding how the admitted spelling is stored.
+    fn validate(value: &str) -> Result<&str, UrlProblem> {
         let trimmed = value.trim();
         let mut character_count = 0_usize;
         let mut contains_forbidden_character = false;
@@ -99,7 +104,17 @@ impl SourceUrl {
         if host.is_empty() || !host.contains('.') || host.starts_with('.') || host.ends_with('.') {
             return Err(UrlProblem::Malformed);
         }
-        Ok(Self(trimmed.to_owned()))
+        Ok(trimmed)
+    }
+
+    /// Admit a serde-owned string without copying the common canonical case.
+    fn from_owned(value: String) -> Result<Self, UrlProblem> {
+        let admitted = Self::validate(&value)?;
+        if admitted.len() == value.len() {
+            Ok(Self(value))
+        } else {
+            Ok(Self(admitted.to_owned()))
+        }
     }
 
     /// Borrow the validated URL spelling exactly as supplied.
@@ -190,6 +205,7 @@ impl<'de> Deserialize<'de> for SourceUrl {
     {
         use serde::de::Error as _;
         let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(|problem| D::Error::custom(format!("invalid url: {problem:?}")))
+        Self::from_owned(value)
+            .map_err(|problem| D::Error::custom(format!("invalid url: {problem:?}")))
     }
 }

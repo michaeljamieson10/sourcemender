@@ -84,7 +84,9 @@ are re-applied before downstream analysis can consume a document read from
 disk. Team ranges, announcement/deadline order, and hardware-prize descriptions
 must also remain internally consistent, and opportunity identities must remain
 unique. Persisted privacy-safe source origins are length-gated before replay
-constructs a temporary public URL for canonicality checking.
+constructs a temporary public URL for canonicality checking. Canonical URLs
+reuse the string buffer already owned by the JSON reader instead of copying
+every event, source, and citation URL during typed admission.
 
 ## Peak-memory behavior
 
