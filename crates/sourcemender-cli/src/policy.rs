@@ -8,7 +8,7 @@ use std::env;
 const REMOTE_EFFECTS_ENV: &str = "SOURCEMENDER_REMOTE_EFFECTS";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RemoteEffect {
+pub(super) enum RemoteEffect {
     ExplicitRemoteRead,
     ExplicitRemoteMutation,
 }
@@ -24,14 +24,14 @@ impl RemoteEffect {
 }
 
 #[derive(Debug)]
-pub struct ExternalCliError {
-    pub code: &'static str,
-    pub message: String,
-    pub exit_code: u8,
+pub(super) struct ExternalCliError {
+    pub(super) code: &'static str,
+    pub(super) message: String,
+    pub(super) exit_code: u8,
 }
 
 /// Enforce the operator's process-wide remote-effects policy before a live call.
-pub fn enforce_remote_policy(effect: RemoteEffect) -> Result<(), ExternalCliError> {
+pub(super) fn enforce_remote_policy(effect: RemoteEffect) -> Result<(), ExternalCliError> {
     let policy = env::var(REMOTE_EFFECTS_ENV).unwrap_or_else(|_| "allow".to_owned());
     evaluate_remote_policy(&policy, effect)
 }

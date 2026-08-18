@@ -16,7 +16,7 @@ use capture::{spawn_collector, CaptureBudget};
 use supervision::{prepare_signal_forwarding, supervise_child, ActiveProcessGroup};
 
 #[derive(Debug)]
-pub enum WorkerProcessError {
+pub(super) enum WorkerProcessError {
     Capture(std::io::Error),
     OutputTooLarge(usize),
     Spawn(std::io::Error),
@@ -59,13 +59,13 @@ impl std::error::Error for WorkerProcessError {
 }
 
 #[derive(Debug)]
-pub(crate) struct CapturedOutput {
-    pub status: ExitStatus,
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
+pub(super) struct CapturedOutput {
+    pub(super) status: ExitStatus,
+    pub(super) stdout: Vec<u8>,
+    pub(super) stderr: Vec<u8>,
 }
 
-pub(crate) fn run_bounded_capture(
+pub(super) fn run_bounded_capture(
     command: &mut Command,
     timeout: Duration,
     output_limit: usize,
