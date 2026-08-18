@@ -24,6 +24,15 @@ impl ProjectRelativePath {
         Self::from_owned(value.as_ref().to_owned())
     }
 
+    /// Admit an owned spelling without copying its allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same validation errors as [`Self::new`].
+    pub fn from_string(value: String) -> Result<Self, FoundationError> {
+        Self::from_owned(value)
+    }
+
     fn from_owned(value: String) -> Result<Self, FoundationError> {
         if contains_private_path(&value) {
             return Err(FoundationError::AbsolutePath { value });
@@ -215,6 +224,15 @@ mod tests {
             path.to_path_buf(),
             PathBuf::from("sourcemender/build/report.json")
         );
+    }
+
+    #[test]
+    fn owned_project_paths_keep_their_admitted_buffer() {
+        let owned = "sourcemender/build/report.json".to_owned();
+        let original_buffer = owned.as_ptr();
+        let path = ProjectRelativePath::from_string(owned).unwrap();
+
+        assert_eq!(path.as_str().as_ptr(), original_buffer);
     }
 
     #[test]

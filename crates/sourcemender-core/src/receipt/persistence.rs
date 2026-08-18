@@ -178,7 +178,7 @@ where
             "artifact path exceeds its {MAX_ARTIFACT_PATH_CHARS}-character limit"
         )));
     }
-    ProjectRelativePath::new(raw).map_err(D::Error::custom)
+    ProjectRelativePath::from_string(raw).map_err(D::Error::custom)
 }
 
 pub(super) fn deserialize_artifacts<'de, D>(deserializer: D) -> Result<Vec<ArtifactRef>, D::Error>

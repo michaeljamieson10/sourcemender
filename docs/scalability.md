@@ -96,9 +96,9 @@ evidence is replayed; the whitespace-tolerant public constructor keeps its
 established normalization behavior while allocating the trimmed spelling only
 once. The run-id constructor follows the same single-allocation path.
 Durable run identities likewise reuse their JSON-owned allocation after their
-path-safe alphabet and length have been checked.
-Project-relative artifact paths consume their owned JSON or join buffer in the
-same way, so replay and path composition do not copy already admitted text.
+path-safe alphabet and length have been checked. Project-relative paths consume
+owned constructor and JSON buffers in the same way, so artifact replay does not
+copy already admitted text.
 Canonical document fields and persisted analysis prose are checked in place;
 replay no longer allocates a normalized duplicate of every title, organizer,
 summary, location, prize description, rationale, briefing, and narration only
