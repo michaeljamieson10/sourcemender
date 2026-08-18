@@ -1,11 +1,15 @@
 //! Stable verification vocabulary and individual check results.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::text::bounded_single_line;
 
 /// Maximum operator-facing explanation retained in one verification row.
 const MAX_CHECK_DETAIL_CHARS: usize = 512;
+/// Maximum historical or current title retained in one verification row.
+const MAX_CHECK_TITLE_CHARS: usize = 160;
 /// Maximum recorded or re-derived comparison value retained in one row.
 const MAX_CHECK_VALUE_CHARS: usize = 512;
 
@@ -154,8 +158,7 @@ pub enum CheckStatus {
 }
 
 /// One named verification result with operator-facing context.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct VerificationCheck {
     /// Stable identity of the proof obligation.
     pub id: CheckId,
@@ -171,6 +174,44 @@ pub struct VerificationCheck {
     /// Re-derived value when a mismatch needs comparison.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub actual: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UncheckedVerificationCheck {
+    id: CheckId,
+    #[serde(deserialize_with = "deserialize_title")]
+    title: String,
+    status: CheckStatus,
+    #[serde(deserialize_with = "deserialize_detail")]
+    detail: String,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    expected: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    actual: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for VerificationCheck {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+
+        let unchecked = UncheckedVerificationCheck::deserialize(deserializer)?;
+        let check = Self {
+            id: unchecked.id,
+            title: unchecked.title,
+            status: unchecked.status,
+            detail: unchecked.detail,
+            expected: unchecked.expected,
+            actual: unchecked.actual,
+        };
+        if !check.has_valid_wire_shape() {
+            return Err(D::Error::custom("verification row contradicts its status"));
+        }
+        Ok(check)
+    }
 }
 
 impl VerificationCheck {
@@ -214,7 +255,11 @@ impl VerificationCheck {
 
     /// Whether a persisted row still matches the shape implied by its status.
     pub(super) fn is_well_formed(&self) -> bool {
-        self.title == self.id.title()
+        self.title == self.id.title() && self.has_valid_wire_shape()
+    }
+
+    fn has_valid_wire_shape(&self) -> bool {
+        text_is_canonical(&self.title, MAX_CHECK_TITLE_CHARS)
             && text_is_canonical(&self.detail, MAX_CHECK_DETAIL_CHARS)
             && match self.status {
                 CheckStatus::Passed | CheckStatus::Skipped => {
@@ -241,6 +286,96 @@ fn bounded_check_text(value: impl Into<String>, max: usize) -> String {
 
 fn text_is_canonical(value: &str, max: usize) -> bool {
     value == bounded_check_text(value, max)
+}
+
+fn deserialize_detail<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let detail = String::deserialize(deserializer)?;
+    if !text_is_canonical(&detail, MAX_CHECK_DETAIL_CHARS) {
+        return Err(D::Error::custom(
+            "verification detail is not one bounded printable line",
+        ));
+    }
+    Ok(detail)
+}
+
+fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let title = String::deserialize(deserializer)?;
+    if !text_is_canonical(&title, MAX_CHECK_TITLE_CHARS) {
+        return Err(D::Error::custom(
+            "verification title is not one bounded printable line",
+        ));
+    }
+    Ok(title)
+}
+
+fn deserialize_optional_value<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let value = Option::<String>::deserialize(deserializer)?;
+    if value
+        .as_deref()
+        .is_some_and(|text| !text_is_canonical(text, MAX_CHECK_VALUE_CHARS))
+    {
+        return Err(D::Error::custom(
+            "verification comparison is not one bounded printable line",
+        ));
+    }
+    Ok(value)
+}
+
+pub(super) fn deserialize_checks<'de, D>(
+    deserializer: D,
+) -> Result<Vec<VerificationCheck>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct BoundedChecks;
+
+    impl<'de> serde::de::Visitor<'de> for BoundedChecks {
+        type Value = Vec<VerificationCheck>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(
+                formatter,
+                "at most {} verification checks",
+                CheckId::all().len()
+            )
+        }
+
+        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+        where
+            A: serde::de::SeqAccess<'de>,
+        {
+            use serde::de::Error as _;
+
+            let limit = CheckId::all().len();
+            let mut checks = Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(limit));
+            while let Some(check) = sequence.next_element()? {
+                if checks.len() == limit {
+                    return Err(A::Error::custom(format_args!(
+                        "verification report exceeds its {limit}-check registry"
+                    )));
+                }
+                checks.push(check);
+            }
+            Ok(checks)
+        }
+    }
+
+    deserializer.deserialize_seq(BoundedChecks)
 }
 
 #[cfg(test)]
@@ -270,5 +405,23 @@ mod tests {
             .is_some_and(|value| value.chars().count() <= MAX_CHECK_VALUE_CHARS));
         assert_eq!(failed.actual.as_deref(), Some("(empty)"));
         assert!(failed.is_well_formed());
+    }
+
+    #[test]
+    fn persisted_rows_reject_status_shape_and_text_contradictions() {
+        let check = VerificationCheck::passed(CheckId::ReceiptSchema, "current schema");
+
+        let mut comparison_on_pass = serde_json::to_value(&check).unwrap();
+        comparison_on_pass["expected"] = serde_json::json!("something else");
+        assert!(serde_json::from_value::<VerificationCheck>(comparison_on_pass).is_err());
+
+        let mut wrong_title = serde_json::to_value(&check).unwrap();
+        wrong_title["title"] = serde_json::json!("A broader claim");
+        let wrong_title: VerificationCheck = serde_json::from_value(wrong_title).unwrap();
+        assert!(!wrong_title.is_well_formed());
+
+        let mut long_detail = serde_json::to_value(check).unwrap();
+        long_detail["detail"] = serde_json::json!("x".repeat(MAX_CHECK_DETAIL_CHARS + 1));
+        assert!(serde_json::from_value::<VerificationCheck>(long_detail).is_err());
     }
 }

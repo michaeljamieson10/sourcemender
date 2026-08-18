@@ -73,6 +73,7 @@ pub struct VerificationReport {
     /// Whether the receipt claims live or fixture execution.
     pub mode: RunMode,
     /// Ordered proof results emitted from the stable check registry.
+    #[serde(deserialize_with = "check::deserialize_checks")]
     pub checks: Vec<VerificationCheck>,
     /// Injected UTC instant at which verification ran.
     pub verified_at: UtcTimestamp,
@@ -129,6 +130,7 @@ impl VerificationReport {
 
     fn has_complete_registry(&self) -> bool {
         self.schema_version == VERIFICATION_SCHEMA_VERSION
+            && crate::run::RunId::parse(&self.run_id).is_ok()
             && self
                 .checks
                 .iter()
@@ -773,6 +775,21 @@ mod tests {
     }
 
     #[test]
+    fn persisted_reports_cannot_exceed_the_registered_check_budget() {
+        let fixture = fixture();
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        let mut encoded = serde_json::to_value(&report).unwrap();
+        let extra = encoded["checks"][0].clone();
+        encoded["checks"].as_array_mut().unwrap().push(extra);
+
+        assert!(serde_json::from_value::<VerificationReport>(encoded).is_err());
+
+        let mut missing_run = report;
+        missing_run.run_id.clear();
+        assert!(!missing_run.passed());
+    }
+
+    #[test]
     fn a_receipt_with_the_wrong_schema_fails_its_named_check() {
         let mut fixture = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
@@ -1226,8 +1243,8 @@ mod tests {
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(
             status_of(&report, CheckId::HealRequestFingerprint),
-            CheckStatus::Passed,
-            "the edited request and edited summary agree with each other"
+            CheckStatus::Failed,
+            "a repair request without a diagnosis is structurally unreadable"
         );
         assert_eq!(
             status_of(&report, CheckId::Validation1Determinism),
