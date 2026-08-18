@@ -135,11 +135,15 @@ const RUN_STATE_SPECS: [RunStateSpec; RUN_STATE_COUNT] = [
 ];
 
 // Direct indexing is safe only while each row follows its enum declaration.
-// Prove that relationship at compile time, not on the first live transition.
+// Also prove that a state never requires a product identity it does not permit.
 const _: () = {
     let mut index = 0;
     while index < RUN_STATE_SPECS.len() {
         assert!(RUN_STATE_SPECS[index].state as usize == index);
+        assert!(
+            RUN_STATE_SPECS[index].required_products as usize
+                <= RUN_STATE_SPECS[index].permitted_products as usize
+        );
         index += 1;
     }
 };

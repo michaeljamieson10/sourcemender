@@ -73,10 +73,16 @@ const TIMEOUT_SPECS: [TimeoutSpec; TIMEOUT_CLASS_COUNT] = [
 ];
 
 // Direct indexing is safe only while each row follows its enum declaration.
+// The CLI must also get a chance to report its own timeout before Rust ends the
+// process group, so prove both deadline rules here rather than only in tests.
 const _: () = {
     let mut index = 0;
     while index < TIMEOUT_SPECS.len() {
         assert!(TIMEOUT_SPECS[index].class as usize == index);
+        assert!(TIMEOUT_SPECS[index].outer_seconds > 0);
+        if let Some(cli_seconds) = TIMEOUT_SPECS[index].cli_seconds {
+            assert!(cli_seconds < TIMEOUT_SPECS[index].outer_seconds);
+        }
         index += 1;
     }
 };
