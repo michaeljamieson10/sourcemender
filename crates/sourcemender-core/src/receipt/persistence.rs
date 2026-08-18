@@ -12,7 +12,7 @@ use serde::Deserialize;
 use sourcemender_foundation::ProjectRelativePath;
 
 use crate::contract::deserialize_field_names;
-use crate::text::bounded_single_line;
+use crate::text::is_canonical_single_line;
 
 use super::{ArtifactRef, ReceiptError, RunReceipt, MAX_RECEIPT_BYTES};
 
@@ -131,7 +131,7 @@ where
 }
 
 fn admit_receipt_line(value: String, field: &'static str, max: usize) -> Result<String, String> {
-    if value.trim().is_empty() || bounded_single_line(&value, max, "") != value {
+    if !is_canonical_single_line(&value, max) {
         return Err(format!(
             "receipt {field} must be one printable line of at most {max} characters"
         ));
@@ -156,7 +156,7 @@ where
     use serde::de::Error as _;
 
     let kind = String::deserialize(deserializer)?;
-    if kind.trim().is_empty() || bounded_single_line(&kind, MAX_ARTIFACT_KIND_CHARS, "") != kind {
+    if !is_canonical_single_line(&kind, MAX_ARTIFACT_KIND_CHARS) {
         return Err(D::Error::custom(
             "artifact kind must be one bounded printable line",
         ));
@@ -173,7 +173,7 @@ where
     use serde::de::Error as _;
 
     let raw = String::deserialize(deserializer)?;
-    if raw.chars().count() > MAX_ARTIFACT_PATH_CHARS {
+    if raw.chars().take(MAX_ARTIFACT_PATH_CHARS + 1).count() > MAX_ARTIFACT_PATH_CHARS {
         return Err(D::Error::custom(format_args!(
             "artifact path exceeds its {MAX_ARTIFACT_PATH_CHARS}-character limit"
         )));

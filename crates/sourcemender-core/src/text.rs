@@ -117,6 +117,15 @@ pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str)
     collapsed.value
 }
 
+/// Whether text is already in the canonical nonempty single-line form.
+///
+/// This is the admission-side counterpart to [`bounded_single_line`]. Keeping
+/// the check here prevents persisted types from subtly disagreeing about what
+/// "one bounded printable line" means.
+pub(crate) fn is_canonical_single_line(value: &str, max_chars: usize) -> bool {
+    !value.is_empty() && bounded_single_line(value, max_chars, "") == value
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -200,5 +209,14 @@ mod tests {
         );
         assert_eq!(bounded_single_line("\0", 20, "fallback"), "fallback");
         assert_eq!(bounded_single_line("abcdef", 4, "fallback"), "abc…");
+    }
+
+    #[test]
+    fn canonical_single_line_admission_matches_normalization() {
+        assert!(is_canonical_single_line("ready", 5));
+        for value in ["", " ", " leading", "trailing ", "two\nlines", "nul\0byte"] {
+            assert!(!is_canonical_single_line(value, 20), "admitted {value:?}");
+        }
+        assert!(!is_canonical_single_line("seven77", 6));
     }
 }

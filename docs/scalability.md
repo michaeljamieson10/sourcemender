@@ -27,7 +27,7 @@ not claim distributed production throughput.
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |
 | Journal event detail | 4,096 characters | `run::MAX_JOURNAL_EVENT_DETAIL_CHARS` | Refuse the transition or persisted event |
-| Receipt artifact references | 64 unique paths | `receipt::persistence` | Refuse excess or duplicate paths during replay |
+| Receipt artifact references | 64 unique paths, 512 characters each | `receipt::persistence` | Refuse excess, overlong, or duplicate paths during replay |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
 | Repair request lineage | Same contract, source, collector, and run-time window | `run::RunJournal::request_heal` | Refuse atomically before spending a round or starting remote work |
 | Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
@@ -118,6 +118,10 @@ whitespace-normalized directly into that bounded destination. Rejected record
 and model prose is counted in a non-allocating pass so its exact diagnostic
 stays intact. A multi-megabyte remote string therefore cannot force a
 same-sized normalized intermediate merely to retain a few hundred characters.
+Persisted one-line metadata shares one canonical admission helper, keeping its
+printability and whitespace rules consistent across contracts, proposals, and
+receipts. Artifact paths stop counting as soon as their 512-character ceiling
+has been exceeded.
 
 Bright Data prompts are likewise measured and safety-checked before their one
 accepted bounded allocation. Discovery re-admits the query and ranking intent

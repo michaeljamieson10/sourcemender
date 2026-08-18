@@ -5,7 +5,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-use crate::text::bounded_single_line;
+use crate::text::is_canonical_single_line;
 
 use super::{ExtractionContract, FieldName, MAX_CONTRACT_RECORDS, MIN_CONTRACT_RECORDS};
 
@@ -67,9 +67,7 @@ where
     use serde::de::Error as _;
 
     let contract_id = String::deserialize(deserializer)?;
-    if contract_id.trim().is_empty()
-        || bounded_single_line(&contract_id, MAX_CONTRACT_ID_CHARS, "") != contract_id
-    {
+    if !is_canonical_single_line(&contract_id, MAX_CONTRACT_ID_CHARS) {
         return Err(D::Error::custom(
             "contract id must be one bounded printable line",
         ));
@@ -84,8 +82,7 @@ where
     use serde::de::Error as _;
 
     let label = String::deserialize(deserializer)?;
-    if label.trim().is_empty() || bounded_single_line(&label, MAX_CONTRACT_LABEL_CHARS, "") != label
-    {
+    if !is_canonical_single_line(&label, MAX_CONTRACT_LABEL_CHARS) {
         return Err(D::Error::custom(
             "contract label must be one bounded printable line",
         ));

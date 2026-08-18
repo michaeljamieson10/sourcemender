@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::brightdata::CollectorId;
-use crate::text::bounded_single_line;
+use crate::text::is_canonical_single_line;
 
 /// Maximum Bright Data status text retained in a proposal.
 pub(crate) const MAX_PROPOSAL_STATUS_CHARS: usize = 128;
@@ -69,7 +69,7 @@ impl HealProposal {
 }
 
 fn proposal_text_is_canonical(value: &str, max: usize) -> bool {
-    !value.trim().is_empty() && bounded_single_line(value, max, "") == value
+    is_canonical_single_line(value, max)
 }
 
 fn deserialize_proposal_status<'de, D>(deserializer: D) -> Result<String, D::Error>
