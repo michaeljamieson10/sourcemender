@@ -155,7 +155,7 @@ fn reviewer_claim_counts_track_the_typed_registries() {
     let mebibytes = |bytes: usize| bytes / (1024 * 1024);
     assert!(
         scalability.contains(&format!(
-            "| Raw validation payload | {} MiB |",
+            "| Raw collector payload or persisted document | {} MiB |",
             mebibytes(MAX_PAYLOAD_BYTES)
         )),
         "scalability payload ceiling drifted from MAX_PAYLOAD_BYTES"
