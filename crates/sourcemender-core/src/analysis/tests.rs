@@ -87,7 +87,10 @@ fn a_well_formed_response_is_accepted() {
     let raw = serde_json::to_vec(&json!({
             "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "Solo eligible, high value hardware prize, closes soon."}],
             "briefing": "One opportunity stands out this week.",
-            "narration": "One opportunity stands out this week, and the deadline is close."
+            "narration": "One opportunity stands out this week, and the deadline is close.",
+            // A live service may add envelope metadata. It is ignored before
+            // persistence; the admitted ResearchAnalysis shape stays closed.
+            "provider_latency_ms": 42
         }))
         .unwrap();
     let analysis = parse_analysis(&raw, &request(), "llama3.3:latest", None, at()).unwrap();

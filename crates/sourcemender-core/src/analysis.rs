@@ -117,14 +117,20 @@ pub fn parse_analysis(
 
     let value: serde_json::Value =
         serde_json::from_slice(raw).map_err(|error| AnalysisError::NotJson(error.to_string()))?;
-    let object = value
-        .as_object()
-        .ok_or(AnalysisError::MissingField { field: "ranked" })?;
+    let serde_json::Value::Object(mut object) = value else {
+        return Err(AnalysisError::MissingField { field: "ranked" });
+    };
+    let ranked_value = object.remove("ranked");
+    let briefing_value = object.remove("briefing");
+    let narration_value = object.remove("narration");
+    // Unknown model-authored members are intentionally ignored, but they need
+    // not remain in memory while the admitted fields are normalized.
+    drop(object);
 
-    let ranked = parse_ranking(object.get("ranked"), &request.permitted_titles)?;
+    let ranked = parse_ranking(ranked_value, &request.permitted_titles)?;
 
-    let briefing = bounded_prose(object.get("briefing"), "briefing", MAX_BRIEFING_CHARS)?;
-    let narration = bounded_prose(object.get("narration"), "narration", MAX_NARRATION_CHARS)?;
+    let briefing = bounded_prose(briefing_value.as_ref(), "briefing", MAX_BRIEFING_CHARS)?;
+    let narration = bounded_prose(narration_value.as_ref(), "narration", MAX_NARRATION_CHARS)?;
 
     Ok(ResearchAnalysis {
         schema_version: ANALYSIS_SCHEMA_VERSION.to_owned(),
@@ -141,12 +147,12 @@ pub fn parse_analysis(
 
 /// Parse and deterministically order the model's ranking.
 fn parse_ranking(
-    value: Option<&serde_json::Value>,
+    value: Option<serde_json::Value>,
     permitted_titles: &[String],
 ) -> Result<Vec<RankedOpportunity>, AnalysisError> {
-    let ranked_value = value
-        .and_then(serde_json::Value::as_array)
-        .ok_or(AnalysisError::MissingField { field: "ranked" })?;
+    let Some(serde_json::Value::Array(ranked_value)) = value else {
+        return Err(AnalysisError::MissingField { field: "ranked" });
+    };
     if ranked_value.is_empty() {
         return Err(AnalysisError::EmptyRanking);
     }
@@ -165,7 +171,7 @@ fn parse_ranking(
     }
     let mut ranked = Vec::with_capacity(ranked_value.len());
     for entry in ranked_value {
-        ranked.push(parse_ranked_entry(entry, &mut remaining_titles)?);
+        ranked.push(parse_ranked_entry(&entry, &mut remaining_titles)?);
     }
     ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
     Ok(ranked)
