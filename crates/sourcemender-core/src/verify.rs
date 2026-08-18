@@ -87,28 +87,32 @@ impl VerificationReport {
     /// proof obligations are present in that complete registry.
     #[must_use]
     pub fn passed(&self) -> bool {
-        self.schema_version == VERIFICATION_SCHEMA_VERSION
-            && self
-                .checks
-                .iter()
-                .map(|check| check.id)
-                .eq(CheckId::all().iter().copied())
+        self.has_complete_registry()
             && !self
                 .checks
                 .iter()
                 .any(|check| matches!(check.status, CheckStatus::Failed))
     }
 
-    /// `(passed, failed, skipped)`
+    /// `(passed, failed, skipped)`, including structural incompleteness.
+    ///
+    /// When no row explicitly failed but the report schema or check registry is
+    /// incomplete, the failure count is one. This keeps count-based badges and
+    /// headlines from presenting a truncated report as green.
     #[must_use]
     pub fn counts(&self) -> (usize, usize, usize) {
-        self.checks
-            .iter()
-            .fold((0, 0, 0), |(p, f, s), check| match check.status {
-                CheckStatus::Passed => (p + 1, f, s),
-                CheckStatus::Failed => (p, f + 1, s),
-                CheckStatus::Skipped => (p, f, s + 1),
-            })
+        let (passed, mut failed, skipped) =
+            self.checks
+                .iter()
+                .fold((0, 0, 0), |(p, f, s), check| match check.status {
+                    CheckStatus::Passed => (p + 1, f, s),
+                    CheckStatus::Failed => (p, f + 1, s),
+                    CheckStatus::Skipped => (p, f, s + 1),
+                });
+        if failed == 0 && !self.has_complete_registry() {
+            failed = 1;
+        }
+        (passed, failed, skipped)
     }
 
     /// Concise operator-facing summary of pass and failure counts.
@@ -120,6 +124,15 @@ impl VerificationReport {
         } else {
             format!("{failed} check(s) FAILED, {passed} verified")
         }
+    }
+
+    fn has_complete_registry(&self) -> bool {
+        self.schema_version == VERIFICATION_SCHEMA_VERSION
+            && self
+                .checks
+                .iter()
+                .map(|check| check.id)
+                .eq(CheckId::all().iter().copied())
     }
 }
 
@@ -698,6 +711,8 @@ mod tests {
 
         let last = report.checks.pop().unwrap();
         assert!(!report.passed(), "a truncated registry passed vacuously");
+        assert_eq!(report.counts().1, 1);
+        assert!(report.headline().contains("FAILED"));
 
         report.checks.push(last);
         report.checks.swap(0, 1);
