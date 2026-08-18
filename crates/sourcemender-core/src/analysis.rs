@@ -24,6 +24,7 @@ use crate::text::{
 #[cfg(test)]
 use crate::opportunity::ResearchDocument;
 
+mod persistence;
 mod request;
 
 pub use request::AnalysisRequest;
@@ -48,16 +49,18 @@ pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
 #[serde(deny_unknown_fields)]
 pub struct RankedOpportunity {
     /// Collected title, admitted against the request allowlist.
+    #[serde(deserialize_with = "persistence::deserialize_ranked_title")]
     pub title: String,
     /// Model-authored priority from 0 through 100.
+    #[serde(deserialize_with = "persistence::deserialize_score")]
     pub score: u32,
     /// Bounded rationale for the score.
+    #[serde(deserialize_with = "persistence::deserialize_rationale")]
     pub why: String,
 }
 
 /// The validated analysis, safe to hand downstream.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResearchAnalysis {
     /// Version of the persisted analysis shape.
     pub schema_version: String,
@@ -243,20 +246,8 @@ fn parse_ranked_entry(
     let title = entry
         .get("title")
         .and_then(serde_json::Value::as_str)
-        .unwrap_or_default()
-        .trim();
-    if title.is_empty() {
-        return Err(AnalysisError::Blank { field: "title" });
-    }
-    let actual = title.chars().count();
-    if actual > MAX_TITLE_CHARS {
-        return Err(AnalysisError::TooLong {
-            field: "title",
-            max: MAX_TITLE_CHARS,
-            actual,
-        });
-    }
-    let title = title.to_owned();
+        .unwrap_or_default();
+    let title = admit_ranked_title(title)?;
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
     let normalized_title = normalize_title(&title);
@@ -297,6 +288,14 @@ fn bounded_prose(
     let source = value
         .and_then(serde_json::Value::as_str)
         .ok_or(AnalysisError::MissingField { field })?;
+    admit_prose_text(source, field, max)
+}
+
+fn admit_prose_text(
+    source: &str,
+    field: &'static str,
+    max: usize,
+) -> Result<String, AnalysisError> {
     let collapsed = collapse_whitespace_bounded(source, max);
     if collapsed.value.is_empty() {
         return Err(AnalysisError::Blank { field });
@@ -306,6 +305,22 @@ fn bounded_prose(
         return Err(AnalysisError::TooLong { field, max, actual });
     }
     Ok(collapsed.value)
+}
+
+fn admit_ranked_title(source: &str) -> Result<String, AnalysisError> {
+    let title = source.trim();
+    if title.is_empty() {
+        return Err(AnalysisError::Blank { field: "title" });
+    }
+    let actual = title.chars().count();
+    if actual > MAX_TITLE_CHARS {
+        return Err(AnalysisError::TooLong {
+            field: "title",
+            max: MAX_TITLE_CHARS,
+            actual,
+        });
+    }
+    Ok(title.to_owned())
 }
 
 fn normalize_title(value: &str) -> String {
@@ -492,6 +507,40 @@ mod tests {
         let mut nested = serde_json::to_value(&analysis).unwrap();
         nested["ranked"][0]["unverified_extra"] = json!(true);
         assert!(serde_json::from_value::<ResearchAnalysis>(nested).is_err());
+    }
+
+    #[test]
+    fn persisted_analysis_reapplies_runtime_bounds_and_order() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+        let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
+        let baseline = serde_json::to_value(&analysis).unwrap();
+
+        let mut oversized = baseline.clone();
+        oversized["ranked"] = json!(vec![baseline["ranked"][0].clone(); MAX_RANKED_ENTRIES + 1]);
+        assert!(serde_json::from_value::<ResearchAnalysis>(oversized).is_err());
+
+        let mut invalid_score = baseline.clone();
+        invalid_score["ranked"][0]["score"] = json!(101);
+        assert!(serde_json::from_value::<ResearchAnalysis>(invalid_score).is_err());
+
+        let mut noncanonical_prose = baseline.clone();
+        noncanonical_prose["briefing"] = json!("first\nsecond");
+        assert!(serde_json::from_value::<ResearchAnalysis>(noncanonical_prose).is_err());
+
+        let mut oversized_model = baseline.clone();
+        oversized_model["model"] = json!("m".repeat(MAX_MODEL_ID_CHARS + 1));
+        assert!(serde_json::from_value::<ResearchAnalysis>(oversized_model).is_err());
+
+        let mut unordered = baseline;
+        let mut higher = unordered["ranked"][0].clone();
+        higher["score"] = json!(100);
+        unordered["ranked"].as_array_mut().unwrap().push(higher);
+        assert!(serde_json::from_value::<ResearchAnalysis>(unordered).is_err());
     }
 
     #[test]

@@ -47,7 +47,10 @@ replicating the expensive remote operation for every check or report view.
 The local-model response gate builds one ordered multiset of normalized
 validated titles, then consumes one occurrence per ranked entry. It does not
 re-normalize the whole document for every model-authored row, and a shared
-display title remains usable exactly as many times as it was collected.
+display title remains usable exactly as many times as it was collected. Reading
+persisted analysis reapplies the same entry, score, prose, provenance, and
+canonical-order bounds instead of trusting that a JSON file still resembles
+the response originally admitted.
 
 ## Peak-memory behavior
 

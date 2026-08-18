@@ -1,0 +1,200 @@
+//! Structural admission for analysis evidence read back from disk.
+
+use std::fmt;
+
+use serde::Deserialize;
+use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+
+use super::{
+    admit_metadata, admit_prose_text, admit_ranked_title, RankedOpportunity, ResearchAnalysis,
+    MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS, MAX_NARRATION_CHARS,
+    MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UncheckedAnalysis {
+    schema_version: String,
+    #[serde(deserialize_with = "deserialize_model")]
+    model: String,
+    #[serde(default, deserialize_with = "deserialize_optional_model_revision")]
+    model_revision: Option<String>,
+    #[serde(deserialize_with = "deserialize_ranked")]
+    ranked: Vec<RankedOpportunity>,
+    #[serde(deserialize_with = "deserialize_briefing")]
+    briefing: String,
+    #[serde(deserialize_with = "deserialize_narration")]
+    narration: String,
+    request_fingerprint: Fingerprint,
+    response_fingerprint: Fingerprint,
+    analyzed_at: UtcTimestamp,
+}
+
+impl<'de> Deserialize<'de> for ResearchAnalysis {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+
+        let unchecked = UncheckedAnalysis::deserialize(deserializer)?;
+        if !is_canonically_ranked(&unchecked.ranked) {
+            return Err(D::Error::custom(
+                "analysis ranking is not in canonical score/title order",
+            ));
+        }
+        Ok(Self {
+            schema_version: unchecked.schema_version,
+            model: unchecked.model,
+            model_revision: unchecked.model_revision,
+            ranked: unchecked.ranked,
+            briefing: unchecked.briefing,
+            narration: unchecked.narration,
+            request_fingerprint: unchecked.request_fingerprint,
+            response_fingerprint: unchecked.response_fingerprint,
+            analyzed_at: unchecked.analyzed_at,
+        })
+    }
+}
+
+fn is_canonically_ranked(ranked: &[RankedOpportunity]) -> bool {
+    ranked.windows(2).all(|pair| {
+        pair[0].score > pair[1].score
+            || (pair[0].score == pair[1].score && pair[0].title <= pair[1].title)
+    })
+}
+
+pub(super) fn deserialize_ranked_title<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let title = String::deserialize(deserializer)?;
+    let admitted = admit_ranked_title(&title).map_err(D::Error::custom)?;
+    if admitted != title {
+        return Err(D::Error::custom("ranked title is not canonical"));
+    }
+    Ok(title)
+}
+
+pub(super) fn deserialize_score<'de, D>(deserializer: D) -> Result<u32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let score = u32::deserialize(deserializer)?;
+    if score > 100 {
+        return Err(D::Error::custom("analysis score is outside 0..=100"));
+    }
+    Ok(score)
+}
+
+pub(super) fn deserialize_rationale<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_prose(deserializer, "why", MAX_RATIONALE_CHARS)
+}
+
+fn deserialize_briefing<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_prose(deserializer, "briefing", MAX_BRIEFING_CHARS)
+}
+
+fn deserialize_narration<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_prose(deserializer, "narration", MAX_NARRATION_CHARS)
+}
+
+fn deserialize_prose<'de, D>(
+    deserializer: D,
+    field: &'static str,
+    max: usize,
+) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let prose = String::deserialize(deserializer)?;
+    let admitted = admit_prose_text(&prose, field, max).map_err(D::Error::custom)?;
+    if admitted != prose {
+        return Err(D::Error::custom(format_args!(
+            "persisted {field} is not canonical"
+        )));
+    }
+    Ok(prose)
+}
+
+fn deserialize_model<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let model = String::deserialize(deserializer)?;
+    admit_metadata(&model, "model", MAX_MODEL_ID_CHARS).map_err(D::Error::custom)?;
+    Ok(model)
+}
+
+fn deserialize_optional_model_revision<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let revision = Option::<String>::deserialize(deserializer)?;
+    if let Some(value) = revision.as_deref() {
+        admit_metadata(value, "model_revision", MAX_MODEL_REVISION_CHARS)
+            .map_err(D::Error::custom)?;
+    }
+    Ok(revision)
+}
+
+fn deserialize_ranked<'de, D>(deserializer: D) -> Result<Vec<RankedOpportunity>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct BoundedRanking;
+
+    impl<'de> serde::de::Visitor<'de> for BoundedRanking {
+        type Value = Vec<RankedOpportunity>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(
+                formatter,
+                "between 1 and {MAX_RANKED_ENTRIES} ranked opportunities"
+            )
+        }
+
+        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+        where
+            A: serde::de::SeqAccess<'de>,
+        {
+            use serde::de::Error as _;
+
+            let capacity = sequence.size_hint().unwrap_or(0).min(MAX_RANKED_ENTRIES);
+            let mut ranked = Vec::with_capacity(capacity);
+            while let Some(entry) = sequence.next_element()? {
+                if ranked.len() == MAX_RANKED_ENTRIES {
+                    return Err(A::Error::custom(format_args!(
+                        "analysis exceeds its {MAX_RANKED_ENTRIES}-entry ranking limit"
+                    )));
+                }
+                ranked.push(entry);
+            }
+            if ranked.is_empty() {
+                return Err(A::Error::custom("analysis ranking must not be empty"));
+            }
+            Ok(ranked)
+        }
+    }
+
+    deserializer.deserialize_seq(BoundedRanking)
+}
