@@ -872,13 +872,14 @@ mod tests {
                 .unwrap_err(),
             RunError::InvalidProposalText {
                 field: "status",
-                max: crate::heal::MAX_PROPOSAL_STATUS_CHARS,
+                max: crate::heal::proposal::MAX_PROPOSAL_STATUS_CHARS,
             }
         );
         assert_eq!(journal, before);
 
         let mut long_hint = proposal(&request, b"response-bytes");
-        long_hint.next_step = Some("x".repeat(crate::heal::MAX_PROPOSAL_NEXT_STEP_CHARS + 1));
+        long_hint.next_step =
+            Some("x".repeat(crate::heal::proposal::MAX_PROPOSAL_NEXT_STEP_CHARS + 1));
         assert!(matches!(
             journal
                 .propose_heal(&long_hint, at("2026-08-17T12:10:00Z"))
