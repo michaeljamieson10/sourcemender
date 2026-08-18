@@ -103,6 +103,15 @@ enum ProductStage {
 }
 
 impl ProductStage {
+    /// Whether this frontier includes every identity required by `other`.
+    const fn contains(self, other: Self) -> bool {
+        match other {
+            Self::None => true,
+            Self::Document => self.includes_document(),
+            Self::Analysis => self.includes_analysis(),
+        }
+    }
+
     const fn includes_document(self) -> bool {
         matches!(self, Self::Document | Self::Analysis)
     }
@@ -227,10 +236,9 @@ const _: () = {
             !matches!(RUN_STATE_SPECS[index].decision, DecisionGate::Paused)
                 || !RUN_STATE_SPECS[index].allowed_next.is_empty()
         );
-        assert!(
-            RUN_STATE_SPECS[index].required_products as usize
-                <= RUN_STATE_SPECS[index].permitted_products as usize
-        );
+        assert!(RUN_STATE_SPECS[index]
+            .permitted_products
+            .contains(RUN_STATE_SPECS[index].required_products));
 
         let mut next_index = 0;
         while next_index < RUN_STATE_SPECS[index].allowed_next.len() {
