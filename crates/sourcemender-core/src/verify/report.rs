@@ -29,6 +29,14 @@ pub struct VerificationReport {
     pub verified_at: UtcTimestamp,
 }
 
+/// Named accumulator behind the stable public `(passed, failed, skipped)` API.
+#[derive(Default)]
+struct CheckCounts {
+    passed: usize,
+    failed: usize,
+    skipped: usize,
+}
+
 fn deserialize_report_run_id<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -69,29 +77,38 @@ impl VerificationReport {
     /// headlines from presenting a truncated report as green.
     #[must_use]
     pub fn counts(&self) -> (usize, usize, usize) {
-        let (passed, mut failed, skipped) =
-            self.checks
-                .iter()
-                .fold((0, 0, 0), |(p, f, s), check| match check.status {
-                    CheckStatus::Passed => (p + 1, f, s),
-                    CheckStatus::Failed => (p, f + 1, s),
-                    CheckStatus::Skipped => (p, f, s + 1),
-                });
-        if failed == 0 && !self.has_complete_registry() {
-            failed = 1;
-        }
-        (passed, failed, skipped)
+        let counts = self.check_counts();
+        (counts.passed, counts.failed, counts.skipped)
     }
 
     /// Concise operator-facing summary of pass and failure counts.
     #[must_use]
     pub fn headline(&self) -> String {
-        let (passed, failed, skipped) = self.counts();
+        let CheckCounts {
+            passed,
+            failed,
+            skipped,
+        } = self.check_counts();
         if failed == 0 {
             format!("{passed} check(s) verified, {skipped} not applicable")
         } else {
             format!("{failed} check(s) FAILED, {passed} verified")
         }
+    }
+
+    fn check_counts(&self) -> CheckCounts {
+        let mut counts = CheckCounts::default();
+        for check in &self.checks {
+            match check.status {
+                CheckStatus::Passed => counts.passed += 1,
+                CheckStatus::Failed => counts.failed += 1,
+                CheckStatus::Skipped => counts.skipped += 1,
+            }
+        }
+        if counts.failed == 0 && !self.has_complete_registry() {
+            counts.failed = 1;
+        }
+        counts
     }
 
     fn has_complete_registry(&self) -> bool {
