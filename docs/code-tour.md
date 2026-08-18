@@ -186,17 +186,18 @@ cannot claim `passed` while retaining issues or claim `failed` without any
 diagnosis. The document check in
 [`verify/document.rs`](../crates/sourcemender-core/src/verify/document.rs)
 then reconstructs the canonical document from the admitted payload; matching a
-receipt hash alone is not enough. `verify/repair.rs` proves the request →
-response → proposal → approval bindings. It also checks the request's contract,
-collector, source URL, failed fields, and issue codes against the original
-rejection, including the privacy-safe displayed origin and descriptive fields
-deliberately omitted from the v1 request fingerprint. Its timestamp must
-fall inside the recorded run, and the
-proposal must name that same collector and follow the request in time. The
-approval must then follow that proposal inside the same recorded run. The
-approval check refuses a repaired collection following a rejection, and the
-round-budget check requires the count to agree with the artifacts as well as
-stay under its ceiling. [`verify/repair/evidence.rs`](../crates/sourcemender-core/src/verify/repair/evidence.rs)
+receipt hash alone is not enough.
+[`verify/repair/request.rs`](../crates/sourcemender-core/src/verify/repair/request.rs)
+binds the repair request to the original rejection's contract, collector,
+source URL, failed fields, issue codes, and run-time window—including the
+privacy-safe displayed origin and descriptive fields deliberately omitted from
+the v1 request fingerprint. `verify/repair.rs` then proves the response →
+proposal → approval bindings. The proposal must name that same collector and
+follow the request in time, and approval must follow that proposal inside the
+same recorded run. The approval check refuses a repaired collection following
+a rejection, and the round-budget check requires the count to agree with the
+artifacts as well as stay under its ceiling.
+[`verify/repair/evidence.rs`](../crates/sourcemender-core/src/verify/repair/evidence.rs)
 keeps artifact presence policy separate from those lineage rules. If the
 receipt claims an artifact but that artifact is missing or unreadable,
 verification fails rather than quietly skipping it.
