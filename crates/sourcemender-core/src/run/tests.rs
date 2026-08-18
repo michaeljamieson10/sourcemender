@@ -1,6 +1,7 @@
 use super::*;
 use crate::brightdata::BoundedPrompt;
 use crate::contract::FieldName;
+use crate::heal::{HealProposal, HealRequest};
 use crate::issue::IssueCode;
 
 fn at(value: &str) -> UtcTimestamp {
