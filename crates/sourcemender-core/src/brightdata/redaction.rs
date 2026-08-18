@@ -10,6 +10,7 @@ use serde_json::Value;
 use sourcemender_foundation::secret_prefix_is_inside_url;
 
 use super::API_KEY_ENV;
+use crate::text::strings_are_unique;
 
 /// Removes credential-shaped text from anything that will be persisted or shown.
 #[derive(Clone, Debug, Default)]
@@ -75,6 +76,8 @@ pub(crate) const SECRET_TOKEN_PREFIXES: [&str; 8] = [
     "AKIA",
     "-----BEGIN",
 ];
+
+const _: () = assert!(strings_are_unique(&SECRET_TOKEN_PREFIXES));
 
 /// Accumulated privacy findings across raw and decoded structured text.
 ///

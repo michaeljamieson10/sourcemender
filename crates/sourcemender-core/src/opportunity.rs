@@ -32,6 +32,8 @@ pub const SCHEMA_VERSION: &str = "sourcemender.research-opportunity.v1";
 /// consumer.
 pub const ALLOWED_URL_SCHEMES: [&str; 2] = ["https", "http"];
 
+const _: () = assert!(strings_are_unique(&ALLOWED_URL_SCHEMES));
+
 /// Maximum Unicode scalar values accepted in an opportunity title.
 pub(crate) const MAX_TITLE_CHARS: usize = 200;
 /// Maximum Unicode scalar values accepted in an organizer name.
