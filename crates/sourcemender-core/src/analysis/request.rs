@@ -123,10 +123,11 @@ fn append_record_description(prompt: &mut String, index: usize, record: &Researc
     });
     let _ = write!(
         prompt,
-        "\n   requirements: {}\n   source: {}\n",
+        "\n   requirements: {}\n   source: ",
         truncate(&record.requirements_summary, 240),
-        record.source_url.display_origin(),
     );
+    let _ = record.source_url.write_display_origin(prompt);
+    prompt.push('\n');
 }
 
 fn truncate(value: &str, max: usize) -> String {

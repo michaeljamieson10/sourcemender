@@ -127,7 +127,9 @@ JSON buffer merely to compute the already-defined canonical identity. It also
 assembles record descriptions directly in the final prompt buffer instead of
 retaining a second prompt-sized transcript while wrapping those descriptions.
 Typed prize, deadline, and solo-status fields append into that buffer without
-allocating per-record formatting fragments.
+allocating per-record formatting fragments. Privacy-safe source origins append
+from borrowed URL slices as well; callers that need to persist an origin still
+receive the same owned projection.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an

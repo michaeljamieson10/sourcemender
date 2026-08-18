@@ -136,6 +136,30 @@ impl SourceUrl {
     /// not enough to leak a query string.
     #[must_use]
     pub fn display_origin(&self) -> String {
+        let (authority, first_segment) = self.display_origin_parts();
+        let segment_bytes = first_segment.map_or(0, |segment| segment.len() + 1);
+        let mut origin = String::with_capacity(authority.len() + segment_bytes);
+        origin.push_str(authority);
+        if let Some(segment) = first_segment {
+            origin.push('/');
+            origin.push_str(segment);
+        }
+        origin
+    }
+
+    /// Append the privacy-safe origin without allocating a stand-alone label.
+    pub(crate) fn write_display_origin(&self, output: &mut impl fmt::Write) -> fmt::Result {
+        let (authority, first_segment) = self.display_origin_parts();
+        fmt::Write::write_str(output, authority)?;
+        if let Some(segment) = first_segment {
+            fmt::Write::write_char(output, '/')?;
+            fmt::Write::write_str(output, segment)?;
+        }
+        Ok(())
+    }
+
+    /// Borrow the two slices that make up the privacy-safe projection.
+    fn display_origin_parts(&self) -> (&str, Option<&str>) {
         let rest = self.0.split_once("://").map_or("", |(_, rest)| rest);
         let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
         let path = rest
@@ -145,10 +169,7 @@ impl SourceUrl {
             .next()
             .unwrap_or_default();
         let first_segment = path.split('/').find(|segment| !segment.is_empty());
-        first_segment.map_or_else(
-            || authority.to_owned(),
-            |segment| format!("{authority}/{segment}"),
-        )
+        (authority, first_segment)
     }
 }
 

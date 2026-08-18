@@ -472,6 +472,21 @@ mod tests {
     }
 
     #[test]
+    fn display_origin_appends_the_same_privacy_safe_projection() {
+        let url =
+            SourceUrl::parse("https://example.com/hackathons/final?id=secret#private").unwrap();
+        let mut output = "source: ".to_owned();
+
+        url.write_display_origin(&mut output).unwrap();
+
+        assert_eq!(output, "source: example.com/hackathons");
+        assert_eq!(
+            output.strip_prefix("source: ").unwrap(),
+            url.display_origin()
+        );
+    }
+
+    #[test]
     fn persisted_origins_are_exact_privacy_safe_url_projections() {
         #[derive(Deserialize)]
         struct StoredOrigin {

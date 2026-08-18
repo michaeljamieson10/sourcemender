@@ -97,18 +97,20 @@ fn verify_request_lineage(
             request.collector_id.as_str(),
         ));
     }
-    if request.verify_url.fingerprint() != receipt.source_url_fingerprint {
+    let request_source_fingerprint = request.verify_url.fingerprint();
+    if request_source_fingerprint != receipt.source_url_fingerprint {
         return Err(RequestMismatch::new(
             "the heal request verifies against a different source URL",
             receipt.source_url_fingerprint.short(16),
-            request.verify_url.fingerprint().short(16),
+            request_source_fingerprint.short(16),
         ));
     }
-    if request.verify_url.display_origin() != receipt.source_origin {
+    let request_source_origin = request.verify_url.display_origin();
+    if request_source_origin != receipt.source_origin {
         return Err(RequestMismatch::new(
             "the heal request source does not match the receipt's displayed origin",
             receipt.source_origin.clone(),
-            request.verify_url.display_origin(),
+            request_source_origin,
         ));
     }
     if !request
