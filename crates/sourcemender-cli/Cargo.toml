@@ -6,6 +6,9 @@ rust-version.workspace = true
 publish = false
 description = "Public SourceMender command-line interface"
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "sourcemender"
 path = "src/main.rs"

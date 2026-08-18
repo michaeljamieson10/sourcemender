@@ -6,6 +6,9 @@ rust-version.workspace = true
 publish = false
 description = "Deterministic extraction contracts, validation, and self-healing state for Bright Data collection"
 
+[lints]
+workspace = true
+
 [dependencies]
 sourcemender-foundation = { version = "0.1.0", path = "../sourcemender-foundation" }
 serde.workspace = true
