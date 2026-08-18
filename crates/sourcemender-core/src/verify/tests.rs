@@ -514,6 +514,29 @@ fn contradictory_top_level_receipt_claims_fail_the_schema_check() {
 }
 
 #[test]
+fn a_lifecycle_state_cannot_turn_missing_prior_evidence_into_skips() {
+    let mut fixture = fixture();
+    let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    receipt.final_state = RunState::HealApproved;
+    receipt.initial_validation = None;
+    receipt.heal_request_fingerprint = None;
+    receipt.heal_proposal_fingerprint = None;
+    receipt.approval = None;
+    receipt.final_validation = None;
+    receipt.document_fingerprint = None;
+    receipt.heal_rounds = 0;
+    // Bypass the safe writer to model a receipt edited on disk.
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
+
+    let report = verify_run(&evidence(&fixture), &contract(), now());
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
+    assert!(!report.passed());
+}
+
+#[test]
 fn a_parseable_receipt_with_private_material_fails_privacy_verification() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
@@ -1195,11 +1218,16 @@ fn a_run_that_never_healed_skips_the_repair_checks_without_failing() {
 fn unclaimed_stray_artifacts_never_increase_the_verified_count() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    // Model a coherent direct-pass run, then leave the old repair files beside
+    // it. The accepted document is now anchored to collect-1, while every
+    // repair artifact is genuinely unclaimed.
+    receipt.initial_validation = receipt.final_validation.take();
     receipt.heal_request_fingerprint = None;
     receipt.heal_proposal_fingerprint = None;
     receipt.approval = None;
-    receipt.final_validation = None;
     receipt.heal_rounds = 0;
+    fixture.collect_1.clone_from(&fixture.collect_2);
+    fixture.validation_1.clone_from(&fixture.validation_2);
     fixture.receipt = receipt.to_canonical_json().unwrap();
 
     // Keep every healed-run artifact in the evidence input. They are stray

@@ -122,7 +122,9 @@ environment access from every other core module, including grouped or direct
    fingerprint protocol.
 6. **Verification distrusts the receipt.** It re-hashes stored artifacts and
    replays both validator verdicts. Missing or unreadable evidence fails when
-   the receipt claimed that evidence existed.
+   the receipt claimed that evidence existed. The receipt's final lifecycle
+   state must also match the validation and repair frontier it retains, so a
+   forged late state cannot turn missing earlier evidence into skipped checks.
 
 Model output may rank each already validated record once or draft a briefing.
 It cannot approve a repair, manufacture or duplicate a collected record, or

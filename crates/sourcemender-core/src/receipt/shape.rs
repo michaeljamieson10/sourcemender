@@ -6,6 +6,7 @@
 //! request → proposal → decision → result story they protect.
 
 use crate::brightdata::ApprovalDecision;
+use crate::run::RunState;
 
 use super::{
     RunMode, RunReceipt, ValidationSummary, MAX_RECEIPT_HEAL_ROUNDS, RECEIPT_SCHEMA_VERSION,
@@ -41,7 +42,7 @@ pub(super) fn problem(receipt: &RunReceipt) -> Option<&'static str> {
     if let Some(problem) = repair_problem(receipt) {
         return Some(problem);
     }
-    product_problem(receipt)
+    product_problem(receipt).or_else(|| lifecycle_problem(receipt))
 }
 
 /// Check that a compact verdict agrees with its diagnosis and record count.
@@ -124,6 +125,80 @@ const fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
         return Some("analyzed-or-later receipt is missing its analysis identity");
     }
     None
+}
+
+/// Bind the claimed final lifecycle stage to the evidence reached by then.
+///
+/// `Exhausted` is deliberately permissive because any earlier stage may fail
+/// into it. Every other state has one exact minimum evidence frontier; without
+/// this check a forged late state could turn the missing earlier chain into
+/// harmless skipped verification rows.
+fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
+    let initial_failed = receipt
+        .initial_validation
+        .as_ref()
+        .is_some_and(|summary| !summary.status.passed());
+    let initial_passed = receipt
+        .initial_validation
+        .as_ref()
+        .is_some_and(|summary| summary.status.passed());
+    let final_passed = receipt
+        .final_validation
+        .as_ref()
+        .is_some_and(|summary| summary.status.passed());
+    let has_request = receipt.heal_request_fingerprint.is_some();
+    let has_proposal = receipt.heal_proposal_fingerprint.is_some();
+    let has_approval = receipt.approval.is_some();
+    let has_result = receipt.final_validation.is_some();
+    let claims_repair = has_request || has_proposal || has_approval || has_result;
+    let approved = receipt
+        .approval
+        .as_ref()
+        .is_some_and(|approval| matches!(approval.decision, ApprovalDecision::Approve));
+    let rejected = receipt
+        .approval
+        .as_ref()
+        .is_some_and(|approval| matches!(approval.decision, ApprovalDecision::Reject));
+
+    let problem = match receipt.final_state {
+        RunState::Prepared | RunState::Collected => {
+            receipt.initial_validation.is_some() || claims_repair
+        }
+        RunState::ValidationFailed => {
+            let first_failure = initial_failed && !claims_repair;
+            let repaired_failure = initial_failed
+                && has_request
+                && has_proposal
+                && approved
+                && has_result
+                && !final_passed;
+            !first_failure && !repaired_failure
+        }
+        RunState::HealRequested => {
+            !initial_failed || !has_request || has_proposal || has_approval || has_result
+        }
+        RunState::HealProposed | RunState::AwaitingApproval => {
+            !initial_failed || !has_request || !has_proposal || has_approval || has_result
+        }
+        RunState::HealApproved => {
+            !initial_failed || !has_request || !has_proposal || !approved || has_result
+        }
+        RunState::HealRejected => {
+            !initial_failed || !has_request || !has_proposal || !rejected || has_result
+        }
+        RunState::Recollected => {
+            !initial_failed || !has_request || !has_proposal || !approved || has_result
+        }
+        RunState::Validated | RunState::Accepted | RunState::Analyzed | RunState::Produced => {
+            let direct_pass = initial_passed && !claims_repair;
+            let repaired_pass =
+                initial_failed && has_request && has_proposal && approved && final_passed;
+            !direct_pass && !repaired_pass
+        }
+        RunState::Exhausted => false,
+    };
+    problem
+        .then_some("final lifecycle state is ahead of its retained validation and repair evidence")
 }
 
 #[cfg(test)]

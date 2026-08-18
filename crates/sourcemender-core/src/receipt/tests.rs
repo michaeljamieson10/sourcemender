@@ -709,6 +709,38 @@ fn receipt_shape_admission_names_product_stage_contradictions() {
 }
 
 #[test]
+fn receipt_shape_binds_lifecycle_progress_to_retained_evidence() {
+    let sparse = RunReceipt::from_journal(&journal(), RunMode::Live, BinarySource::Npx);
+    assert_eq!(sparse.shape_problem(), None);
+
+    let expected = "final lifecycle state is ahead of its retained validation and repair evidence";
+
+    let mut invented_approval = sparse.clone();
+    invented_approval.final_state = RunState::HealApproved;
+    assert_shape_problem(&invented_approval, expected);
+
+    let mut premature_decision = healed_receipt();
+    premature_decision.final_state = RunState::AwaitingApproval;
+    premature_decision.final_validation = None;
+    premature_decision.document_fingerprint = None;
+    assert_shape_problem(&premature_decision, expected);
+
+    let mut wrong_decision = healed_receipt();
+    wrong_decision.final_state = RunState::HealRejected;
+    wrong_decision.final_validation = None;
+    wrong_decision.document_fingerprint = None;
+    assert_shape_problem(&wrong_decision, expected);
+
+    let mut accepted_failure = healed_receipt();
+    let final_validation = accepted_failure.final_validation.as_mut().unwrap();
+    final_validation.status = ValidationStatus::Failed;
+    final_validation
+        .issue_codes
+        .push(IssueCode::ResearchFieldMissing);
+    assert_shape_problem(&accepted_failure, expected);
+}
+
+#[test]
 fn canonical_encoding_has_an_outer_byte_ceiling() {
     let mut receipt = healed_receipt();
     receipt.source_origin = "x".repeat(MAX_RECEIPT_BYTES + 1);
