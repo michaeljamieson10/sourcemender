@@ -419,6 +419,21 @@ fn a_stale_extraction_is_rejected_when_the_contract_sets_an_age_limit() {
     );
 }
 
+#[test]
+fn an_unbounded_age_limit_saturates_without_wrapping() {
+    let mut contract = strict();
+    contract.max_extraction_age_seconds = Some(u64::MAX);
+    let mut old_record = complete_record();
+    old_record["extracted_at"] = json!("2025-01-01T00:00:00Z");
+
+    assert_eq!(
+        validate_payload(&payload(&[old_record]), &contract, now())
+            .report
+            .status,
+        ValidationStatus::Passed
+    );
+}
+
 // --- semantic rules --------------------------------------------------------
 
 #[test]

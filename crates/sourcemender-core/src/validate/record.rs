@@ -326,7 +326,8 @@ fn check_timeline(
     };
     let age = now.as_datetime() - extracted.as_datetime();
     if let Some(age_limit) = contract.max_extraction_age_seconds {
-        if age.whole_seconds() > age_limit.min(i64::MAX as u64) as i64 {
+        let age_limit = i64::try_from(age_limit).unwrap_or(i64::MAX);
+        if age.whole_seconds() > age_limit {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchStaleExtraction,
                 index,
