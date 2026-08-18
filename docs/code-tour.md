@@ -295,7 +295,11 @@ including its budget, proposal identity, decision time, and approval outcome.
 Receipt-shape and lifecycle-frontier checks derive those stages from one
 `RepairClaims` projection; the independent repair-budget proof consumes that
 same projection. Expanding the receipt therefore cannot make admission and
-replay disagree about which repair evidence exists. Independent replay returns those
+replay disagree about which repair evidence exists. Initial and repaired
+verdicts likewise enter product and lifecycle admission through one
+`ValidationClaims` projection, including an explicit rule that the repaired
+verdict supersedes the initial one when deciding the latest frontier.
+Independent replay returns those
 five repair obligations as named `RepairChecks` fields before the top-level
 14-row report is assembled; response, proposal, lineage, and approval checks
 cannot be interchanged merely because they share one result type.
