@@ -51,7 +51,14 @@ impl fmt::Display for WorkerProcessError {
     }
 }
 
-impl std::error::Error for WorkerProcessError {}
+impl std::error::Error for WorkerProcessError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Capture(error) | Self::Spawn(error) | Self::Wait(error) => Some(error),
+            Self::OutputTooLarge(_) | Self::SignalHandler(_) | Self::TimedOut(_) => None,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct CapturedOutput {
@@ -387,6 +394,40 @@ mod tests {
         let mut command = Command::new("sh");
         command.arg("-c").arg(script);
         command
+    }
+
+    #[test]
+    fn worker_errors_preserve_io_sources_and_stable_operator_text() {
+        let io_error = || std::io::Error::other("synthetic transport failure");
+        for error in [
+            WorkerProcessError::Capture(io_error()),
+            WorkerProcessError::Spawn(io_error()),
+            WorkerProcessError::Wait(io_error()),
+        ] {
+            let source = std::error::Error::source(&error).expect("I/O source must be retained");
+            assert_eq!(source.to_string(), "synthetic transport failure");
+        }
+
+        let bounded = WorkerProcessError::OutputTooLarge(4_096);
+        assert_eq!(
+            bounded.to_string(),
+            "process output exceeded the bounded 4096 byte envelope"
+        );
+        assert!(std::error::Error::source(&bounded).is_none());
+
+        let timeout = WorkerProcessError::TimedOut(Duration::from_secs(90));
+        assert_eq!(
+            timeout.to_string(),
+            "process exceeded its finite 90 second deadline"
+        );
+        assert!(std::error::Error::source(&timeout).is_none());
+
+        let signal = WorkerProcessError::SignalHandler("handler unavailable".to_owned());
+        assert_eq!(
+            signal.to_string(),
+            "could not install signal forwarding: handler unavailable"
+        );
+        assert!(std::error::Error::source(&signal).is_none());
     }
 
     #[test]
