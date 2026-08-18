@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn namespaced_hash_matches_python_construction() {
+    fn namespaced_hash_matches_explicit_construction() {
         let expected = Fingerprint::sha256(b"observation\n{\"domain\":\"audio\"}");
         assert_eq!(
             Fingerprint::sha256_namespaced("observation", b"{\"domain\":\"audio\"}"),
