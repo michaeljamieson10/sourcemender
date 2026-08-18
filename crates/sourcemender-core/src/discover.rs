@@ -19,7 +19,6 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::brightdata::MAX_CAPTURED_OUTPUT_BYTES;
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
-use crate::text::collapse_whitespace;
 
 /// Schema identifier written into every admitted discovery report.
 pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
@@ -216,11 +215,28 @@ fn aliased_u64(object: &serde_json::Map<String, Value>, aliases: &[&str]) -> Opt
 /// escape sequence in a third party's page title should not be able to move the
 /// cursor or repaint the screen of whoever is reading the results.
 fn bounded_text(value: &str, max: usize) -> String {
-    collapse_whitespace(value)
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(max)
-        .collect()
+    let mut output = String::with_capacity(value.len().min(max.saturating_mul(4)));
+    let mut remaining = max;
+
+    for (word_index, word) in value.split_whitespace().enumerate() {
+        if word_index != 0 {
+            if remaining == 0 {
+                break;
+            }
+            output.push(' ');
+            remaining -= 1;
+        }
+
+        for character in word.chars().filter(|character| !character.is_control()) {
+            if remaining == 0 {
+                return output;
+            }
+            output.push(character);
+            remaining -= 1;
+        }
+    }
+
+    output
 }
 
 fn extract_rows(value: &Value) -> Option<&[Value]> {
@@ -344,6 +360,18 @@ mod tests {
         .unwrap();
         assert!(report.sources[0].title.chars().count() <= MAX_TITLE_CHARS);
         assert!(report.sources[0].snippet.as_ref().unwrap().chars().count() <= MAX_SNIPPET_CHARS);
+    }
+
+    #[test]
+    fn bounded_text_preserves_normalization_before_filtering_controls() {
+        // Pin the established pipeline order: collapse whitespace, remove
+        // controls, then truncate. A control-only first word therefore leaves
+        // the separator that followed it.
+        let input = "\u{1b}\t alpha\u{2003}be\u{7}ta gamma";
+
+        assert_eq!(bounded_text(input, 12), " alpha beta ");
+        assert_eq!(bounded_text(input, usize::MAX), " alpha beta gamma");
+        assert_eq!(bounded_text(input, 0), "");
     }
 
     #[test]
