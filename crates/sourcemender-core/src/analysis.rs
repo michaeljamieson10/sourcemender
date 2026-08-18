@@ -173,8 +173,16 @@ fn parse_ranking(
     for entry in ranked_value {
         ranked.push(parse_ranked_entry(&entry, &mut remaining_titles)?);
     }
-    ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
+    ranked.sort_by(compare_ranked);
     Ok(ranked)
+}
+
+/// Canonical analysis order: descending score, then ascending title.
+fn compare_ranked(left: &RankedOpportunity, right: &RankedOpportunity) -> std::cmp::Ordering {
+    right
+        .score
+        .cmp(&left.score)
+        .then_with(|| left.title.cmp(&right.title))
 }
 
 /// Validate one model-authored ranking against the collected title allowlist.

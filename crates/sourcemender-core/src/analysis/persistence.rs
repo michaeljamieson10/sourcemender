@@ -6,7 +6,7 @@ use serde::Deserialize;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use super::{
-    admit_metadata, validate_ranked_title, RankedOpportunity, ResearchAnalysis,
+    admit_metadata, compare_ranked, validate_ranked_title, RankedOpportunity, ResearchAnalysis,
     ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
     MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
@@ -69,7 +69,7 @@ fn is_canonically_ranked(ranked: &[RankedOpportunity]) -> bool {
         let [higher, lower] = neighbors else {
             return true;
         };
-        higher.score > lower.score || (higher.score == lower.score && higher.title <= lower.title)
+        !compare_ranked(higher, lower).is_gt()
     })
 }
 
