@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::io::{self, Write};
 
 use serde::Deserialize;
 use sourcemender_foundation::ProjectRelativePath;
@@ -13,16 +14,61 @@ use sourcemender_foundation::ProjectRelativePath;
 use crate::contract::deserialize_field_names;
 use crate::text::bounded_single_line;
 
-use super::ArtifactRef;
+use super::{ArtifactRef, ReceiptError, RunReceipt};
 
 /// Generous ceiling for the distinct products of one bounded run.
 pub(super) const MAX_RECEIPT_ARTIFACTS: usize = 64;
+/// Absolute ceiling for one encoded receipt before it reaches disk.
+pub(super) const MAX_RECEIPT_BYTES: usize = 4 * 1024 * 1024;
 pub(super) const MAX_RECEIPT_SCHEMA_CHARS: usize = 128;
 pub(super) const MAX_SOURCE_COMMIT_CHARS: usize = 64;
 pub(super) const MAX_CLI_VERSION_CHARS: usize = 128;
 pub(super) const MAX_SOURCE_ORIGIN_CHARS: usize = 2_048;
 const MAX_ARTIFACT_KIND_CHARS: usize = 64;
 const MAX_ARTIFACT_PATH_CHARS: usize = 512;
+
+/// Encode without letting an invalid in-memory receipt allocate without bound.
+pub(super) fn encode_pretty(receipt: &RunReceipt) -> Result<Vec<u8>, ReceiptError> {
+    let mut writer = BoundedReceiptWriter::new();
+    let encoded = serde_json::to_writer_pretty(&mut writer, receipt);
+    match encoded {
+        Ok(()) => Ok(writer.bytes),
+        Err(_) if writer.exceeded => Err(ReceiptError::InvalidShape(format!(
+            "encoded receipt exceeds its {MAX_RECEIPT_BYTES}-byte limit"
+        ))),
+        Err(error) => Err(ReceiptError::Encoding(error.to_string())),
+    }
+}
+
+struct BoundedReceiptWriter {
+    bytes: Vec<u8>,
+    exceeded: bool,
+}
+
+impl BoundedReceiptWriter {
+    fn new() -> Self {
+        Self {
+            bytes: Vec::with_capacity(4 * 1024),
+            exceeded: false,
+        }
+    }
+}
+
+impl Write for BoundedReceiptWriter {
+    fn write(&mut self, incoming: &[u8]) -> io::Result<usize> {
+        let remaining = MAX_RECEIPT_BYTES.saturating_sub(self.bytes.len());
+        if incoming.len() > remaining {
+            self.exceeded = true;
+            return Err(io::Error::other("encoded receipt limit exceeded"));
+        }
+        self.bytes.extend_from_slice(incoming);
+        Ok(incoming.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
 
 pub(super) fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
 where

@@ -458,8 +458,7 @@ impl RunReceipt {
     /// error if the encoded receipt contains a secret-shaped token or private
     /// filesystem path.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
-        let bytes = serde_json::to_vec_pretty(self)
-            .map_err(|error| ReceiptError::Encoding(error.to_string()))?;
+        let bytes = persistence::encode_pretty(self)?;
         serde_json::from_slice::<Self>(&bytes)
             .map_err(|error| ReceiptError::InvalidShape(error.to_string()))?;
         Self::verify_privacy(&bytes)?;
@@ -993,6 +992,15 @@ mod tests {
             rejected_result.to_canonical_json().unwrap_err(),
             ReceiptError::InvalidShape(_)
         ));
+    }
+
+    #[test]
+    fn canonical_encoding_has_an_outer_byte_ceiling() {
+        let mut receipt = healed_receipt();
+        receipt.source_origin = "x".repeat(persistence::MAX_RECEIPT_BYTES + 1);
+        let error = receipt.to_canonical_json().unwrap_err();
+        assert!(matches!(error, ReceiptError::InvalidShape(_)));
+        assert!(error.to_string().contains("encoded receipt exceeds"));
     }
 
     #[test]
