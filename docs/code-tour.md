@@ -133,8 +133,9 @@ policy; `TimeoutSpec` keeps the outer process deadline beside the shorter CLI
 poll deadline. The variant itself owns exact argv construction. No API accepts
 a shell string. Even the generic prompt constructor can tighten a role-specific
 limit but cannot expand the adapter beyond Bright Data's largest documented
-free-text field. Tests assert that data-producing operations request JSON and
-that heal never emits
+free-text field. A directly constructed discovery operation likewise clamps its
+remote request to the same 1–25 review window as the application CLI. Tests
+assert that data-producing operations request JSON and that heal never emits
 `--auto-approve`.
 
 ### 2. A failed record cannot skip approval

@@ -258,6 +258,27 @@ fn create_and_discover_argv_match_the_documented_commands() {
 }
 
 #[test]
+fn discovery_argv_keeps_direct_library_callers_inside_the_review_window() {
+    let query = BoundedPrompt::description("ai hardware hackathons").unwrap();
+    let intent = BoundedPrompt::description("rank for a solo developer").unwrap();
+
+    for (requested, emitted) in [(0, "1"), (1, "1"), (25, "25"), (26, "25"), (u32::MAX, "25")] {
+        let operation = ScraperOperation::Discover {
+            query: query.clone(),
+            intent: intent.clone(),
+            limit: requested,
+        };
+        let argv = operation.argv();
+        let limit_index = argv
+            .iter()
+            .position(|argument| argument == "--num-results")
+            .unwrap();
+
+        assert_eq!(argv.get(limit_index + 1).map(String::as_str), Some(emitted));
+    }
+}
+
+#[test]
 fn asynchronous_collection_omits_only_the_sync_flag() {
     let operation = ScraperOperation::Run {
         collector_id: collector(),

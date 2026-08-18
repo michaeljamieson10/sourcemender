@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::{BoundedPrompt, CollectorId, ScraperName};
+use crate::discover::MAX_DISCOVERED_SOURCES;
 use crate::opportunity::SourceUrl;
 use crate::text::{is_lowercase_registry_key, strings_equal};
 
@@ -166,6 +167,10 @@ pub enum ScraperOperation {
         /// Bounded semantic ranking instruction.
         intent: BoundedPrompt,
         /// Maximum candidates requested from Bright Data.
+        ///
+        /// Values outside the public 1–25 review window are clamped when argv
+        /// is built, so constructing the enum directly cannot widen remote
+        /// work beyond the same boundary enforced by the application CLI.
         limit: u32,
     },
 }
@@ -357,6 +362,8 @@ impl ScraperOperation {
                 intent,
                 limit,
             } => {
+                let maximum = u32::try_from(MAX_DISCOVERED_SOURCES).unwrap_or(u32::MAX);
+                let limit = (*limit).clamp(1, maximum);
                 args.push("discover".to_owned());
                 args.push(query.as_str().to_owned());
                 args.extend(["--intent".to_owned(), intent.as_str().to_owned()]);

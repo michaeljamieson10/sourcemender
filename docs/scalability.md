@@ -26,7 +26,7 @@ network, queue, or model decisions inside the deterministic core.
 | Structured verification metadata, including the heal response envelope | 4 MiB per artifact | `verify::MAX_VERIFICATION_METADATA_BYTES` | Refuse before core JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
-| Admitted discovery sources | 25 | `discover::MAX_DISCOVERED_SOURCES` | Admit the first 25 unique public origins, then canonicalize rank order |
+| Admitted discovery sources | 25 | `discover::MAX_DISCOVERED_SOURCES`, `brightdata::ScraperOperation` | Clamp the remote request to 1–25; admit the first 25 unique public origins, then canonicalize rank order |
 | Resumable source origin | Public URL ceiling, first path segment only | `run::persistence`, `opportunity::SourceUrl` | Refuse malformed or over-specific journals on resume |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |
 | Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Redact private shapes, normalize, and truncate before persistence |
