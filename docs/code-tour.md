@@ -26,7 +26,8 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | 6. Approve | Did a human approve this exact proposal? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
 | 7. Re-run | Did the repaired collector satisfy the same contract? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs) | `collect-2.json`, `validation-2.json`, `document.json` |
 | 8. Prove | Can someone detect changed, missing, inconsistent, or unsafe evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`privacy.rs`](../crates/sourcemender-core/src/receipt/privacy.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs), [`check.rs`](../crates/sourcemender-core/src/verify/check.rs), [`collection.rs`](../crates/sourcemender-core/src/verify/collection.rs), [`repair.rs`](../crates/sourcemender-core/src/verify/repair.rs) | `receipt.json`, `verification.json` |
-| 9. Explain | Can a person understand the before/after result? | [`narrative.rs`](../crates/sourcemender-core/src/receipt/narrative.rs), [`report/`](../crates/sourcemender-core/src/report) | `report.html` |
+| 9. Analyze | Can a local model rank only records the validator admitted? | [`request.rs`](../crates/sourcemender-core/src/analysis/request.rs), [`analysis.rs`](../crates/sourcemender-core/src/analysis.rs) | `analysis-response.json`, `analysis.json`, `narration.txt` |
+| 10. Explain | Can a person understand the before/after result? | [`narrative.rs`](../crates/sourcemender-core/src/receipt/narrative.rs), [`report/`](../crates/sourcemender-core/src/report) | `report.html` |
 
 The CLI orchestration lives in
 [`signal_cli.rs`](../crates/sourcemender-cli/src/signal_cli.rs). It performs
