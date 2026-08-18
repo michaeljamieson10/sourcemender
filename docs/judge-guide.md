@@ -204,13 +204,14 @@ The six equally weighted
 [official criteria](https://www.wemakedevs.org/hackathons/scrape-verse)
 cover impact, innovation, technical implementation, Scraper Studio usage,
 reliability/self-healing, and presentation. Presentation is therefore treated
-as a proof surface, not an afterthought. The corresponding evidence is:
+as a proof surface, not an afterthought. Each row below gives a concise answer
+and the strongest implementation or live artifact to open while giving it:
 
-| Criterion | SourceMender evidence |
-| --- | --- |
-| Impact | Stops silently incomplete scraper output before downstream use |
-| Innovation | Adaptive repair inside a deterministic, content-bound approval and replay protocol |
-| Technical implementation | Typed remote boundary, versioned contracts, durable state machine, independent verifier |
-| Scraper Studio | Real create, run, heal, proposal, approval, and re-run lifecycle |
-| Reliability/self-healing | Named failures, bounded repair, same-contract validation, tamper detection |
-| Presentation | Human narrative plus exact structured artifacts and machine-verifiable receipt |
+| Criterion | Judge-visible answer | Open this proof |
+| --- | --- | --- |
+| Potential impact | Stops syntactically successful but incomplete scraper output before downstream use; the controlled run recovered four required fields, from 5/9 to 9/9. | [Before verdict](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/validation-1.json), [after verdict](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/validation-2.json), and [claim ledger](../evidence/live-bright-data/claims.json) |
+| Creativity / innovation | Lets an adaptive remote repair engine propose change while deterministic local code retains authority over acceptance, approval, and the final claim. | [Lifecycle registry](../crates/sourcemender-core/src/run/state.rs) and [independent verifier](../crates/sourcemender-core/src/verify.rs) |
+| Technical implementation | Uses typed argv, finite process budgets, versioned contracts, durable content-bound state, closed replay envelopes, and compile-checked proof registries. | [Architecture](architecture.md), [Bright Data operation boundary](../crates/sourcemender-core/src/brightdata/operation.rs), and [local submission gate](../Makefile) |
+| Use of Scraper Studio | Creates a real custom `c_*` collector, runs it, sends a failure-derived heal, records the proposal, approves it explicitly, and runs the same Collector ID again. | [Create record](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/source-create.json), [heal response](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/heal-response.json), and [run receipt](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/receipt.json) |
+| Reliability / self-healing | Names exact failures, permits one repair by default, prevents approval bypass, reuses the same contract, and detects missing, changed, or contradictory evidence. | [Repair request](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/heal-request.json), [explicit decision](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/approval.json), and [14-check replay](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/verification.json) |
+| Presentation | Tells the before → diagnosis → repair → verified-result story in a self-contained report and a processed 4K walkthrough while retaining the structured evidence underneath. | [Live report](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.fixed-envelope.v2.html) and [4K demo](https://www.youtube.com/watch?v=I7_fNpiN6uQ) |
