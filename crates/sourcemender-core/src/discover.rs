@@ -11,6 +11,8 @@
 //! structured. Discovery informs a human choice; it never silently
 //! reconfigures a collector.
 
+#![deny(missing_docs)]
+
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -19,6 +21,7 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 
+/// Schema identifier written into every admitted discovery report.
 pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
 
 /// More candidates than this is noise for a human to choose from.
@@ -34,8 +37,11 @@ const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
 /// One candidate page worth pointing a collector at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscoveredSource {
+    /// Validated public page URL.
     pub url: SourceUrl,
+    /// Bounded display title, with a deterministic fallback when absent.
     pub title: String,
+    /// Optional bounded excerpt supplied by Bright Data.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snippet: Option<String>,
     /// Bright Data's relevance score when it supplied one, 0-100.
@@ -54,22 +60,32 @@ impl DiscoveredSource {
 /// The validated result of one discovery request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscoveryReport {
+    /// Version of the persisted discovery report shape.
     pub schema_version: String,
+    /// Normalized search query sent to Bright Data.
     pub query: String,
+    /// Normalized ranking intent sent with the query.
     pub intent: String,
+    /// Admitted, deduplicated candidates in deterministic rank order.
     pub sources: Vec<DiscoveredSource>,
     /// Candidates dropped because their URL was unusable or duplicated.
     pub rejected: usize,
+    /// SHA-256 identity of the exact remote response bytes.
     pub response_fingerprint: Fingerprint,
+    /// UTC time at which SourceMender admitted the response.
     pub discovered_at: UtcTimestamp,
 }
 
+/// Why a remote discovery response could not become a report.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DiscoveryError {
+    /// The response was not valid JSON.
     #[error("discovery did not return JSON: {0}")]
     NotJson(String),
+    /// Every returned candidate was absent, invalid, or a duplicate.
     #[error("discovery returned no usable public sources")]
     Empty,
+    /// The JSON used no supported discovery envelope.
     #[error("discovery returned a shape this build does not recognise")]
     UnexpectedShape,
 }
