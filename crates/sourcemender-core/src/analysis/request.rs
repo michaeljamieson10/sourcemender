@@ -38,12 +38,19 @@ impl AnalysisRequest {
             .map(|record| record.title.clone())
             .collect::<Vec<_>>();
 
-        let mut described = String::new();
+        // Assemble directly in the final prompt buffer. A separate record
+        // transcript would coexist with the complete prompt at peak memory.
+        let mut user_prompt = String::new();
+        let _ = writeln!(
+            user_prompt,
+            "Here are {} verified opportunities:",
+            document.records.len()
+        );
         for (index, record) in document.records.iter().enumerate() {
             // Formatting into `String` is infallible. Append directly so one
             // large analysis does not allocate a temporary block per record.
             let _ = write!(
-                described,
+                user_prompt,
                 "\n{}. title: {}\n   organizer: {}\n   prize: {} ({:?}{})\n   deadline: {}\n   solo allowed: {}\n   requirements: {}\n   source: {}\n",
                 index + 1,
                 record.title,
@@ -69,6 +76,15 @@ impl AnalysisRequest {
                 record.source_url.display_origin(),
             );
         }
+        user_prompt.push_str(
+            "\nReturn JSON with exactly this shape:\n\
+             {\"ranked\": [{\"title\": \"<must match a title above exactly>\", \"score\": <0-100>, \
+             \"why\": \"<one or two sentences>\"}], \
+             \"briefing\": \"<a short sourced paragraph a busy developer can act on>\", \
+             \"narration\": \"<the same briefing written to be read aloud in about 45 seconds, \
+             in complete spoken sentences, with no bullet points, no markdown, and no URLs>\"}\n\
+             Rank every opportunity. Use the titles exactly as written above.",
+        );
 
         let system_prompt = "You are a research analyst for a solo developer who builds AI video \
              tooling on local hardware. Rank opportunities by how worth entering they are. \
@@ -76,18 +92,6 @@ impl AnalysisRequest {
              how well the requirements match local-AI and web-data engineering. Answer with JSON \
              only. Never invent an opportunity that is not in the list."
             .to_owned();
-
-        let user_prompt = format!(
-            "Here are {count} verified opportunities:\n{described}\n\
-             Return JSON with exactly this shape:\n\
-             {{\"ranked\": [{{\"title\": \"<must match a title above exactly>\", \"score\": <0-100>, \
-             \"why\": \"<one or two sentences>\"}}], \
-             \"briefing\": \"<a short sourced paragraph a busy developer can act on>\", \
-             \"narration\": \"<the same briefing written to be read aloud in about 45 seconds, \
-             in complete spoken sentences, with no bullet points, no markdown, and no URLs>\"}}\n\
-             Rank every opportunity. Use the titles exactly as written above.",
-            count = document.records.len(),
-        );
 
         Ok(Self {
             system_prompt,

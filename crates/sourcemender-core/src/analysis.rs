@@ -754,6 +754,11 @@ mod tests {
         let legacy_payload = format!("{}\n{}", request.system_prompt, request.user_prompt);
 
         assert_eq!(
+            request.fingerprint().to_string(),
+            "7f1bd0c80d305b9ceddd19bcaaed1302f8f9b97811b366eea254e511a71aff8c",
+            "the checked-in prompt protocol changed"
+        );
+        assert_eq!(
             request.fingerprint(),
             Fingerprint::sha256_namespaced("research-analysis-request", legacy_payload)
         );
