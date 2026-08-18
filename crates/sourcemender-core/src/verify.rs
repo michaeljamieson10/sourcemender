@@ -138,10 +138,10 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
             CheckId::ReceiptSchema,
             problem,
             "a current, internally coherent receipt",
-            receipt.schema_version.clone(),
+            &receipt.schema_version,
         )
     } else {
-        VerificationCheck::passed(CheckId::ReceiptSchema, receipt.schema_version.clone())
+        VerificationCheck::passed(CheckId::ReceiptSchema, &receipt.schema_version)
     };
 
     let privacy = match RunReceipt::verify_privacy(receipt_bytes) {
@@ -208,12 +208,12 @@ fn verify_schema_stability(receipt: &RunReceipt) -> VerificationCheck {
             if initial.contract_id == receipt.contract_id
                 && final_validation.contract_id == receipt.contract_id
             {
-                VerificationCheck::passed(CheckId::SchemaStability, receipt.contract_id.clone())
+                VerificationCheck::passed(CheckId::SchemaStability, &receipt.contract_id)
             } else {
                 VerificationCheck::failed(
                     CheckId::SchemaStability,
                     "the receipt and before/after verdicts do not name one contract",
-                    receipt.contract_id.clone(),
+                    &receipt.contract_id,
                     format!(
                         "initial={}, final={}",
                         initial.contract_id, final_validation.contract_id

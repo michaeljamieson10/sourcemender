@@ -84,8 +84,8 @@ fn verify_request_lineage(
     if request.contract_id != receipt.contract_id {
         return Err(RequestMismatch::new(
             "the heal request names a different extraction contract",
-            receipt.contract_id.clone(),
-            request.contract_id.clone(),
+            receipt.contract_id.as_str(),
+            request.contract_id.as_str(),
         ));
     }
     let Some(collector) = receipt.collector_id.as_ref() else {
@@ -112,7 +112,7 @@ fn verify_request_lineage(
     {
         return Err(RequestMismatch::new(
             "the heal request source does not match the receipt's displayed origin",
-            receipt.source_origin.clone(),
+            receipt.source_origin.as_str(),
             request.verify_url.display_origin(),
         ));
     }
