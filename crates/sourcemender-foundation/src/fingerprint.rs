@@ -29,10 +29,25 @@ impl Fingerprint {
 
     /// Match the learning-v1 `namespace + "\\n" + canonical_payload` hash.
     pub fn sha256_namespaced(namespace: &str, canonical_payload: impl AsRef<[u8]>) -> Self {
+        Self::sha256_namespaced_parts(namespace, [canonical_payload])
+    }
+
+    /// Hash a namespaced protocol payload from ordered parts.
+    ///
+    /// Parts are concatenated exactly as supplied, without implicit separators.
+    /// This lets callers express an existing byte protocol without allocating a
+    /// temporary buffer solely to join its fields.
+    pub fn sha256_namespaced_parts<I, P>(namespace: &str, parts: I) -> Self
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<[u8]>,
+    {
         let mut hasher = Sha256::new();
         hasher.update(namespace.as_bytes());
         hasher.update(b"\n");
-        hasher.update(canonical_payload.as_ref());
+        for part in parts {
+            hasher.update(part.as_ref());
+        }
         Self(hasher.finalize().into())
     }
 
@@ -154,6 +169,20 @@ mod tests {
         assert_eq!(
             Fingerprint::sha256_namespaced("observation", b"{\"domain\":\"audio\"}"),
             expected
+        );
+    }
+
+    #[test]
+    fn namespaced_parts_match_an_explicitly_joined_payload() {
+        let joined = Fingerprint::sha256_namespaced(
+            "research-opportunity",
+            b"normalized title\nhttps://example.com/event",
+        );
+        let parts: [&[u8]; 3] = [b"normalized title", b"\n", b"https://example.com/event"];
+
+        assert_eq!(
+            Fingerprint::sha256_namespaced_parts("research-opportunity", parts),
+            joined
         );
     }
 

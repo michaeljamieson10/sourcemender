@@ -207,7 +207,8 @@ impl ResearchOpportunity {
             .as_str()
             .trim_end_matches('/')
             .to_ascii_lowercase();
-        Fingerprint::sha256_namespaced("research-opportunity", format!("{normalized_title}\n{url}"))
+        let identity_parts: [&[u8]; 3] = [normalized_title.as_bytes(), b"\n", url.as_bytes()];
+        Fingerprint::sha256_namespaced_parts("research-opportunity", identity_parts)
     }
 }
 
@@ -437,6 +438,23 @@ mod tests {
         let mut other = base.clone();
         other.event_url = SourceUrl::parse("https://example.com/other").unwrap();
         assert_ne!(base.identity(), other.identity());
+    }
+
+    #[test]
+    fn identity_retains_the_established_fingerprint_protocol() {
+        let opportunity = sample();
+        let normalized_title = collapse_whitespace(&opportunity.title).to_ascii_lowercase();
+        let url = opportunity
+            .event_url
+            .as_str()
+            .trim_end_matches('/')
+            .to_ascii_lowercase();
+        let legacy_payload = format!("{normalized_title}\n{url}");
+
+        assert_eq!(
+            opportunity.identity(),
+            Fingerprint::sha256_namespaced("research-opportunity", legacy_payload)
+        );
     }
 
     #[test]
