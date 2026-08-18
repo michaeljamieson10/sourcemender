@@ -93,10 +93,12 @@ constructed through the public API cannot create an artifact that replay would
 later refuse.
 
 The Bright Data boundary is intentionally readable as small, focused policies:
-`input.rs` admits values that are safe to place in argv, `operation.rs`
-enumerates the only remote calls SourceMender may make, `binary.rs` resolves the
-worker and allowlists its environment, and `process.rs` supervises that worker
-under finite time and output budgets. At the effect layer, `policy.rs` reads the
+`input.rs` admits values that are safe to place in argv and names the exact
+field when refusing blank, oversized, control-bearing, or option-shaped input;
+`operation.rs` enumerates the only remote calls SourceMender may make,
+`binary.rs` resolves the worker and allowlists its environment, and `process.rs`
+supervises that worker under finite time and output budgets. At the effect layer,
+`policy.rs` reads the
 operator's process-wide allow/deny setting at each live-effect boundary and
 delegates to a pure closed decision that is tested without changing ambient
 process state. Process supervision likewise makes concurrent stop priority

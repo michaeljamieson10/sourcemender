@@ -61,8 +61,18 @@ fn collector_ids_round_trip_through_owned_json_admission() {
 
 #[test]
 fn option_shaped_text_never_becomes_a_bare_positional() {
-    assert!(BoundedPrompt::description("--name evil").is_err());
-    assert!(BoundedPrompt::heal_prompt("-o /etc/passwd").is_err());
+    assert_eq!(
+        BoundedPrompt::description("--name evil").unwrap_err(),
+        AdapterError::OptionShaped {
+            field: "scraper description"
+        }
+    );
+    assert_eq!(
+        BoundedPrompt::heal_prompt("-o /etc/passwd").unwrap_err(),
+        AdapterError::OptionShaped {
+            field: "heal prompt"
+        }
+    );
     // Ordinary prose that merely contains a dash is fine.
     assert!(BoundedPrompt::description("recover the prize-type field").is_ok());
 }

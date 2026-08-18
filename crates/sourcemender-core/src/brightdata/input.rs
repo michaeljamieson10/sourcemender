@@ -32,9 +32,16 @@ pub enum AdapterError {
         /// Character count supplied by the caller.
         actual: usize,
     },
-    /// A free-text argument retained a control character after normalization.
-    #[error("{field} must not contain control characters or newlines")]
+    /// A free-text argument retained a non-whitespace control character after
+    /// whitespace normalization.
+    #[error("{field} must not contain non-whitespace control characters")]
     ControlCharacters {
+        /// Human-readable input field name.
+        field: &'static str,
+    },
+    /// A positional free-text argument could be interpreted as another flag.
+    #[error("{field} must not begin with a dash")]
+    OptionShaped {
         /// Human-readable input field name.
         field: &'static str,
     },
@@ -142,7 +149,8 @@ impl BoundedPrompt {
     /// # Errors
     ///
     /// Returns [`AdapterError`] when the normalized value is blank, too long,
-    /// contains control characters, or begins with an option-shaped dash.
+    /// contains non-whitespace control characters, or begins with an
+    /// option-shaped dash.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
         let mut words = value.split_whitespace();
         let Some(first_word) = words.next() else {
@@ -170,9 +178,7 @@ impl BoundedPrompt {
         // takes these as bare positionals, so the guard belongs here rather than
         // relying on the remote parser.
         if first_word.starts_with('-') {
-            return Err(AdapterError::InvalidScraperName {
-                value: collapse_whitespace(value),
-            });
+            return Err(AdapterError::OptionShaped { field });
         }
         if actual > max {
             return Err(AdapterError::TooLong { field, max, actual });
