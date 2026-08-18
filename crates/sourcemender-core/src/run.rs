@@ -269,9 +269,12 @@ impl RunJournal {
     ///
     /// Returns [`RunError::ProposalRequestMismatch`] or
     /// [`RunError::ProposalCollectorMismatch`] when the proposal does not answer
-    /// the repair this journal requested, or [`RunError::InvalidProposalText`]
-    /// when status or next-step text is not bounded and terminal-safe. Returns
-    /// a transition error if the journal cannot enter both
+    /// the repair this journal requested, [`RunError::HealRequestIdentityMissing`]
+    /// when that request has no recorded identity, [`RunError::ProposalTimeMismatch`]
+    /// when proposal time violates the run timeline, or
+    /// [`RunError::InvalidProposalText`] when status or next-step text is not
+    /// bounded and terminal-safe. Returns a transition or capacity error if
+    /// the journal cannot atomically enter both
     /// [`RunState::HealProposed`] and [`RunState::AwaitingApproval`].
     pub fn propose_heal(
         &mut self,
