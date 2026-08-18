@@ -60,7 +60,11 @@ macro_rules! state_spec {
     };
 }
 
-const RUN_STATE_SPECS: [RunStateSpec; 14] = [
+// `Exhausted` intentionally remains the final declaration. Its discriminant
+// makes an omitted registry row a compile-time array-length failure.
+const RUN_STATE_COUNT: usize = RunState::Exhausted as usize + 1;
+
+const RUN_STATE_SPECS: [RunStateSpec; RUN_STATE_COUNT] = [
     state_spec!(Prepared, "prepared", "ready to collect" => [Collected, Exhausted]),
     state_spec!(Collected, "collected", "the scraper returned data" => [
         Validated, ValidationFailed, Exhausted,
@@ -96,6 +100,16 @@ const RUN_STATE_SPECS: [RunStateSpec; 14] = [
     state_spec!(Produced, "produced", "the briefing was rendered" => []),
     state_spec!(Exhausted, "exhausted", "the repair budget ran out" => []),
 ];
+
+// Direct indexing is safe only while each row follows its enum declaration.
+// Prove that relationship at compile time, not on the first live transition.
+const _: () = {
+    let mut index = 0;
+    while index < RUN_STATE_SPECS.len() {
+        assert!(RUN_STATE_SPECS[index].state as usize == index);
+        index += 1;
+    }
+};
 
 const ALL_RUN_STATES: [RunState; RUN_STATE_SPECS.len()] = run_states_from_specs();
 
