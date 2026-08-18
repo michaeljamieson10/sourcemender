@@ -512,7 +512,6 @@ fn check_duplicates(records: &[(usize, ResearchOpportunity)], issues: &mut Vec<V
 
 /// Validate one record and normalize it. Returns `None` when the record is too
 /// broken to normalize; every reason is recorded in `issues` either way.
-#[allow(clippy::too_many_lines)]
 fn validate_record(
     record: &Map<String, Value>,
     index: usize,
@@ -521,19 +520,7 @@ fn validate_record(
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<ResearchOpportunity> {
     let before = issues.len();
-
-    if !contract.allow_unknown_fields {
-        for key in record.keys() {
-            if FieldName::from_wire(key).is_none() {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchSchemaDrift,
-                    index,
-                    key.clone(),
-                    "field is not part of the contract",
-                ));
-            }
-        }
-    }
+    check_unknown_fields(record, index, contract, issues);
 
     let title = text_field(
         record,
@@ -565,73 +552,19 @@ fn validate_record(
     );
     let extracted_at = timestamp_field(record, FieldName::ExtractedAt, index, contract, issues);
 
-    // Impossible ordering: an event cannot be announced after its own deadline.
-    if let (Some(announced), Some(deadline)) = (announcement_date, submission_deadline) {
-        if announced.at_utc_midnight() > deadline.as_datetime() {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchDateOrderImpossible,
-                index,
-                FieldName::AnnouncementDate.as_str(),
-                format!(
-                    "announced {} but the deadline is {}",
-                    announced.to_iso(),
-                    deadline.to_rfc3339()
-                ),
-            ));
-        }
-    }
+    check_timeline(
+        Timeline {
+            announcement_date,
+            submission_deadline,
+            extracted_at,
+        },
+        index,
+        contract,
+        now,
+        issues,
+    );
 
-    if let Some(extracted) = extracted_at {
-        let age = now.as_datetime() - extracted.as_datetime();
-        if let Some(age_limit) = contract.max_extraction_age_seconds {
-            if age.whole_seconds() > age_limit.min(i64::MAX as u64) as i64 {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchStaleExtraction,
-                    index,
-                    FieldName::ExtractedAt.as_str(),
-                    format!(
-                        "extracted {} seconds ago; contract allows {age_limit}",
-                        age.whole_seconds()
-                    ),
-                ));
-            }
-        }
-        // A timestamp in the future is as untrustworthy as a stale one, and it
-        // would sail through any age limit. Checked for every contract, not just
-        // those that set a maximum age, because no contract wants it.
-        if age.whole_seconds() < -CLOCK_SKEW_TOLERANCE_SECONDS {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchStaleExtraction,
-                index,
-                FieldName::ExtractedAt.as_str(),
-                format!("extracted {} seconds in the future", -age.whole_seconds()),
-            ));
-        }
-    }
-
-    let location_type = match record.get(FieldName::LocationType.as_str()) {
-        None | Some(Value::Null) => {
-            if contract.requires(FieldName::LocationType) {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    FieldName::LocationType.as_str(),
-                    format!("contract `{}` requires this field", contract.contract_id),
-                ));
-            }
-            LocationType::Unknown
-        }
-        Some(Value::String(value)) => LocationType::from_text(value),
-        Some(other) => {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldType,
-                index,
-                FieldName::LocationType.as_str(),
-                format!("expected a string, found {}", json_kind(other)),
-            ));
-            LocationType::Unknown
-        }
-    };
+    let location_type = location_type_field(record, index, contract, issues);
     let location_name = optional_text(
         record,
         FieldName::LocationName,
@@ -642,32 +575,7 @@ fn validate_record(
     )
     .unwrap_or_default();
 
-    let prize_type = record
-        .get(FieldName::PrizeType.as_str())
-        .and_then(Value::as_str)
-        .map_or(PrizeType::Unknown, PrizeType::from_text);
-    if contract.requires(FieldName::PrizeType) {
-        match prize_type {
-            PrizeType::Unknown => issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldMissing,
-                index,
-                FieldName::PrizeType.as_str(),
-                "contract requires a recognised prize type",
-            )),
-            // `Other` means "a non-empty string we do not recognise". Letting it
-            // through would satisfy the required-field check *and* make
-            // `requires_hardware_description` false, quietly switching off the
-            // hardware rule this contract exists for. The vocabulary is closed,
-            // and the brief says so.
-            PrizeType::Other => issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldType,
-                index,
-                FieldName::PrizeType.as_str(),
-                "prize_type must be one of hardware, cash, credits, or mixed",
-            )),
-            _ => {}
-        }
-    }
+    let prize_type = prize_type_field(record, index, contract, issues);
 
     let hardware_prize = text_field(
         record,
@@ -689,26 +597,7 @@ fn validate_record(
         ));
     }
 
-    let estimated_prize_value_usd = number_field(
-        record,
-        FieldName::EstimatedPrizeValueUsd,
-        index,
-        contract,
-        issues,
-    )
-    .and_then(|value| {
-        if value > MAX_PRIZE_VALUE_USD {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchPrizeValueInvalid,
-                index,
-                FieldName::EstimatedPrizeValueUsd.as_str(),
-                format!("{value} exceeds the plausible maximum {MAX_PRIZE_VALUE_USD}"),
-            ));
-            None
-        } else {
-            Some(value)
-        }
-    });
+    let estimated_prize_value_usd = prize_value_field(record, index, contract, issues);
 
     let team_minimum = number_field(record, FieldName::TeamMinimum, index, contract, issues)
         .map(|value| u32::try_from(value).unwrap_or(u32::MAX));
@@ -716,29 +605,7 @@ fn validate_record(
         .map(|value| u32::try_from(value).unwrap_or(u32::MAX));
     check_team_bounds(team_minimum, team_maximum, index, issues);
 
-    let solo_allowed = match record.get(FieldName::SoloAllowed.as_str()) {
-        None | Some(Value::Null) => {
-            if contract.requires(FieldName::SoloAllowed) {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    FieldName::SoloAllowed.as_str(),
-                    format!("contract `{}` requires this field", contract.contract_id),
-                ));
-            }
-            None
-        }
-        Some(Value::Bool(value)) => Some(*value),
-        Some(other) => {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldType,
-                index,
-                FieldName::SoloAllowed.as_str(),
-                format!("expected a boolean, found {}", json_kind(other)),
-            ));
-            None
-        }
-    };
+    let solo_allowed = solo_allowed_field(record, index, contract, issues);
 
     let requirements_summary = optional_text(
         record,
@@ -761,26 +628,18 @@ fn validate_record(
 
     let source_evidence = evidence_field(record, index, contract, issues);
 
-    // The five fields below are structural: without them there is no
-    // `ResearchOpportunity` to build, whatever the contract asks for. Reporting
-    // them here means the `?` operators can never silently drop a record from
-    // the document while the report says the payload passed.
-    for (present, field) in [
-        (title.is_some(), FieldName::Title),
-        (organizer.is_some(), FieldName::Organizer),
-        (event_url.is_some(), FieldName::EventUrl),
-        (source_url.is_some(), FieldName::SourceUrl),
-        (extracted_at.is_some(), FieldName::ExtractedAt),
-    ] {
-        if !present && !contract.requires(field) {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldMissing,
-                index,
-                field.as_str(),
-                "a record cannot be recorded without this field",
-            ));
-        }
-    }
+    ensure_structural_fields(
+        [
+            (title.is_some(), FieldName::Title),
+            (organizer.is_some(), FieldName::Organizer),
+            (event_url.is_some(), FieldName::EventUrl),
+            (source_url.is_some(), FieldName::SourceUrl),
+            (extracted_at.is_some(), FieldName::ExtractedAt),
+        ],
+        index,
+        contract,
+        issues,
+    );
 
     if issues.len() != before {
         return None;
@@ -805,6 +664,227 @@ fn validate_record(
         source_evidence,
         extracted_at: extracted_at?,
     })
+}
+
+fn check_unknown_fields(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    if contract.allow_unknown_fields {
+        return;
+    }
+    for key in record.keys() {
+        if FieldName::from_wire(key).is_none() {
+            issues.push(ValidationIssue::field(
+                IssueCode::ResearchSchemaDrift,
+                index,
+                key.clone(),
+                "field is not part of the contract",
+            ));
+        }
+    }
+}
+
+/// Check relationships between individually valid dates and timestamps.
+#[derive(Clone, Copy)]
+struct Timeline {
+    announcement_date: Option<CalendarDate>,
+    submission_deadline: Option<UtcTimestamp>,
+    extracted_at: Option<UtcTimestamp>,
+}
+
+fn check_timeline(
+    timeline: Timeline,
+    index: usize,
+    contract: &ExtractionContract,
+    now: UtcTimestamp,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    if let (Some(announced), Some(deadline)) =
+        (timeline.announcement_date, timeline.submission_deadline)
+    {
+        if announced.at_utc_midnight() > deadline.as_datetime() {
+            issues.push(ValidationIssue::field(
+                IssueCode::ResearchDateOrderImpossible,
+                index,
+                FieldName::AnnouncementDate.as_str(),
+                format!(
+                    "announced {} but the deadline is {}",
+                    announced.to_iso(),
+                    deadline.to_rfc3339()
+                ),
+            ));
+        }
+    }
+
+    let Some(extracted) = timeline.extracted_at else {
+        return;
+    };
+    let age = now.as_datetime() - extracted.as_datetime();
+    if let Some(age_limit) = contract.max_extraction_age_seconds {
+        if age.whole_seconds() > age_limit.min(i64::MAX as u64) as i64 {
+            issues.push(ValidationIssue::field(
+                IssueCode::ResearchStaleExtraction,
+                index,
+                FieldName::ExtractedAt.as_str(),
+                format!(
+                    "extracted {} seconds ago; contract allows {age_limit}",
+                    age.whole_seconds()
+                ),
+            ));
+        }
+    }
+    // A timestamp in the future is as untrustworthy as a stale one, and it
+    // would sail through any age limit. Checked for every contract, not just
+    // those that set a maximum age, because no contract wants it.
+    if age.whole_seconds() < -CLOCK_SKEW_TOLERANCE_SECONDS {
+        issues.push(ValidationIssue::field(
+            IssueCode::ResearchStaleExtraction,
+            index,
+            FieldName::ExtractedAt.as_str(),
+            format!("extracted {} seconds in the future", -age.whole_seconds()),
+        ));
+    }
+}
+
+fn location_type_field(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> LocationType {
+    let field = FieldName::LocationType;
+    match record.get(field.as_str()) {
+        None | Some(Value::Null) => {
+            if contract.requires(field) {
+                issues.push(ValidationIssue::field(
+                    IssueCode::ResearchFieldMissing,
+                    index,
+                    field.as_str(),
+                    format!("contract `{}` requires this field", contract.contract_id),
+                ));
+            }
+            LocationType::Unknown
+        }
+        Some(Value::String(value)) => LocationType::from_text(value),
+        Some(other) => {
+            issues.push(ValidationIssue::field(
+                IssueCode::ResearchFieldType,
+                index,
+                field.as_str(),
+                format!("expected a string, found {}", json_kind(other)),
+            ));
+            LocationType::Unknown
+        }
+    }
+}
+
+fn prize_type_field(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> PrizeType {
+    let field = FieldName::PrizeType;
+    let prize_type = record
+        .get(field.as_str())
+        .and_then(Value::as_str)
+        .map_or(PrizeType::Unknown, PrizeType::from_text);
+    if contract.requires(field) {
+        match prize_type {
+            PrizeType::Unknown => issues.push(ValidationIssue::field(
+                IssueCode::ResearchFieldMissing,
+                index,
+                field.as_str(),
+                "contract requires a recognised prize type",
+            )),
+            // `Other` means "a non-empty string we do not recognise". Letting it
+            // through would satisfy the required-field check and quietly switch
+            // off the hardware-description rule. The vocabulary is closed.
+            PrizeType::Other => issues.push(ValidationIssue::field(
+                IssueCode::ResearchFieldType,
+                index,
+                field.as_str(),
+                "prize_type must be one of hardware, cash, credits, or mixed",
+            )),
+            _ => {}
+        }
+    }
+    prize_type
+}
+
+fn prize_value_field(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<u64> {
+    let field = FieldName::EstimatedPrizeValueUsd;
+    let value = number_field(record, field, index, contract, issues)?;
+    if value > MAX_PRIZE_VALUE_USD {
+        issues.push(ValidationIssue::field(
+            IssueCode::ResearchPrizeValueInvalid,
+            index,
+            field.as_str(),
+            format!("{value} exceeds the plausible maximum {MAX_PRIZE_VALUE_USD}"),
+        ));
+        None
+    } else {
+        Some(value)
+    }
+}
+
+fn solo_allowed_field(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<bool> {
+    let field = FieldName::SoloAllowed;
+    match record.get(field.as_str()) {
+        None | Some(Value::Null) => {
+            if contract.requires(field) {
+                issues.push(ValidationIssue::field(
+                    IssueCode::ResearchFieldMissing,
+                    index,
+                    field.as_str(),
+                    format!("contract `{}` requires this field", contract.contract_id),
+                ));
+            }
+            None
+        }
+        Some(Value::Bool(value)) => Some(*value),
+        Some(other) => {
+            issues.push(ValidationIssue::field(
+                IssueCode::ResearchFieldType,
+                index,
+                field.as_str(),
+                format!("expected a boolean, found {}", json_kind(other)),
+            ));
+            None
+        }
+    }
+}
+
+/// Report missing identity fields even when a custom contract forgot them.
+fn ensure_structural_fields(
+    fields: [(bool, FieldName); 5],
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    for (present, field) in fields {
+        if !present && !contract.requires(field) {
+            issues.push(ValidationIssue::field(
+                IssueCode::ResearchFieldMissing,
+                index,
+                field.as_str(),
+                "a record cannot be recorded without this field",
+            ));
+        }
+    }
 }
 
 fn check_team_bounds(
