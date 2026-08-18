@@ -611,6 +611,18 @@ fn impossible_team_bounds_are_rejected() {
         &strict(),
         IssueCode::ResearchTeamSizeInvalid,
     );
+
+    let actual = u64::from(u32::MAX) + 10;
+    let mut oversized = complete_record();
+    oversized["team_maximum"] = json!(actual);
+    let report = validate_payload(&payload(&[oversized]), &strict(), now()).report;
+    let issue = report
+        .issues
+        .iter()
+        .find(|issue| issue.field.as_deref() == Some(FieldName::TeamMaximum.as_str()))
+        .expect("oversized team maximum is reported");
+    assert_eq!(issue.code, IssueCode::ResearchTeamSizeInvalid);
+    assert!(issue.detail.starts_with(&actual.to_string()));
 }
 
 #[test]

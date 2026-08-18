@@ -233,11 +233,11 @@ fn read_team(
     contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> TeamFields {
-    let minimum = number_field(record, FieldName::TeamMinimum, index, contract, issues)
-        .map(|value| u32::try_from(value).unwrap_or(u32::MAX));
-    let maximum = number_field(record, FieldName::TeamMaximum, index, contract, issues)
-        .map(|value| u32::try_from(value).unwrap_or(u32::MAX));
-    check_team_bounds(minimum, maximum, index, issues);
+    let raw_minimum = number_field(record, FieldName::TeamMinimum, index, contract, issues);
+    let raw_maximum = number_field(record, FieldName::TeamMaximum, index, contract, issues);
+    check_team_bounds(raw_minimum, raw_maximum, index, issues);
+    let minimum = raw_minimum.and_then(|value| u32::try_from(value).ok());
+    let maximum = raw_maximum.and_then(|value| u32::try_from(value).ok());
     TeamFields { minimum, maximum }
 }
 
@@ -501,8 +501,8 @@ fn ensure_structural_fields(
 }
 
 fn check_team_bounds(
-    minimum: Option<u32>,
-    maximum: Option<u32>,
+    minimum: Option<u64>,
+    maximum: Option<u64>,
     index: usize,
     issues: &mut Vec<ValidationIssue>,
 ) {
@@ -511,7 +511,7 @@ fn check_team_bounds(
         (maximum, FieldName::TeamMaximum),
     ] {
         if let Some(value) = value {
-            if value == 0 || value > MAX_TEAM_SIZE {
+            if value == 0 || value > u64::from(MAX_TEAM_SIZE) {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchTeamSizeInvalid,
                     index,
