@@ -325,6 +325,16 @@ fn verify_proposal_answers_request(
                     proposal.collector_id.as_str(),
                 );
             }
+            if proposal.proposed_at < request.requested_at
+                || proposal.proposed_at > receipt.completed_at
+            {
+                return VerificationCheck::failed(
+                    CheckId::HealProposalAnswersRequest,
+                    "the proposal timestamp does not follow its request inside the recorded run",
+                    format!("{} through {}", request.requested_at, receipt.completed_at),
+                    proposal.proposed_at.to_string(),
+                );
+            }
             VerificationCheck::passed(
                 CheckId::HealProposalAnswersRequest,
                 format!(
@@ -358,6 +368,16 @@ fn verify_approval_binding(
                     "the stored approval differs from the receipt's approval record",
                     approval_identity(recorded),
                     approval_identity(record),
+                );
+            }
+            if record.decided_at < proposal.proposed_at
+                || !(receipt.started_at..=receipt.completed_at).contains(&record.decided_at)
+            {
+                return VerificationCheck::failed(
+                    CheckId::ApprovalBinding,
+                    "the approval timestamp does not follow its proposal inside the recorded run",
+                    format!("{} through {}", proposal.proposed_at, receipt.completed_at),
+                    record.decided_at.to_string(),
                 );
             }
             if receipt.final_validation.is_some()

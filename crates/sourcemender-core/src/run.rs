@@ -95,6 +95,12 @@ pub enum RunError {
         /// Collector named by the proposal.
         actual: String,
     },
+    /// A repair proposal was created before its request or after admission.
+    #[error("repair proposal time does not belong to this run: {reason}")]
+    ProposalTimeMismatch {
+        /// Stable explanation of the causal-order violation.
+        reason: &'static str,
+    },
     /// Bright Data proposal text was blank, unsafe for a terminal, or oversized.
     #[error("repair proposal {field} must be one printable line of at most {max} characters")]
     InvalidProposalText {
@@ -431,7 +437,7 @@ impl RunJournal {
         if let Some((field, max)) = proposal.invalid_text_field() {
             return Err(RunError::InvalidProposalText { field, max });
         }
-        self.check_proposal_lineage(proposal)?;
+        self.check_proposal_lineage(proposal, at)?;
         self.transition(
             RunState::HealProposed,
             at,
@@ -454,12 +460,18 @@ impl RunJournal {
     }
 
     /// Refuse a remote proposal that is not bound to this run's pending repair.
-    fn check_proposal_lineage(&self, proposal: &HealProposal) -> Result<(), RunError> {
-        let expected_request = self
+    fn check_proposal_lineage(
+        &self,
+        proposal: &HealProposal,
+        at: UtcTimestamp,
+    ) -> Result<(), RunError> {
+        let request_event = self
             .events
             .last()
             .filter(|event| event.state == RunState::HealRequested)
-            .and_then(|event| event.fingerprint)
+            .ok_or(RunError::HealRequestIdentityMissing)?;
+        let expected_request = request_event
+            .fingerprint
             .ok_or(RunError::HealRequestIdentityMissing)?;
         if proposal.request_fingerprint != expected_request {
             return Err(RunError::ProposalRequestMismatch {
@@ -475,6 +487,16 @@ impl RunJournal {
             return Err(RunError::ProposalCollectorMismatch {
                 expected: expected_collector.as_str().to_owned(),
                 actual: proposal.collector_id.as_str().to_owned(),
+            });
+        }
+        if proposal.proposed_at < request_event.at {
+            return Err(RunError::ProposalTimeMismatch {
+                reason: "proposal predates its request",
+            });
+        }
+        if proposal.proposed_at > at {
+            return Err(RunError::ProposalTimeMismatch {
+                reason: "proposal postdates its admission",
             });
         }
         Ok(())
@@ -986,6 +1008,31 @@ mod tests {
             RunError::ProposalCollectorMismatch { .. }
         ));
         assert_eq!(journal, before, "a refused proposal must be atomic");
+    }
+
+    #[test]
+    fn a_proposal_must_follow_its_request_and_precede_admission() {
+        let (prepared, request) = awaiting_proposal();
+        let mut proposals = Vec::new();
+
+        let mut before_request = proposal(&request, b"response-bytes");
+        before_request.proposed_at = at("2026-08-17T12:00:59Z");
+        proposals.push(before_request);
+
+        let mut after_admission = proposal(&request, b"response-bytes");
+        after_admission.proposed_at = at("2026-08-17T12:10:01Z");
+        proposals.push(after_admission);
+
+        for proposal in proposals {
+            let mut journal = prepared.clone();
+            assert!(matches!(
+                journal
+                    .propose_heal(&proposal, at("2026-08-17T12:10:00Z"))
+                    .unwrap_err(),
+                RunError::ProposalTimeMismatch { .. }
+            ));
+            assert_eq!(journal, prepared, "a refused proposal must be atomic");
+        }
     }
 
     #[test]

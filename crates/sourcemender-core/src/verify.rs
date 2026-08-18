@@ -1151,6 +1151,40 @@ mod tests {
     }
 
     #[test]
+    fn a_proposal_that_predates_its_request_is_caught() {
+        let mut fixture = fixture();
+        let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
+        proposal.proposed_at = UtcTimestamp::parse("2026-08-17T11:59:59Z").unwrap();
+        fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealProposalAnswersRequest),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn an_approval_that_predates_its_proposal_is_caught() {
+        let mut fixture = fixture();
+        let mut approval: ApprovalRecord = serde_json::from_slice(&fixture.approval).unwrap();
+        approval.decided_at = UtcTimestamp::parse("2026-08-17T11:59:59Z").unwrap();
+        fixture.approval = serde_json::to_vec(&approval).unwrap();
+
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.approval = Some(approval);
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ApprovalBinding),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
     fn coordinated_proposal_hashes_cannot_move_a_repair_to_another_collector() {
         let mut fixture = fixture();
         let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();

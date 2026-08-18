@@ -134,10 +134,12 @@ response → proposal → approval bindings. It also checks the request's contra
 collector, source URL, failed fields, and issue codes against the original
 rejection, including descriptive fields deliberately omitted from the legacy
 request fingerprint. Its timestamp must fall inside the recorded run, and the
-proposal must name that same collector. The approval check refuses a repaired
-collection following a rejection, and the round-budget check requires the count
-to agree with the artifacts as well as stay under its ceiling. If the receipt
-claims an artifact but that artifact is missing or unreadable, verification
+proposal must name that same collector and follow the request in time. The
+approval must then follow that proposal inside the same recorded run. The
+approval check refuses a repaired collection following a rejection, and the
+round-budget check requires the count to agree with the artifacts as well as
+stay under its ceiling. If the receipt claims an artifact but that artifact is
+missing or unreadable, verification
 fails rather than quietly skipping it.
 The report's own pass predicate also requires the current schema and the full
 14-check registry in canonical order, so an empty, truncated, or reordered

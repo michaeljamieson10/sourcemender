@@ -71,6 +71,8 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    and resume.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
+   It also requires request, proposal, admission, and decision times to remain
+   causally ordered inside the run.
    The decision then names that proposal fingerprint; the proposal names both
    the request and Bright Data response fingerprints. Independent replay also
    re-derives the displayed proposal status and next-step hint from that exact
