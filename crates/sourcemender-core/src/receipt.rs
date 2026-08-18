@@ -795,15 +795,24 @@ mod tests {
         ]);
         assert!(serde_json::from_value::<RunReceipt>(duplicate).is_err());
 
+        let artifact = |index: usize| {
+            json!({
+                "kind": "document",
+                "path": format!("outputs/result-{index}.json")
+            })
+        };
+        let mut at_limit = receipt.clone();
+        at_limit["artifacts"] = serde_json::Value::Array(
+            (0..persistence::MAX_RECEIPT_ARTIFACTS)
+                .map(&artifact)
+                .collect(),
+        );
+        assert!(serde_json::from_value::<RunReceipt>(at_limit).is_ok());
+
         let mut excess = receipt.clone();
         excess["artifacts"] = serde_json::Value::Array(
             (0..=persistence::MAX_RECEIPT_ARTIFACTS)
-                .map(|index| {
-                    json!({
-                        "kind": "document",
-                        "path": format!("outputs/result-{index}.json")
-                    })
-                })
+                .map(artifact)
                 .collect(),
         );
         assert!(serde_json::from_value::<RunReceipt>(excess).is_err());
