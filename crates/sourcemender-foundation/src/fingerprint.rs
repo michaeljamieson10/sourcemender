@@ -109,7 +109,7 @@ impl Fingerprint {
         Self(digest)
     }
 
-    /// Match the learning-v1 `namespace + "\\n" + canonical_payload` hash.
+    /// Apply the established `namespace + "\\n" + canonical_payload` hash.
     pub fn sha256_namespaced(namespace: &str, canonical_payload: impl AsRef<[u8]>) -> Self {
         Self::sha256_namespaced_parts(namespace, [canonical_payload])
     }
