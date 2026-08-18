@@ -409,11 +409,19 @@ fn every_typed_reader_rejects_the_wrong_json_kind() {
 #[test]
 fn an_overlong_field_is_bounded() {
     let mut record = complete_record();
-    record["title"] = json!("x".repeat(5_000));
-    assert_rejected_with(
-        &payload(&[record]),
-        &strict(),
-        IssueCode::ResearchFieldTooLong,
+    record["title"] = json!(format!("  {}\n{}  ", "x".repeat(2_500), "y".repeat(2_500)));
+
+    let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+    let issue = report
+        .issues
+        .iter()
+        .find(|issue| issue.code == IssueCode::ResearchFieldTooLong)
+        .expect("the oversized title must be rejected");
+
+    assert_eq!(issue.field.as_deref(), Some(FieldName::Title.as_str()));
+    assert_eq!(
+        issue.detail, "5001 characters exceeds the 200 limit",
+        "the bounded normalizer must retain the established exact diagnostic"
     );
 }
 

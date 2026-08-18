@@ -13,7 +13,21 @@ use crate::opportunity::{
     parse_timestamp, CalendarDate, SourceEvidence, SourceUrl, UrlProblem, MAX_EVIDENCE_ENTRIES,
     MAX_EXCERPT_CHARS,
 };
-use crate::text::collapse_whitespace;
+use crate::text::{collapse_whitespace_bounded, collapsed_char_count};
+
+/// Collapse one untrusted field without first allocating its complete normalized form.
+///
+/// The validator still reports the exact normalized character count on failure,
+/// but retains at most `max_chars` characters while deciding whether the field
+/// can enter a canonical document.
+fn normalize_bounded_text(value: &str, max_chars: usize) -> Result<String, usize> {
+    let normalized = collapse_whitespace_bounded(value, max_chars);
+    if normalized.was_truncated {
+        Err(collapsed_char_count(value))
+    } else {
+        Ok(normalized.value)
+    }
+}
 
 /// A required, non-blank, bounded string.
 pub(super) fn text_field(
@@ -42,8 +56,18 @@ pub(super) fn text_field(
             None
         }
         Some(Value::String(value)) => {
-            let normalized = collapse_whitespace(value);
-            let actual = normalized.chars().count();
+            let normalized = match normalize_bounded_text(value, max_chars) {
+                Ok(normalized) => normalized,
+                Err(actual) => {
+                    issues.push(ValidationIssue::field(
+                        IssueCode::ResearchFieldTooLong,
+                        index,
+                        field.as_str(),
+                        format!("{actual} characters exceeds the {max_chars} limit"),
+                    ));
+                    return None;
+                }
+            };
             if normalized.is_empty() {
                 if required {
                     issues.push(ValidationIssue::field(
@@ -53,15 +77,6 @@ pub(super) fn text_field(
                         "field is present but blank",
                     ));
                 }
-                return None;
-            }
-            if actual > max_chars {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldTooLong,
-                    index,
-                    field.as_str(),
-                    format!("{actual} characters exceeds the {max_chars} limit"),
-                ));
                 return None;
             }
             Some(normalized)
@@ -104,20 +119,18 @@ pub(super) fn optional_text(
             }
             None
         }
-        Some(Value::String(value)) => {
-            let normalized = collapse_whitespace(value);
-            let actual = normalized.chars().count();
-            if actual > max_chars {
+        Some(Value::String(value)) => match normalize_bounded_text(value, max_chars) {
+            Ok(normalized) => Some(normalized),
+            Err(actual) => {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldTooLong,
                     index,
                     field.as_str(),
                     format!("{actual} characters exceeds the {max_chars} limit"),
                 ));
-                return None;
+                None
             }
-            Some(normalized)
-        }
+        },
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
