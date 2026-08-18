@@ -1,7 +1,7 @@
 use super::*;
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 struct FailingReader;
 
@@ -105,7 +105,6 @@ fn a_pipe_read_failure_is_not_mistaken_for_end_of_stream() {
     let capture_failed = Arc::new(AtomicBool::new(false));
     let reader = spawn_collector(
         FailingReader,
-        Arc::new(Mutex::new(Vec::new())),
         Arc::clone(&capture_failed),
         Arc::new(CaptureBudget::new(1_024)),
     );

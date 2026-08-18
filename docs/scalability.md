@@ -214,8 +214,11 @@ registered secret actually matches. Clean output therefore enters the generic
 shape redactor without an otherwise redundant response-sized copy, and
 registering the same secret twice cannot multiply later scans.
 Each stdout/stderr reader uses one fixed 16 KiB heap buffer, while both readers
-charge a single atomic byte budget. Reader stacks therefore stay small and the
-combined retained worker output—not each stream independently—remains bounded.
+charge a single atomic byte budget. Each reader exclusively owns its retained
+stream, so the hot read loop needs no per-chunk mutex; the two named outputs are
+joined only after process supervision reaches a terminal condition. Reader
+stacks therefore stay small and the combined retained worker output—not each
+stream independently—remains bounded.
 
 Run transitions share one admission-and-mutation path for operator detail.
 Borrowed explanations allocate only after every state, capacity, time, privacy,

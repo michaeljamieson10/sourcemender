@@ -2,7 +2,7 @@
 
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread;
 
 use super::WorkerProcessError;
@@ -10,13 +10,14 @@ use super::WorkerProcessError;
 /// Fixed read size per pipe without charging 16 KiB to each reader's stack.
 const READ_CHUNK_BYTES: usize = 16 * 1024;
 
+type Collector = thread::JoinHandle<std::io::Result<Vec<u8>>>;
+
 /// Owns both pipe readers and their shared output budget.
 pub(super) struct StreamCapture {
-    stdout: Arc<Mutex<Vec<u8>>>,
-    stderr: Arc<Mutex<Vec<u8>>>,
+    stdout: Option<Collector>,
+    stderr: Option<Collector>,
     capture_failed: Arc<AtomicBool>,
     budget: Arc<CaptureBudget>,
-    readers: Vec<thread::JoinHandle<std::io::Result<()>>>,
 }
 
 /// Completed output channels kept named so they cannot be swapped by position.
@@ -60,33 +61,18 @@ impl StreamCapture {
     pub(super) fn start(child: &mut std::process::Child, output_limit: usize) -> Self {
         let capture_failed = Arc::new(AtomicBool::new(false));
         let budget = Arc::new(CaptureBudget::new(output_limit));
-        let stdout = Arc::new(Mutex::new(Vec::new()));
-        let stderr = Arc::new(Mutex::new(Vec::new()));
-        let mut readers = Vec::with_capacity(2);
-
-        if let Some(reader) = child.stdout.take() {
-            readers.push(spawn_collector(
-                reader,
-                Arc::clone(&stdout),
-                Arc::clone(&capture_failed),
-                Arc::clone(&budget),
-            ));
-        }
-        if let Some(reader) = child.stderr.take() {
-            readers.push(spawn_collector(
-                reader,
-                Arc::clone(&stderr),
-                Arc::clone(&capture_failed),
-                Arc::clone(&budget),
-            ));
-        }
+        let stdout = child.stdout.take().map(|reader| {
+            spawn_collector(reader, Arc::clone(&capture_failed), Arc::clone(&budget))
+        });
+        let stderr = child.stderr.take().map(|reader| {
+            spawn_collector(reader, Arc::clone(&capture_failed), Arc::clone(&budget))
+        });
 
         Self {
             stdout,
             stderr,
             capture_failed,
             budget,
-            readers,
         }
     }
 
@@ -108,51 +94,39 @@ impl StreamCapture {
             stderr,
             capture_failed: _,
             budget,
-            readers,
         } = self;
 
-        let mut capture_error = None;
-        for reader in readers {
-            let result = reader
-                .join()
-                .unwrap_or_else(|_| Err(std::io::Error::other("output collector thread panicked")));
-            if let Err(error) = result {
-                capture_error.get_or_insert(error);
-            }
-        }
-        if let Some(error) = capture_error {
-            return Err(WorkerProcessError::Capture(error));
-        }
+        // Join both before returning either error so neither pipe reader is
+        // abandoned while it may still own a child-process handle.
+        let stdout = join_collector(stdout);
+        let stderr = join_collector(stderr);
+        let stdout = stdout.map_err(WorkerProcessError::Capture)?;
+        let stderr = stderr.map_err(WorkerProcessError::Capture)?;
         if budget.was_exceeded() {
             return Err(WorkerProcessError::OutputTooLarge(budget.limit));
         }
 
-        Ok(CapturedStreams {
-            stdout: take_output(stdout, "stdout")?,
-            stderr: take_output(stderr, "stderr")?,
-        })
+        Ok(CapturedStreams { stdout, stderr })
     }
 }
 
-fn take_output(output: Arc<Mutex<Vec<u8>>>, name: &str) -> Result<Vec<u8>, WorkerProcessError> {
-    Arc::try_unwrap(output)
-        .map_err(|_| {
-            WorkerProcessError::Wait(std::io::Error::other(format!("{name} collector leaked")))
-        })?
-        .into_inner()
-        .map_err(|_| {
-            WorkerProcessError::Wait(std::io::Error::other(format!("{name} collector poisoned")))
-        })
+fn join_collector(collector: Option<Collector>) -> std::io::Result<Vec<u8>> {
+    let Some(collector) = collector else {
+        return Ok(Vec::new());
+    };
+    collector
+        .join()
+        .unwrap_or_else(|_| Err(std::io::Error::other("output collector thread panicked")))
 }
 
 pub(super) fn spawn_collector(
     mut reader: impl Read + Send + 'static,
-    output: Arc<Mutex<Vec<u8>>>,
     capture_failed: Arc<AtomicBool>,
     budget: Arc<CaptureBudget>,
-) -> thread::JoinHandle<std::io::Result<()>> {
+) -> Collector {
     thread::spawn(move || {
         let mut buffer = vec![0_u8; READ_CHUNK_BYTES].into_boxed_slice();
+        let mut output = Vec::new();
         loop {
             let read = match reader.read(buffer.as_mut()) {
                 Ok(read) => read,
@@ -162,15 +136,11 @@ pub(super) fn spawn_collector(
                 }
             };
             if read == 0 {
-                return Ok(());
+                return Ok(output);
             }
             if !budget.admit(read) {
-                return Ok(());
+                return Ok(output);
             }
-            let Ok(mut output) = output.lock() else {
-                capture_failed.store(true, Ordering::Release);
-                return Err(std::io::Error::other("output collector lock poisoned"));
-            };
             output.extend_from_slice(&buffer[..read]);
         }
     })
