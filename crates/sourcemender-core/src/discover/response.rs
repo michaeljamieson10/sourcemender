@@ -20,12 +20,6 @@ pub(super) const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"]
 pub(super) const TITLE_ALIASES: [&str; 3] = ["title", "name", "headline"];
 pub(super) const SNIPPET_ALIASES: [&str; 4] = ["snippet", "description", "summary", "content"];
 pub(super) const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
-const CANDIDATE_FIELD_ALIAS_GROUPS: [&[&str]; 4] = [
-    &URL_ALIASES,
-    &TITLE_ALIASES,
-    &SNIPPET_ALIASES,
-    &RELEVANCE_ALIASES,
-];
 
 const _: () = {
     assert!(strings_are_unique(&RESULT_ARRAY_ALIASES));
@@ -33,9 +27,12 @@ const _: () = {
     assert!(strings_are_unique(&TITLE_ALIASES));
     assert!(strings_are_unique(&SNIPPET_ALIASES));
     assert!(strings_are_unique(&RELEVANCE_ALIASES));
-    assert!(string_sets_are_pairwise_disjoint(
-        &CANDIDATE_FIELD_ALIAS_GROUPS
-    ));
+    assert!(string_sets_are_pairwise_disjoint(&[
+        &URL_ALIASES,
+        &TITLE_ALIASES,
+        &SNIPPET_ALIASES,
+        &RELEVANCE_ALIASES,
+    ]));
 };
 
 /// Parse and validate a Bright Data discovery response.

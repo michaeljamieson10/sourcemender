@@ -111,17 +111,16 @@ const REMOTE_LOCATION_ALIASES: [&str; 3] = ["remote", "online", "virtual"];
 const IN_PERSON_LOCATION_ALIASES: [&str; 5] =
     ["in_person", "onsite", "on_site", "offline", "physical"];
 const HYBRID_LOCATION_ALIASES: [&str; 1] = ["hybrid"];
-const LOCATION_ALIAS_GROUPS: [&[&str]; 3] = [
-    &REMOTE_LOCATION_ALIASES,
-    &IN_PERSON_LOCATION_ALIASES,
-    &HYBRID_LOCATION_ALIASES,
-];
 
 const _: () = {
     assert!(strings_are_unique(&REMOTE_LOCATION_ALIASES));
     assert!(strings_are_unique(&IN_PERSON_LOCATION_ALIASES));
     assert!(strings_are_unique(&HYBRID_LOCATION_ALIASES));
-    assert!(string_sets_are_pairwise_disjoint(&LOCATION_ALIAS_GROUPS));
+    assert!(string_sets_are_pairwise_disjoint(&[
+        &REMOTE_LOCATION_ALIASES,
+        &IN_PERSON_LOCATION_ALIASES,
+        &HYBRID_LOCATION_ALIASES,
+    ]));
 };
 
 impl LocationType {
@@ -178,13 +177,6 @@ const CASH_PRIZE_ALIASES: [&str; 3] = ["cash", "money", "prize_money"];
 const CREDIT_PRIZE_ALIASES: [&str; 3] = ["credits", "credit", "cloud_credits"];
 const MIXED_PRIZE_ALIASES: [&str; 2] = ["mixed", "combination"];
 const UNKNOWN_PRIZE_ALIASES: [&str; 3] = ["", "unknown", "none"];
-const PRIZE_ALIAS_GROUPS: [&[&str]; 5] = [
-    &HARDWARE_PRIZE_ALIASES,
-    &CASH_PRIZE_ALIASES,
-    &CREDIT_PRIZE_ALIASES,
-    &MIXED_PRIZE_ALIASES,
-    &UNKNOWN_PRIZE_ALIASES,
-];
 
 const _: () = {
     assert!(strings_are_unique(&HARDWARE_PRIZE_ALIASES));
@@ -192,7 +184,13 @@ const _: () = {
     assert!(strings_are_unique(&CREDIT_PRIZE_ALIASES));
     assert!(strings_are_unique(&MIXED_PRIZE_ALIASES));
     assert!(strings_are_unique(&UNKNOWN_PRIZE_ALIASES));
-    assert!(string_sets_are_pairwise_disjoint(&PRIZE_ALIAS_GROUPS));
+    assert!(string_sets_are_pairwise_disjoint(&[
+        &HARDWARE_PRIZE_ALIASES,
+        &CASH_PRIZE_ALIASES,
+        &CREDIT_PRIZE_ALIASES,
+        &MIXED_PRIZE_ALIASES,
+        &UNKNOWN_PRIZE_ALIASES,
+    ]));
 };
 
 impl PrizeType {

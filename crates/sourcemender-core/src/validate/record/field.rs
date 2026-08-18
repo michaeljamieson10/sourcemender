@@ -11,8 +11,7 @@ use crate::contract::FieldName;
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::opportunity::{
     evidence_excerpt_is_admissible, parse_timestamp, CalendarDate, SourceEvidence, SourceUrl,
-    UrlProblem, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS, SOURCE_EVIDENCE_EXCERPT_KEY,
-    SOURCE_EVIDENCE_FIELD_KEY, SOURCE_EVIDENCE_URL_KEY,
+    UrlProblem, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS, SOURCE_EVIDENCE_KEYS,
 };
 use crate::text::{
     char_prefix, collapse_printable_whitespace_bounded, printable_collapsed_char_count,
@@ -418,21 +417,22 @@ fn parse_evidence_entry(
         ));
         return None;
     };
+    let [cited_field_key, source_url_key, source_excerpt_key] = SOURCE_EVIDENCE_KEYS;
     // Bounded by the schema rather than by a length: an entry citing a field
     // this build does not know is evidence for nothing.
     let cited_field = object
-        .get(SOURCE_EVIDENCE_FIELD_KEY)
+        .get(cited_field_key)
         .and_then(Value::as_str)
         .and_then(FieldName::from_wire)
         .map(FieldName::as_str)
         .unwrap_or_default();
     let excerpt = object
-        .get(SOURCE_EVIDENCE_EXCERPT_KEY)
+        .get(source_excerpt_key)
         .and_then(Value::as_str)
         .unwrap_or_default();
     let excerpt = char_prefix(excerpt, MAX_EXCERPT_CHARS);
     let url = object
-        .get(SOURCE_EVIDENCE_URL_KEY)
+        .get(source_url_key)
         .and_then(Value::as_str)
         .unwrap_or_default();
     if cited_field.is_empty() || !evidence_excerpt_is_admissible(excerpt) {

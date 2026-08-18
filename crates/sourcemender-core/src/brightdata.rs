@@ -69,17 +69,16 @@ pub enum HealStatus {
 const AWAITING_APPROVAL_STATUS_ALIASES: [&str; 2] = ["awaiting_approval", "awaiting-approval"];
 const DONE_STATUS_ALIASES: [&str; 4] = ["done", "completed", "succeeded", "success"];
 const FAILED_STATUS_ALIASES: [&str; 2] = ["failed", "error"];
-const HEAL_STATUS_ALIAS_GROUPS: [&[&str]; 3] = [
-    &AWAITING_APPROVAL_STATUS_ALIASES,
-    &DONE_STATUS_ALIASES,
-    &FAILED_STATUS_ALIASES,
-];
 
 const _: () = {
     assert!(strings_are_unique(&AWAITING_APPROVAL_STATUS_ALIASES));
     assert!(strings_are_unique(&DONE_STATUS_ALIASES));
     assert!(strings_are_unique(&FAILED_STATUS_ALIASES));
-    assert!(string_sets_are_pairwise_disjoint(&HEAL_STATUS_ALIAS_GROUPS));
+    assert!(string_sets_are_pairwise_disjoint(&[
+        &AWAITING_APPROVAL_STATUS_ALIASES,
+        &DONE_STATUS_ALIASES,
+        &FAILED_STATUS_ALIASES,
+    ]));
 };
 
 impl HealStatus {
