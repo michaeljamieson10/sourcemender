@@ -55,7 +55,7 @@ impl ValidationReport {
     /// aligned with the earliest actionable failure in the payload.
     #[must_use]
     pub fn codes(&self) -> Vec<IssueCode> {
-        let mut seen = Vec::new();
+        let mut seen = Vec::with_capacity(self.issues.len().min(IssueCode::all().len()));
         for issue in &self.issues {
             if !seen.contains(&issue.code) {
                 seen.push(issue.code);
@@ -67,7 +67,7 @@ impl ValidationReport {
     /// The fields a heal request should ask the collector to recover.
     #[must_use]
     pub fn failing_fields(&self) -> Vec<FieldName> {
-        let mut fields = Vec::new();
+        let mut fields = Vec::with_capacity(self.issues.len().min(FieldName::all().len()));
         for issue in &self.issues {
             let Some(name) = issue.field.as_deref().and_then(FieldName::from_wire) else {
                 continue;
