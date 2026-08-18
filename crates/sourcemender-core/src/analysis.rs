@@ -16,7 +16,9 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::text::{collapse_whitespace, collapse_whitespace_ascii_lowercase};
+use crate::text::{
+    collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded, collapsed_char_count,
+};
 
 #[cfg(test)]
 use crate::opportunity::ResearchDocument;
@@ -262,19 +264,18 @@ fn bounded_prose(
     field: &'static str,
     max: usize,
 ) -> Result<String, AnalysisError> {
-    let text = collapse_whitespace(
-        value
-            .and_then(serde_json::Value::as_str)
-            .ok_or(AnalysisError::MissingField { field })?,
-    );
-    if text.is_empty() {
+    let source = value
+        .and_then(serde_json::Value::as_str)
+        .ok_or(AnalysisError::MissingField { field })?;
+    let collapsed = collapse_whitespace_bounded(source, max);
+    if collapsed.value.is_empty() {
         return Err(AnalysisError::Blank { field });
     }
-    let actual = text.chars().count();
-    if actual > max {
+    if collapsed.was_truncated {
+        let actual = collapsed_char_count(source);
         return Err(AnalysisError::TooLong { field, max, actual });
     }
-    Ok(text)
+    Ok(collapsed.value)
 }
 
 fn normalize_title(value: &str) -> String {
@@ -528,13 +529,14 @@ mod tests {
             "narration": "word ".repeat(2_000)
         }))
         .unwrap();
-        assert!(matches!(
+        assert_eq!(
             parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
             AnalysisError::TooLong {
                 field: "narration",
-                ..
+                max: MAX_NARRATION_CHARS,
+                actual: 9_999,
             }
-        ));
+        );
     }
 
     #[test]

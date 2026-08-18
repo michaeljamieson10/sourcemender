@@ -90,6 +90,18 @@ pub(crate) fn collapse_whitespace_bounded(value: &str, max_chars: usize) -> Coll
     }
 }
 
+/// Count scalar values after whitespace collapsing without allocating text.
+pub(crate) fn collapsed_char_count(value: &str) -> usize {
+    let mut words = value.split_whitespace();
+    let Some(first) = words.next() else {
+        return 0;
+    };
+
+    words.fold(first.chars().count(), |count, word| {
+        count.saturating_add(1).saturating_add(word.chars().count())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +153,21 @@ mod tests {
         let empty = collapse_whitespace_bounded("word", 0);
         assert_eq!(empty.value, "");
         assert!(empty.was_truncated);
+    }
+
+    #[test]
+    fn collapsed_character_count_matches_the_materialized_result() {
+        for value in [
+            "",
+            "already normalized",
+            "  several\twords\nacross lines  ",
+            "éé\u{2003}éé",
+        ] {
+            assert_eq!(
+                collapsed_char_count(value),
+                collapse_whitespace(value).chars().count()
+            );
+        }
     }
 
     #[test]

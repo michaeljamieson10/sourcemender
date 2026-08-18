@@ -61,9 +61,11 @@ malformed entry cannot amplify into an unbounded report. Streaming SHA-256 uses
 a heap buffer rather than placing 64 KiB on every worker stack.
 
 Text that is kept only as a bounded prefix—discovery titles, validation issue
-details, and AI request excerpts—is whitespace-normalized directly into that
-bounded destination. A multi-megabyte remote string therefore cannot force a
-same-sized normalized intermediate merely to retain a few hundred characters.
+details, AI request excerpts, and model-authored prose—is whitespace-normalized
+directly into that bounded destination. Rejected model prose is counted in a
+non-allocating pass so its exact diagnostic stays intact. A multi-megabyte
+remote string therefore cannot force a same-sized normalized intermediate
+merely to retain a few hundred characters.
 Content identities feed ordered protocol parts directly into SHA-256 instead of
 joining complete title/URL, prompt, or repair-field payloads first.
 
