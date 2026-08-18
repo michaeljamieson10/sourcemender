@@ -30,12 +30,12 @@ pub struct ValidationIssue {
 impl ValidationIssue {
     /// Create a payload-level issue with bounded operator detail.
     #[must_use]
-    pub fn new(code: IssueCode, detail: impl Into<String>) -> Self {
+    pub fn new(code: IssueCode, detail: impl AsRef<str>) -> Self {
         Self {
             code,
             record_index: None,
             field: None,
-            detail: bounded_detail(detail.into()),
+            detail: bounded_detail(detail.as_ref()),
         }
     }
 
@@ -45,24 +45,24 @@ impl ValidationIssue {
         code: IssueCode,
         record_index: usize,
         field: impl Into<String>,
-        detail: impl Into<String>,
+        detail: impl AsRef<str>,
     ) -> Self {
         Self {
             code,
             record_index: Some(record_index),
             field: Some(field.into()),
-            detail: bounded_detail(detail.into()),
+            detail: bounded_detail(detail.as_ref()),
         }
     }
 
     /// Create an issue scoped to one record but no particular field.
     #[must_use]
-    pub fn record(code: IssueCode, record_index: usize, detail: impl Into<String>) -> Self {
+    pub fn record(code: IssueCode, record_index: usize, detail: impl AsRef<str>) -> Self {
         Self {
             code,
             record_index: Some(record_index),
             field: None,
-            detail: bounded_detail(detail.into()),
+            detail: bounded_detail(detail.as_ref()),
         }
     }
 
@@ -91,8 +91,8 @@ impl ValidationIssue {
 const MAX_DETAIL_CHARS: usize = 240;
 
 /// Bound the detail text so a hostile payload cannot inflate a receipt.
-fn bounded_detail(detail: String) -> String {
-    let mut collapsed = collapse_whitespace_bounded(&detail, MAX_DETAIL_CHARS);
+fn bounded_detail(detail: &str) -> String {
+    let mut collapsed = collapse_whitespace_bounded(detail, MAX_DETAIL_CHARS);
     if !collapsed.was_truncated {
         return collapsed.value;
     }
