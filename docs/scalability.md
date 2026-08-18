@@ -23,6 +23,7 @@ not claim distributed production throughput.
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
 | Model identity / immutable revision | 256 / 128 characters | `analysis::parse_analysis` | Refuse before persistence |
+| Verification detail / comparison value | 512 / 512 characters | `verify::check` | Normalize and truncate before persistence |
 
 Strings, URLs, prompts, team sizes, prize values, discovery results, ranking
 entries and titles, report cells, and evidence excerpts have separate

@@ -2,6 +2,13 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::collapse_whitespace_bounded;
+
+/// Maximum operator-facing explanation retained in one verification row.
+const MAX_CHECK_DETAIL_CHARS: usize = 512;
+/// Maximum recorded or re-derived comparison value retained in one row.
+const MAX_CHECK_VALUE_CHARS: usize = 512;
+
 /// Stable identity for each check, so results can be diffed across runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -172,7 +179,7 @@ impl VerificationCheck {
             id,
             title: id.title().to_owned(),
             status: CheckStatus::Passed,
-            detail: detail.into(),
+            detail: bounded_check_text(detail, MAX_CHECK_DETAIL_CHARS),
             expected: None,
             actual: None,
         }
@@ -188,9 +195,9 @@ impl VerificationCheck {
             id,
             title: id.title().to_owned(),
             status: CheckStatus::Failed,
-            detail: detail.into(),
-            expected: Some(expected.into()),
-            actual: Some(actual.into()),
+            detail: bounded_check_text(detail, MAX_CHECK_DETAIL_CHARS),
+            expected: Some(bounded_check_text(expected, MAX_CHECK_VALUE_CHARS)),
+            actual: Some(bounded_check_text(actual, MAX_CHECK_VALUE_CHARS)),
         }
     }
 
@@ -199,7 +206,7 @@ impl VerificationCheck {
             id,
             title: id.title().to_owned(),
             status: CheckStatus::Skipped,
-            detail: detail.into(),
+            detail: bounded_check_text(detail, MAX_CHECK_DETAIL_CHARS),
             expected: None,
             actual: None,
         }
@@ -208,12 +215,70 @@ impl VerificationCheck {
     /// Whether a persisted row still matches the shape implied by its status.
     pub(super) fn is_well_formed(&self) -> bool {
         self.title == self.id.title()
-            && !self.detail.trim().is_empty()
+            && text_is_canonical(&self.detail, MAX_CHECK_DETAIL_CHARS)
             && match self.status {
                 CheckStatus::Passed | CheckStatus::Skipped => {
                     self.expected.is_none() && self.actual.is_none()
                 }
-                CheckStatus::Failed => self.expected.is_some() && self.actual.is_some(),
+                CheckStatus::Failed => {
+                    self.expected
+                        .as_deref()
+                        .is_some_and(|value| text_is_canonical(value, MAX_CHECK_VALUE_CHARS))
+                        && self
+                            .actual
+                            .as_deref()
+                            .is_some_and(|value| text_is_canonical(value, MAX_CHECK_VALUE_CHARS))
+                }
             }
+    }
+}
+
+/// Normalize remote or persisted text into one bounded terminal-safe line.
+fn bounded_check_text(value: impl Into<String>, max: usize) -> String {
+    let value = value.into();
+    let mut collapsed = collapse_whitespace_bounded(&value, max);
+    collapsed.value.retain(|character| !character.is_control());
+
+    if collapsed.value.is_empty() {
+        return "(empty)".to_owned();
+    }
+    if collapsed.was_truncated {
+        collapsed.value.pop();
+        collapsed.value.push('…');
+    }
+    collapsed.value
+}
+
+fn text_is_canonical(value: &str, max: usize) -> bool {
+    value == bounded_check_text(value, max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verification_text_is_single_line_printable_and_bounded() {
+        let passed = VerificationCheck::passed(
+            CheckId::ReceiptPrivacy,
+            format!("  clear\n{}\0tail  ", "x".repeat(MAX_CHECK_DETAIL_CHARS)),
+        );
+        assert!(passed.detail.chars().count() <= MAX_CHECK_DETAIL_CHARS);
+        assert!(!passed.detail.chars().any(char::is_control));
+        assert!(passed.detail.ends_with('…'));
+        assert!(passed.is_well_formed());
+
+        let failed = VerificationCheck::failed(
+            CheckId::ReceiptSchema,
+            "mismatch",
+            "e".repeat(MAX_CHECK_VALUE_CHARS + 1),
+            "\u{1b}",
+        );
+        assert!(failed
+            .expected
+            .as_deref()
+            .is_some_and(|value| value.chars().count() <= MAX_CHECK_VALUE_CHARS));
+        assert_eq!(failed.actual.as_deref(), Some("(empty)"));
+        assert!(failed.is_well_formed());
     }
 }
