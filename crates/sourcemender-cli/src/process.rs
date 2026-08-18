@@ -105,7 +105,20 @@ fn supervise_child(
 ) -> Result<ExitStatus, WorkerProcessError> {
     let started = Instant::now();
     loop {
-        match child.try_wait().map_err(WorkerProcessError::Wait)? {
+        let polled = match child.try_wait() {
+            Ok(status) => status,
+            Err(error) => {
+                // A broken wait handle does not transfer ownership of the
+                // process tree. Stop it before returning so the pipe readers
+                // cannot block forever on a worker nobody supervises.
+                // There is no reliable status poll with which to observe a
+                // grace period, so terminate immediately on this path.
+                terminate_tree(child, Duration::ZERO);
+                let _ = child.wait();
+                return Err(WorkerProcessError::Wait(error));
+            }
+        };
+        match polled {
             Some(status) => return Ok(status),
             None if capture.failed() => {
                 terminate_tree(child, TERMINATION_GRACE);
@@ -422,5 +435,20 @@ mod tests {
         let error = reader.join().unwrap().unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::Other);
         assert!(capture_failed.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn a_broken_wait_handle_fails_closed_instead_of_leaving_pipe_readers_blocked() {
+        let mut command = shell("exit 0");
+        configure_child(&mut command);
+        let mut child = command.spawn().unwrap();
+        let pid = nix::unistd::Pid::from_raw(i32::try_from(child.id()).unwrap());
+        nix::sys::wait::waitpid(pid, None).unwrap();
+        let capture = StreamCapture::start(&mut child, 1_024);
+
+        let error = supervise_child(&mut child, Duration::from_secs(1), &capture).unwrap_err();
+
+        assert!(matches!(error, WorkerProcessError::Wait(_)));
+        capture.finish().unwrap();
     }
 }
