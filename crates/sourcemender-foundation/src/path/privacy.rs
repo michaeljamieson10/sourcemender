@@ -103,14 +103,13 @@ fn is_canonical_project_asset_route(candidate: &str) -> bool {
     let Some(rest) = candidate.strip_prefix("/api/projects/") else {
         return false;
     };
-    let lowered = candidate.to_ascii_lowercase();
     if candidate.contains('\\')
         || candidate.contains("..")
         || candidate.contains("://")
         || candidate.matches('?').count() > 1
-        || lowered.contains("%2e")
-        || lowered.contains("%2f")
-        || lowered.contains("%5c")
+        || contains_ascii_case_insensitive(candidate, b"%2e")
+        || contains_ascii_case_insensitive(candidate, b"%2f")
+        || contains_ascii_case_insensitive(candidate, b"%5c")
     {
         return false;
     }
@@ -175,10 +174,15 @@ pub fn contains_private_path(value: &str) -> bool {
 fn has_unambiguous_private_path_marker(value: &str) -> bool {
     value.contains("\\\\")
         || value.contains(":///")
-        || value
-            .as_bytes()
-            .windows(b"file://".len())
-            .any(|candidate| candidate.eq_ignore_ascii_case(b"file://"))
+        || contains_ascii_case_insensitive(value, b"file://")
+}
+
+/// Search an ASCII policy token without allocating a lowercase copy.
+fn contains_ascii_case_insensitive(value: &str, needle: &[u8]) -> bool {
+    value
+        .as_bytes()
+        .windows(needle.len())
+        .any(|candidate| candidate.eq_ignore_ascii_case(needle))
 }
 
 fn is_path_token_delimiter(character: char) -> bool {
