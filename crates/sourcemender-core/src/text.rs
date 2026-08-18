@@ -102,6 +102,21 @@ pub(crate) fn collapsed_char_count(value: &str) -> usize {
     })
 }
 
+/// Normalize untrusted operator text into one bounded, printable line.
+pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str) -> String {
+    let mut collapsed = collapse_whitespace_bounded(value, max_chars);
+    collapsed.value.retain(|character| !character.is_control());
+
+    if collapsed.value.is_empty() {
+        return fallback.to_owned();
+    }
+    if collapsed.was_truncated {
+        collapsed.value.pop();
+        collapsed.value.push('…');
+    }
+    collapsed.value
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,5 +190,15 @@ mod tests {
         assert!(equals_any_ascii_case("SuCcEeDeD", &["done", "succeeded"]));
         assert!(!equals_any_ascii_case("successfully", &["success"]));
         assert!(!equals_any_ascii_case("done", &[]));
+    }
+
+    #[test]
+    fn bounded_single_lines_are_printable_and_never_blank() {
+        assert_eq!(
+            bounded_single_line("  alpha\nbe\0ta  ", 20, "fallback"),
+            "alpha beta"
+        );
+        assert_eq!(bounded_single_line("\0", 20, "fallback"), "fallback");
+        assert_eq!(bounded_single_line("abcdef", 4, "fallback"), "abc…");
     }
 }

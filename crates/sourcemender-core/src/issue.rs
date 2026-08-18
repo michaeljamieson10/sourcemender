@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::collapse_whitespace_bounded;
+use crate::text::bounded_single_line;
 
 mod code;
 
@@ -22,9 +22,14 @@ pub struct ValidationIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub record_index: Option<usize>,
     /// The offending field name, when the issue is field-scoped.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_issue_field"
+    )]
     pub field: Option<String>,
     /// Redacted, bounded human detail. Never contains payload secrets.
+    #[serde(deserialize_with = "deserialize_issue_detail")]
     pub detail: String,
 }
 
@@ -48,10 +53,11 @@ impl ValidationIssue {
         field: impl Into<String>,
         detail: impl AsRef<str>,
     ) -> Self {
+        let field = field.into();
         Self {
             code,
             record_index: Some(record_index),
-            field: Some(field.into()),
+            field: Some(bounded_field(&field)),
             detail: bounded_detail(detail.as_ref()),
         }
     }
@@ -90,16 +96,44 @@ impl ValidationIssue {
 }
 
 const MAX_DETAIL_CHARS: usize = 240;
+const MAX_FIELD_CHARS: usize = 128;
 
-/// Bound the detail text so a hostile payload cannot inflate a receipt.
+/// Bound the detail text so a hostile payload cannot inflate a report.
 fn bounded_detail(detail: &str) -> String {
-    let mut collapsed = collapse_whitespace_bounded(detail, MAX_DETAIL_CHARS);
-    if !collapsed.was_truncated {
-        return collapsed.value;
+    bounded_single_line(detail, MAX_DETAIL_CHARS, "(no diagnostic detail)")
+}
+
+fn bounded_field(field: &str) -> String {
+    bounded_single_line(field, MAX_FIELD_CHARS, "(unprintable field)")
+}
+
+fn deserialize_issue_field<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let field = Option::<String>::deserialize(deserializer)?;
+    if field
+        .as_deref()
+        .is_some_and(|value| bounded_field(value) != value)
+    {
+        return Err(D::Error::custom("validation issue field is not canonical"));
     }
-    collapsed.value.pop();
-    collapsed.value.push('…');
-    collapsed.value
+    Ok(field)
+}
+
+fn deserialize_issue_detail<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let detail = String::deserialize(deserializer)?;
+    if bounded_detail(&detail) != detail {
+        return Err(D::Error::custom("validation issue detail is not canonical"));
+    }
+    Ok(detail)
 }
 
 #[cfg(test)]
@@ -138,8 +172,40 @@ mod tests {
 
     #[test]
     fn detail_text_collapses_whitespace_so_receipts_stay_single_line() {
-        let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "a\n\n  b\tc");
+        let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "a\n\n  b\tc\0");
         assert_eq!(issue.detail, "a b c");
+    }
+
+    #[test]
+    fn issue_fields_are_bounded_and_terminal_safe() {
+        let issue = ValidationIssue::field(
+            IssueCode::ResearchSchemaDrift,
+            0,
+            format!("unknown\n{}\0tail", "x".repeat(MAX_FIELD_CHARS)),
+            "not in schema",
+        );
+        let field = issue.field.as_deref().unwrap();
+        assert!(field.chars().count() <= MAX_FIELD_CHARS);
+        assert!(!field.chars().any(char::is_control));
+        assert!(field.ends_with('…'));
+    }
+
+    #[test]
+    fn persisted_issues_reject_noncanonical_operator_text() {
+        let issue = ValidationIssue::field(
+            IssueCode::ResearchFieldMissing,
+            0,
+            "hardware_prize",
+            "required by contract",
+        );
+
+        let mut long_field = serde_json::to_value(&issue).unwrap();
+        long_field["field"] = serde_json::json!("x".repeat(MAX_FIELD_CHARS + 1));
+        assert!(serde_json::from_value::<ValidationIssue>(long_field).is_err());
+
+        let mut multiline_detail = serde_json::to_value(issue).unwrap();
+        multiline_detail["detail"] = serde_json::json!("forged\nsecond line");
+        assert!(serde_json::from_value::<ValidationIssue>(multiline_detail).is_err());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::collapse_whitespace_bounded;
+use crate::text::bounded_single_line;
 
 /// Maximum operator-facing explanation retained in one verification row.
 const MAX_CHECK_DETAIL_CHARS: usize = 512;
@@ -236,17 +236,7 @@ impl VerificationCheck {
 /// Normalize remote or persisted text into one bounded terminal-safe line.
 fn bounded_check_text(value: impl Into<String>, max: usize) -> String {
     let value = value.into();
-    let mut collapsed = collapse_whitespace_bounded(&value, max);
-    collapsed.value.retain(|character| !character.is_control());
-
-    if collapsed.value.is_empty() {
-        return "(empty)".to_owned();
-    }
-    if collapsed.was_truncated {
-        collapsed.value.pop();
-        collapsed.value.push('…');
-    }
-    collapsed.value
+    bounded_single_line(&value, max, "(empty)")
 }
 
 fn text_is_canonical(value: &str, max: usize) -> bool {

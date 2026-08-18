@@ -19,6 +19,7 @@ use crate::issue::{IssueCode, ValidationIssue};
 use crate::opportunity::{ResearchDocument, ResearchOpportunity};
 
 mod payload;
+mod persistence;
 mod record;
 
 use payload::extract_records;
@@ -81,6 +82,7 @@ pub struct ValidationReport {
     /// SHA-256 identity of the exact raw payload.
     pub payload_fingerprint: Fingerprint,
     /// Bounded deterministic reasons the payload was rejected.
+    #[serde(deserialize_with = "persistence::deserialize_issues")]
     pub issues: Vec<ValidationIssue>,
     /// Injected UTC instant used for freshness and date checks.
     pub validated_at: UtcTimestamp,
@@ -448,4 +450,27 @@ const fn json_kind(value: &Value) -> &'static str {
 /// Whether another diagnostic can be constructed and retained.
 const fn has_issue_capacity(issues: &[ValidationIssue]) -> bool {
     issues.len() < MAX_VALIDATION_ISSUES
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn persisted_reports_cannot_exceed_the_runtime_issue_budget() {
+        let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "not JSON");
+        let report = ValidationReport {
+            schema_version: REPORT_SCHEMA_VERSION.to_owned(),
+            contract_id: "opportunity-baseline".to_owned(),
+            status: ValidationStatus::Failed,
+            record_count: 0,
+            payload_bytes: 8,
+            payload_fingerprint: Fingerprint::sha256(b"not JSON"),
+            issues: vec![issue; MAX_VALIDATION_ISSUES + 1],
+            validated_at: UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap(),
+        };
+
+        let encoded = serde_json::to_vec(&report).unwrap();
+        assert!(serde_json::from_slice::<ValidationReport>(&encoded).is_err());
+    }
 }
