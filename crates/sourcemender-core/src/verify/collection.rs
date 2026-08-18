@@ -6,7 +6,7 @@ use sourcemender_foundation::{Fingerprint, FingerprintWriter};
 use super::{CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::contract::ExtractionContract;
 use crate::receipt::ValidationSummary;
-use crate::text::comma_separated;
+use crate::text::push_comma_separated;
 use crate::validate::{validate_payload, ValidationReport, MAX_PAYLOAD_BYTES};
 
 #[derive(Clone, Copy)]
@@ -192,18 +192,14 @@ fn determinism_check(
         return VerificationCheck::failed(id, mismatch.detail, mismatch.expected, mismatch.actual);
     }
     let recorded_codes = &recorded_summary.issue_codes;
-    VerificationCheck::passed(
-        id,
-        if recorded_codes.is_empty() {
-            format!("{:?}, {} record(s)", replayed.status, replayed.record_count)
-        } else {
-            format!(
-                "{:?}, identical codes: {}",
-                replayed.status,
-                comma_separated(recorded_codes.iter().map(|code| code.as_str()))
-            )
-        },
-    )
+    let detail = if recorded_codes.is_empty() {
+        format!("{:?}, {} record(s)", replayed.status, replayed.record_count)
+    } else {
+        let mut detail = format!("{:?}, identical codes: ", replayed.status);
+        push_comma_separated(&mut detail, recorded_codes.iter().map(|code| code.as_str()));
+        detail
+    };
+    VerificationCheck::passed(id, detail)
 }
 
 /// Name the first observable difference in deterministic report order.
