@@ -1069,13 +1069,25 @@ mod tests {
 
     #[test]
     fn resume_rejects_independently_edited_journal_fields() {
-        let (journal, _) = awaiting_approval();
+        let (journal, proposal) = awaiting_approval();
         let baseline = serde_json::to_value(&journal).unwrap();
         let mut cases = Vec::new();
+
+        let mut schema = baseline.clone();
+        schema["schema_version"] = serde_json::json!("sourcemender.research-run.v999");
+        cases.push((schema, "schema version"));
+
+        let mut over_budget = baseline.clone();
+        over_budget["max_heal_rounds"] = serde_json::json!(0);
+        cases.push((over_budget, "repair rounds exceed"));
 
         let mut sequence = baseline.clone();
         sequence["events"][0]["sequence"] = serde_json::json!(7);
         cases.push((sequence, "sequence numbers"));
+
+        let mut illegal_transition = baseline.clone();
+        illegal_transition["events"][0]["state"] = serde_json::json!("produced");
+        cases.push((illegal_transition, "illegal state transition"));
 
         let mut state = baseline.clone();
         state["state"] = serde_json::json!("produced");
@@ -1085,18 +1097,61 @@ mod tests {
         timestamp["events"][1]["at"] = serde_json::json!("2026-08-17T11:59:00Z");
         cases.push((timestamp, "timestamps move backward"));
 
+        let mut updated_at = baseline.clone();
+        updated_at["updated_at"] = serde_json::json!("2026-08-17T12:09:59Z");
+        cases.push((updated_at, "updated_at"));
+
         let mut rounds = baseline.clone();
         rounds["heal_rounds"] = serde_json::json!(0);
         cases.push((rounds, "round count"));
+
+        let mut missing_collector = baseline.clone();
+        missing_collector["collector_id"] = serde_json::Value::Null;
+        cases.push((missing_collector, "no collector identity"));
+
+        let mut missing_identity = baseline.clone();
+        missing_identity["events"][2]["fingerprint"] = serde_json::Value::Null;
+        cases.push((missing_identity, "missing its content identity"));
 
         let mut pending = baseline.clone();
         pending["pending_approval"] = serde_json::Value::Null;
         cases.push((pending, "no pending proposal"));
 
+        let mut other_collector = baseline.clone();
+        other_collector["pending_approval"]["collector_id"] =
+            serde_json::json!("c_sourcemenderdemo01");
+        cases.push((other_collector, "different collector"));
+
+        let mut proposal_outside_run = baseline.clone();
+        proposal_outside_run["pending_approval"]["proposed_at"] =
+            serde_json::json!("2026-08-17T11:59:59Z");
+        cases.push((proposal_outside_run, "outside the journal"));
+
+        let mut different_proposal = baseline.clone();
+        different_proposal["pending_approval"]["proposal_fingerprint"] =
+            serde_json::json!(Fingerprint::sha256(b"other proposal"));
+        cases.push((different_proposal, "does not match the final event"));
+
+        let mut different_request = baseline.clone();
+        different_request["pending_approval"]["request_fingerprint"] =
+            serde_json::json!(Fingerprint::sha256(b"other request"));
+        cases.push((different_request, "does not match its repair request"));
+
         let mut early_proposal = baseline.clone();
         early_proposal["pending_approval"]["proposed_at"] =
             serde_json::json!("2026-08-17T12:00:59Z");
         cases.push((early_proposal, "predates its repair request"));
+
+        let mut pending_outside_state = journal.clone();
+        let pending_approval = pending_outside_state.pending_approval.clone();
+        pending_outside_state
+            .approve(proposal.fingerprint(), at("2026-08-17T12:10:00Z"))
+            .unwrap();
+        pending_outside_state.pending_approval = pending_approval;
+        cases.push((
+            serde_json::to_value(pending_outside_state).unwrap(),
+            "pending outside the approval state",
+        ));
 
         let mut private_detail = baseline.clone();
         private_detail["events"][0]["detail"] =
