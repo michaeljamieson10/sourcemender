@@ -20,11 +20,11 @@ pub enum UrlProblem {
 
 impl fmt::Display for UrlProblem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::Malformed => "expected an absolute public URL",
-            Self::SchemeDisallowed => "URL scheme is not allowlisted",
-            Self::TooLong => "URL exceeds the 2,048-character limit",
-        })
+        match self {
+            Self::Malformed => formatter.write_str("expected an absolute public URL"),
+            Self::SchemeDisallowed => formatter.write_str("URL scheme is not allowlisted"),
+            Self::TooLong => write!(formatter, "URL exceeds the {MAX_URL_CHARS}-character limit"),
+        }
     }
 }
 
