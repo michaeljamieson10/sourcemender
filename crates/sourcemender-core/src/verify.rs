@@ -362,6 +362,14 @@ fn verify_document(
             "failed",
         );
     }
+    if stored_validation.len() > MAX_VERIFICATION_METADATA_BYTES {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the document's stored validation report exceeds the bounded metadata limit",
+            format!("at most {MAX_VERIFICATION_METADATA_BYTES} bytes"),
+            format!("{} bytes", stored_validation.len()),
+        );
+    }
     let Ok(recorded_validation) = serde_json::from_slice::<ValidationReport>(stored_validation)
     else {
         return VerificationCheck::failed(
@@ -1456,6 +1464,17 @@ mod tests {
             .expect("the response proof obligation is registered");
         assert_eq!(response_check.status, CheckStatus::Failed);
         assert!(response_check.detail.contains("exceeds"));
+
+        let mut document_fixture = fixture();
+        document_fixture.validation_2 = vec![b' '; MAX_VERIFICATION_METADATA_BYTES + 1];
+        let report = verify_run(&evidence(&document_fixture), &contract(), now());
+        let document_check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::DocumentFingerprint)
+            .expect("the document proof obligation is registered");
+        assert_eq!(document_check.status, CheckStatus::Failed);
+        assert!(document_check.detail.contains("exceeds"));
     }
 
     #[test]
