@@ -149,6 +149,11 @@ diagnostic cells. Streaming SHA-256 uses a heap buffer rather than placing 64
 KiB on every worker stack, and refuses a broken reader that over-reports that
 buffer instead of indexing beyond it.
 
+Ordinary JSON payloads also bypass HTML-error classification without building
+an inspection string. Only markup-shaped input receives the bounded
+case-insensitive scan, and that scan borrows its Unicode-safe 4,096-character
+prefix while allocating only the lowercase view needed for marker matching.
+
 Canonical UTC timestamps write directly into an existing formatter, including
 fractional seconds. Prompts and diagnostics therefore do not allocate a
 timestamp-sized intermediary every time they append an already typed instant.

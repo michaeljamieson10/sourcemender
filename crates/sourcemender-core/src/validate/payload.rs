@@ -227,11 +227,21 @@ fn take_known_record_envelope(object: &mut Map<String, Value>) -> Option<Vec<Val
 
 /// Recognise the "success page instead of data" family of failures.
 fn classify_non_structured(text: &str) -> Option<IssueCode> {
-    let head: String = text.trim_start().chars().take(4_096).collect();
+    const INSPECTION_CHARS: usize = 4_096;
+
+    let trimmed = text.trim_start();
+    if !trimmed.starts_with('<') {
+        return None;
+    }
+    let prefix_end = trimmed
+        .char_indices()
+        .nth(INSPECTION_CHARS)
+        .map_or(trimmed.len(), |(index, _)| index);
+    let head = &trimmed[..prefix_end];
     let lower = head.to_ascii_lowercase();
     let looks_like_html = lower.starts_with("<!doctype html")
         || lower.starts_with("<html")
-        || (head.trim_start().starts_with('<') && lower.contains("<body"));
+        || lower.contains("<body");
     if !looks_like_html {
         return None;
     }
