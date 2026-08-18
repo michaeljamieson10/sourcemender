@@ -66,7 +66,31 @@ pub enum RunState {
     Exhausted,
 }
 
+/// Stable lifecycle order for documentation, diagnostics, and exhaustive tests.
+const ALL_RUN_STATES: [RunState; 14] = [
+    RunState::Prepared,
+    RunState::Collected,
+    RunState::ValidationFailed,
+    RunState::HealRequested,
+    RunState::HealProposed,
+    RunState::AwaitingApproval,
+    RunState::HealApproved,
+    RunState::HealRejected,
+    RunState::Recollected,
+    RunState::Validated,
+    RunState::Accepted,
+    RunState::Analyzed,
+    RunState::Produced,
+    RunState::Exhausted,
+];
+
 impl RunState {
+    /// Every state in narrative order.
+    #[must_use]
+    pub const fn all() -> &'static [Self] {
+        &ALL_RUN_STATES
+    }
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -768,6 +792,18 @@ mod tests {
         assert!(lines
             .iter()
             .any(|line| line.contains("Waiting for your approval")));
+    }
+
+    #[test]
+    fn every_state_has_stable_wire_text_and_human_text() {
+        assert_eq!(RunState::all().len(), 14);
+        for state in RunState::all() {
+            assert_eq!(
+                serde_json::to_string(state).unwrap(),
+                format!("\"{}\"", state.as_str())
+            );
+            assert!(!state.summary().trim().is_empty());
+        }
     }
 
     #[test]
