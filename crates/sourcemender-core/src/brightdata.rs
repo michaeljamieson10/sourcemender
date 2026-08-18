@@ -66,16 +66,20 @@ pub enum HealStatus {
     Other(String),
 }
 
+const AWAITING_APPROVAL_STATUS_ALIASES: [&str; 2] = ["awaiting_approval", "awaiting-approval"];
+const DONE_STATUS_ALIASES: [&str; 4] = ["done", "completed", "succeeded", "success"];
+const FAILED_STATUS_ALIASES: [&str; 2] = ["failed", "error"];
+
 impl HealStatus {
     /// Normalize documented and observed CLI status spellings.
     #[must_use]
     pub fn from_wire(value: &str) -> Self {
         let trimmed = value.trim();
-        if equals_any_ascii_case(trimmed, &["awaiting_approval", "awaiting-approval"]) {
+        if equals_any_ascii_case(trimmed, &AWAITING_APPROVAL_STATUS_ALIASES) {
             Self::AwaitingApproval
-        } else if equals_any_ascii_case(trimmed, &["done", "completed", "succeeded", "success"]) {
+        } else if equals_any_ascii_case(trimmed, &DONE_STATUS_ALIASES) {
             Self::Done
-        } else if equals_any_ascii_case(trimmed, &["failed", "error"]) {
+        } else if equals_any_ascii_case(trimmed, &FAILED_STATUS_ALIASES) {
             Self::Failed
         } else {
             Self::Other(trimmed.to_ascii_lowercase())
