@@ -14,7 +14,12 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
+#[cfg(test)]
 use crate::opportunity::ResearchDocument;
+
+mod request;
+
+pub use request::AnalysisRequest;
 
 /// Schema identifier written into every admitted analysis document.
 pub const ANALYSIS_SCHEMA_VERSION: &str = "sourcemender.research-analysis.v1";
@@ -26,97 +31,6 @@ pub(crate) const MAX_BRIEFING_CHARS: usize = 2_000;
 pub(crate) const MAX_NARRATION_CHARS: usize = 2_500;
 /// A local model that has not answered in this long is not going to.
 pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
-
-/// The instruction handed to the local model.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct AnalysisRequest {
-    /// Fixed role and output constraints supplied to the model.
-    pub system_prompt: String,
-    /// Bounded description of the validated records to rank.
-    pub user_prompt: String,
-    /// Titles the model is allowed to rank. Anything else is a hallucination.
-    pub permitted_titles: Vec<String>,
-    /// SHA-256 identity of the validated document behind the prompt.
-    pub document_fingerprint: Fingerprint,
-}
-
-impl AnalysisRequest {
-    /// Build the request from a validated document.
-    ///
-    /// Only validated records are ever described to the model — the DGX never
-    /// sees a rejected payload, a raw page, or a filesystem path.
-    pub fn from_document(document: &ResearchDocument) -> Result<Self, serde_json::Error> {
-        let permitted_titles = document
-            .records
-            .iter()
-            .map(|record| record.title.clone())
-            .collect::<Vec<_>>();
-
-        let mut described = String::new();
-        for (index, record) in document.records.iter().enumerate() {
-            described.push_str(&format!(
-                "\n{}. title: {}\n   organizer: {}\n   prize: {} ({:?}{})\n   deadline: {}\n   solo allowed: {}\n   requirements: {}\n   source: {}\n",
-                index + 1,
-                record.title,
-                record.organizer,
-                if record.hardware_prize.is_empty() {
-                    "not specified"
-                } else {
-                    record.hardware_prize.as_str()
-                },
-                record.prize_type,
-                record
-                    .estimated_prize_value_usd
-                    .map_or_else(String::new, |value| format!(", about ${value} USD")),
-                record
-                    .submission_deadline
-                    .map_or_else(|| "unknown".to_owned(), |deadline| deadline.to_rfc3339()),
-                record.solo_allowed.map_or("unknown", |allowed| if allowed {
-                    "yes"
-                } else {
-                    "no"
-                }),
-                truncate(&record.requirements_summary, 240),
-                record.source_url.display_origin(),
-            ));
-        }
-
-        let system_prompt = "You are a research analyst for a solo developer who builds AI video \
-             tooling on local hardware. Rank opportunities by how worth entering they are. \
-             Weigh prize value, whether a solo entrant can win, how close the deadline is, and \
-             how well the requirements match local-AI and web-data engineering. Answer with JSON \
-             only. Never invent an opportunity that is not in the list."
-            .to_owned();
-
-        let user_prompt = format!(
-            "Here are {count} verified opportunities:\n{described}\n\
-             Return JSON with exactly this shape:\n\
-             {{\"ranked\": [{{\"title\": \"<must match a title above exactly>\", \"score\": <0-100>, \
-             \"why\": \"<one or two sentences>\"}}], \
-             \"briefing\": \"<a short sourced paragraph a busy developer can act on>\", \
-             \"narration\": \"<the same briefing written to be read aloud in about 45 seconds, \
-             in complete spoken sentences, with no bullet points, no markdown, and no URLs>\"}}\n\
-             Rank every opportunity. Use the titles exactly as written above.",
-            count = document.records.len(),
-        );
-
-        Ok(Self {
-            system_prompt,
-            user_prompt,
-            permitted_titles,
-            document_fingerprint: document.fingerprint()?,
-        })
-    }
-
-    /// Stable identity of the request, for the receipt.
-    #[must_use]
-    pub fn fingerprint(&self) -> Fingerprint {
-        Fingerprint::sha256_namespaced(
-            "research-analysis-request",
-            format!("{}\n{}", self.system_prompt, self.user_prompt),
-        )
-    }
-}
 
 /// One ranked opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,14 +254,6 @@ fn normalize_title(value: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
         .to_ascii_lowercase()
-}
-
-fn truncate(value: &str, max: usize) -> String {
-    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
-    if normalized.chars().count() <= max {
-        return normalized;
-    }
-    normalized.chars().take(max).collect()
 }
 
 #[cfg(test)]
