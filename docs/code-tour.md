@@ -1,0 +1,123 @@
+# SourceMender code tour
+
+This is the shortest path from “what does it do?” to “where is that proven?”
+It follows one real run instead of listing files alphabetically.
+
+## The product in one minute
+
+A scraper can stay online while quietly dropping fields. SourceMender places a
+versioned contract after a Bright Data Scraper Studio collector. If the returned
+bytes fail, SourceMender converts the named failures into a bounded repair
+request, pauses for an explicit decision, runs the repaired collector again,
+and preserves enough evidence for an independent deterministic replay.
+
+Bright Data is central: it creates, runs, and heals the custom collector.
+SourceMender makes that adaptive workflow safe to consume downstream.
+
+## Follow one run
+
+| Step | Question answered | Primary code | Durable evidence |
+| --- | --- | --- | --- |
+| 1. Contract | What must the collector return? | [`contract.rs`](../crates/sourcemender-core/src/contract.rs) | `config.json` |
+| 2. Create/run | How is Scraper Studio invoked safely? | [`brightdata.rs`](../crates/sourcemender-core/src/brightdata.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
+| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
+| 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs) | `heal-request.json` |
+| 5. Review | What did Bright Data propose, and where does execution stop? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `heal-response.json`, `heal-proposal.json` |
+| 6. Approve | Did a human approve this exact proposal? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
+| 7. Re-run | Did the repaired collector satisfy the same contract? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs) | `collect-2.json`, `validation-2.json`, `document.json` |
+| 8. Prove | Can someone detect changed, missing, or inconsistent evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs) | `receipt.json`, `verification.json` |
+| 9. Explain | Can a person understand the before/after result? | [`report/`](../crates/sourcemender-core/src/report) | `report.html` |
+
+The CLI orchestration lives in
+[`signal_cli.rs`](../crates/sourcemender-cli/src/signal_cli.rs). It performs
+effects, but all admission, state-transition, and verification decisions are
+delegated to the deterministic core.
+
+## Read these four invariants in code
+
+### 1. The remote command surface is closed
+
+`ScraperOperation` enumerates the Bright Data calls SourceMender can make:
+version, create, run, heal, approve/reject, and discover. Each variant owns its
+timeout and argv construction. No API accepts a shell string. Tests assert that
+data-producing operations request JSON and that heal never emits
+`--auto-approve`.
+
+### 2. A failed record cannot skip approval
+
+`RunState::allowed_next()` is the transition table. The repair path is:
+
+```text
+validation_failed
+  -> heal_requested
+  -> heal_proposed
+  -> awaiting_approval
+  -> heal_approved
+  -> recollected
+```
+
+There is no edge from failure, request, or proposal directly to re-collection.
+`RunJournal::approve()` also rejects a decision whose proposal fingerprint no
+longer matches the pending proposal.
+
+### 3. The repair is narrower than the system
+
+`HealRequest::from_report()` returns no request for a passing validation. For a
+failure it derives the field list and issue codes from the report, bounds the
+prompt, and tells Scraper Studio to preserve the working schema. The model is
+allowed to repair extraction logic; it is not allowed to redefine acceptance.
+
+### 4. A receipt is a claim until replay succeeds
+
+`verify_run()` is intentionally readable in evidence order:
+
+```text
+receipt
+-> initial payload and deterministic verdict
+-> request / Bright Data response / proposal / approval bindings
+-> repair-round budget
+-> repaired payload and deterministic verdict
+-> contract stability
+-> accepted document
+```
+
+`CheckId::all()` is the stable 14-check registry. Each proof step returns a
+named pass, failure, or not-applicable result. If the receipt claims an artifact
+but that artifact is missing or unreadable, verification fails rather than
+quietly skipping it.
+
+## How to extend it without weakening it
+
+| Change | Start here | Add before considering it complete |
+| --- | --- | --- |
+| New required field | `FieldName`, `ExtractionContract`, `validate_record` | Missing, wrong-type, bounds, and round-trip tests |
+| New contract profile | `ExtractionContract::catalog()` | Superset/compatibility test and bounded collector brief test |
+| New Bright Data operation | `ScraperOperation` | Mutation classification, timeout, exact argv, JSON-output, and injection tests |
+| New run phase | `RunState::allowed_next()` | Happy path, forbidden bypass, resume, and terminal-state tests |
+| New persisted artifact | `RunReceipt`, `RunEvidence`, `CheckId::all()` | Fingerprint, missing, unreadable, tamper, and privacy tests |
+| New report surface | `ReportInputs` | Escaping, private-path, failed-verification, and fixture-label tests |
+
+That checklist is the scalability strategy: new capabilities plug into explicit
+typed seams, and every seam states the proof obligations that come with it.
+
+## Where the competition criteria show up
+
+The [official judging criteria](https://www.wemakedevs.org/hackathons/scrape-verse)
+ask whether the problem is useful, the implementation is complete and well
+structured, Scraper Studio is central, failures are handled, and the result is
+clearly presented.
+
+- **Potential impact:** incomplete scraper output is stopped before it becomes
+  trusted downstream data.
+- **Technical implementation:** the remote effect boundary, deterministic core,
+  durable state machine, and replay verifier have separate responsibilities.
+- **Use of Scraper Studio:** the product depends on a real custom collector and
+  its create, run, heal, and approve flow—not a decorative API call.
+- **Reliability and self-healing:** schema drift becomes named validation
+  failures, a bounded repair, same-contract re-collection, and tamper-evident
+  proof.
+- **Presentation:** the live evidence directory contains the structured output,
+  exact before/after artifacts, verification receipt, and self-contained report.
+
+The checked-in evidence supports one controlled live repair on one public page.
+It does not claim universal repair success or production-scale reliability.

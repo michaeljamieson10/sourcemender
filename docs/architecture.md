@@ -1,23 +1,82 @@
 # Architecture
 
-SourceMender separates remote collection from deterministic admission:
+SourceMender has one architectural rule: remote systems may produce evidence,
+but only deterministic local code may admit it.
 
 ```text
-public page
-    -> Bright Data discovery / collector
-    -> bounded CLI adapter
-    -> deterministic contract validator
-       -> accepted: canonical document + evidence receipt
-       -> rejected: named failures + bounded repair request
-                    -> proposed repair
-                    -> explicit approval
-                    -> re-collect through the same validator
+untrusted public page
+        |
+        v
+Bright Data Scraper Studio        remote, useful, nondeterministic
+  create -> run -> heal
+        |
+        v
+bounded CLI adapter               typed argv, finite time/output, redaction
+        |
+        v
+versioned contract validator      pure Rust, stable failure codes
+   | pass                 | fail
+   v                      v
+canonical document       bounded repair request
+   |                      -> Bright Data proposal
+   |                      -> explicit approval boundary
+   |                      -> re-collect
+   |                              |
+   +------------------------------+
+                  |
+                  v
+same validator -> receipt -> independent 14-check replay
 ```
 
-The validator owns 26 stable failure codes. Model output may rank records or
-draft a briefing, but it cannot approve a repair, manufacture a collected
-record, or turn a failed contract into a passing one.
+## Three layers, three jobs
 
-The verifier consumes stored bytes, re-derives their SHA-256 identities,
-replays validation, and checks that an approval names the exact proposal that
-was reviewed.
+| Layer | Crate | Owns | Must not own |
+| --- | --- | --- | --- |
+| Foundation | `sourcemender-foundation` | SHA-256 identities, UTC timestamps, privacy-safe paths | Product workflow or network access |
+| Deterministic core | `sourcemender-core` | Contracts, validation, repair requests, run states, receipts, replay verification, reports | Subprocess execution, network access, ambient clock reads |
+| Effect boundary | `sourcemender-cli` | Files, bounded processes, Bright Data authentication handoff, orchestration | Deciding whether unvalidated data is acceptable |
+
+This split keeps the decision boundary inexpensive to test. The core receives
+bytes, a contract, and an explicit timestamp; it returns typed values. Tests do
+not need the network, credentials, Bright Data credits, or a running model.
+
+## The safety properties are code, not conventions
+
+1. **Bright Data access is an allowlist.** `ScraperOperation` is a closed enum.
+   It constructs argv entries directly; no shell command string or arbitrary
+   subcommand escape hatch exists.
+2. **Validation fails by name.** The validator owns 26 stable failure codes and
+   bounds payload size, record count, field size, URLs, evidence count, and the
+   number of issues it will retain.
+3. **Repair scope comes from the rejection.** A `HealRequest` can only be built
+   from a failed `ValidationReport`. Its prompt names the rejected fields and
+   explicitly preserves fields that already work.
+4. **Approval is a state transition.** The run journal has no legal path from
+   validation failure to re-collection that bypasses `AwaitingApproval` and
+   `HealApproved`.
+5. **Approval is content-bound.** The decision names the proposal fingerprint;
+   the proposal names both the request and Bright Data response fingerprints.
+6. **Verification distrusts the receipt.** It re-hashes stored artifacts and
+   replays both validator verdicts. Missing or unreadable evidence fails when
+   the receipt claimed that evidence existed.
+
+Model output may rank already validated records or draft a briefing. It cannot
+approve a repair, manufacture a collected record, or turn a failed contract
+into a passing one.
+
+## Designed extension points
+
+The boundaries are deliberately narrow so growth does not require rewriting
+the trust model:
+
+- A new extraction profile extends `ExtractionContract`; every payload still
+  enters through the same validator.
+- A new Bright Data action adds a `ScraperOperation` variant, forcing an
+  explicit timeout class, mutation policy, argv shape, and security tests.
+- A new persisted proof adds a stable `CheckId` and one focused verifier; the
+  report order is registered in `CheckId::all()`.
+- A new presentation can consume receipts and verification reports without
+  gaining authority to change either.
+
+For a guided reading path through the implementation, see
+[Code tour](code-tour.md).
