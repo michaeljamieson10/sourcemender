@@ -7,6 +7,9 @@ use std::thread;
 
 use super::WorkerProcessError;
 
+/// Fixed read size per pipe without charging 16 KiB to each reader's stack.
+const READ_CHUNK_BYTES: usize = 16 * 1024;
+
 /// Owns both pipe readers and their shared output budget.
 pub(super) struct StreamCapture {
     stdout: Arc<Mutex<Vec<u8>>>,
@@ -149,9 +152,9 @@ pub(super) fn spawn_collector(
     budget: Arc<CaptureBudget>,
 ) -> thread::JoinHandle<std::io::Result<()>> {
     thread::spawn(move || {
-        let mut buffer = [0_u8; 16 * 1024];
+        let mut buffer = vec![0_u8; READ_CHUNK_BYTES].into_boxed_slice();
         loop {
-            let read = match reader.read(&mut buffer) {
+            let read = match reader.read(buffer.as_mut()) {
                 Ok(read) => read,
                 Err(error) => {
                     capture_failed.store(true, Ordering::Release);
