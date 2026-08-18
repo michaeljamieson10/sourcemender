@@ -10,8 +10,7 @@ use std::fmt;
 use serde::Deserialize;
 use sourcemender_foundation::ProjectRelativePath;
 
-use crate::contract::FieldName;
-use crate::issue::IssueCode;
+use crate::contract::deserialize_field_names;
 use crate::text::bounded_single_line;
 
 use super::ArtifactRef;
@@ -20,99 +19,14 @@ use super::ArtifactRef;
 pub(super) const MAX_RECEIPT_ARTIFACTS: usize = 64;
 const MAX_ARTIFACT_KIND_CHARS: usize = 64;
 const MAX_ARTIFACT_PATH_CHARS: usize = 512;
-pub(super) fn deserialize_issue_codes<'de, D>(deserializer: D) -> Result<Vec<IssueCode>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    struct BoundedCodes;
-
-    impl<'de> serde::de::Visitor<'de> for BoundedCodes {
-        type Value = Vec<IssueCode>;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            write!(
-                formatter,
-                "at most {} unique issue codes",
-                IssueCode::all().len()
-            )
-        }
-
-        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
-        where
-            A: serde::de::SeqAccess<'de>,
-        {
-            use serde::de::Error as _;
-
-            let limit = IssueCode::all().len();
-            let mut codes = Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(limit));
-            let mut seen = BTreeSet::new();
-            while let Some(code) = sequence.next_element()? {
-                if codes.len() == limit {
-                    return Err(A::Error::custom(
-                        "validation summary has too many issue codes",
-                    ));
-                }
-                if !seen.insert(code) {
-                    return Err(A::Error::custom("validation summary repeats an issue code"));
-                }
-                codes.push(code);
-            }
-            Ok(codes)
-        }
-    }
-
-    deserializer.deserialize_seq(BoundedCodes)
-}
-
 pub(super) fn deserialize_failing_fields<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    struct BoundedFields;
-
-    impl<'de> serde::de::Visitor<'de> for BoundedFields {
-        type Value = Vec<String>;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            write!(
-                formatter,
-                "at most {} unique registered field names",
-                FieldName::all().len()
-            )
-        }
-
-        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
-        where
-            A: serde::de::SeqAccess<'de>,
-        {
-            use serde::de::Error as _;
-
-            let limit = FieldName::all().len();
-            let mut fields = Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(limit));
-            let mut seen = BTreeSet::new();
-            while let Some(field) = sequence.next_element::<String>()? {
-                if fields.len() == limit {
-                    return Err(A::Error::custom(
-                        "validation summary has too many failing fields",
-                    ));
-                }
-                if FieldName::from_wire(&field).is_none() {
-                    return Err(A::Error::custom(
-                        "validation summary names an unknown failing field",
-                    ));
-                }
-                if !seen.insert(field.clone()) {
-                    return Err(A::Error::custom(
-                        "validation summary repeats a failing field",
-                    ));
-                }
-                fields.push(field);
-            }
-            Ok(fields)
-        }
-    }
-
-    deserializer.deserialize_seq(BoundedFields)
+    Ok(deserialize_field_names(deserializer)?
+        .into_iter()
+        .map(|field| field.as_str().to_owned())
+        .collect())
 }
 
 pub(super) fn deserialize_artifact_kind<'de, D>(deserializer: D) -> Result<String, D::Error>

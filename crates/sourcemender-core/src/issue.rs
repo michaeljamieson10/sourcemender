@@ -9,8 +9,10 @@ use serde::{Deserialize, Serialize};
 use crate::text::bounded_single_line;
 
 mod code;
+mod persistence;
 
 pub use code::IssueCode;
+pub(crate) use persistence::{deserialize_diagnosis_codes, deserialize_issue_codes};
 
 /// One deterministic reason a payload failed, with enough context to act on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

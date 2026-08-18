@@ -12,7 +12,7 @@ mod field;
 mod persistence;
 
 pub use field::FieldName;
-pub(crate) use persistence::deserialize_contract_id;
+pub(crate) use persistence::{deserialize_contract_id, deserialize_field_names};
 
 const MIN_CONTRACT_RECORDS: usize = 1;
 pub(crate) const MAX_CONTRACT_RECORDS: usize = 500;

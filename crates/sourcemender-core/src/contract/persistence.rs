@@ -99,9 +99,27 @@ pub(super) fn deserialize_required_fields<'de, D>(
 where
     D: serde::Deserializer<'de>,
 {
-    struct BoundedFields;
+    deserialize_fields::<D, true>(deserializer)
+}
 
-    impl<'de> serde::de::Visitor<'de> for BoundedFields {
+pub(crate) fn deserialize_field_names<'de, D>(deserializer: D) -> Result<Vec<FieldName>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_fields::<D, false>(deserializer)
+}
+
+fn deserialize_fields<'de, D, const REQUIRE_NONEMPTY: bool>(
+    deserializer: D,
+) -> Result<Vec<FieldName>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct BoundedFields<const REQUIRE_NONEMPTY: bool>;
+
+    impl<'de, const REQUIRE_NONEMPTY: bool> serde::de::Visitor<'de>
+        for BoundedFields<REQUIRE_NONEMPTY>
+    {
         type Value = Vec<FieldName>;
 
         fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -130,7 +148,7 @@ where
                 }
                 fields.push(field);
             }
-            if fields.is_empty() {
+            if REQUIRE_NONEMPTY && fields.is_empty() {
                 return Err(A::Error::custom(
                     "contract must require at least one registered field",
                 ));
@@ -139,5 +157,5 @@ where
         }
     }
 
-    deserializer.deserialize_seq(BoundedFields)
+    deserializer.deserialize_seq(BoundedFields::<REQUIRE_NONEMPTY>)
 }

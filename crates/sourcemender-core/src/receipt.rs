@@ -79,7 +79,7 @@ pub struct ValidationSummary {
     /// SHA-256 identity of the exact payload bytes.
     pub payload_fingerprint: Fingerprint,
     /// Codes only. The detail text stays in the per-run validation file.
-    #[serde(deserialize_with = "persistence::deserialize_issue_codes")]
+    #[serde(deserialize_with = "crate::issue::deserialize_issue_codes")]
     pub issue_codes: Vec<IssueCode>,
     /// The fields a repair had to recover, when the failure was field-scoped.
     #[serde(deserialize_with = "persistence::deserialize_failing_fields")]
