@@ -141,6 +141,10 @@ diagnostic cells. Streaming SHA-256 uses a heap buffer rather than placing 64
 KiB on every worker stack, and refuses a broken reader that over-reports that
 buffer instead of indexing beyond it.
 
+Canonical UTC timestamps write directly into an existing formatter, including
+fractional seconds. Prompts and diagnostics therefore do not allocate a
+timestamp-sized intermediary every time they append an already typed instant.
+
 Worker-output redaction also borrows the captured response until an exact
 registered secret actually matches. Clean output therefore enters the generic
 shape redactor without an otherwise redundant response-sized copy, and

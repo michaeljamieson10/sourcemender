@@ -46,7 +46,13 @@ impl UtcTimestamp {
     /// Format the timestamp in canonical RFC 3339 UTC form.
     #[must_use]
     pub fn to_rfc3339(self) -> String {
-        let mut value = format!(
+        self.to_string()
+    }
+
+    /// Write the canonical representation into the caller's formatter.
+    fn fmt_rfc3339(self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
             self.0.year(),
             u8::from(self.0.month()),
@@ -54,15 +60,21 @@ impl UtcTimestamp {
             self.0.hour(),
             self.0.minute(),
             self.0.second(),
-        );
-        let nanosecond = self.0.nanosecond();
-        if nanosecond != 0 {
-            let fraction = format!("{nanosecond:09}");
-            value.push('.');
-            value.push_str(fraction.trim_end_matches('0'));
+        )?;
+        let mut fraction = self.0.nanosecond();
+        if fraction != 0 {
+            let mut width = 9_usize;
+            loop {
+                let shortened = fraction / 10;
+                if shortened * 10 != fraction {
+                    break;
+                }
+                fraction = shortened;
+                width -= 1;
+            }
+            write!(formatter, ".{fraction:0width$}")?;
         }
-        value.push('Z');
-        value
+        formatter.write_str("Z")
     }
 
     /// Emit the UTC offset spelling used by the existing Python-v1 learning
@@ -81,7 +93,7 @@ impl UtcTimestamp {
 
 impl fmt::Display for UtcTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.to_rfc3339())
+        self.fmt_rfc3339(formatter)
     }
 }
 
