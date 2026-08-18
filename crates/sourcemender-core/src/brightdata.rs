@@ -304,6 +304,28 @@ mod tests {
     }
 
     #[test]
+    fn binary_resolution_sources_have_stable_receipt_labels() {
+        let cases = [
+            (
+                ResolvedBinary::configured("/opt/brightdata/bin/brightdata"),
+                BinarySource::Configured,
+                "configured",
+            ),
+            (
+                ResolvedBinary::on_path("brightdata"),
+                BinarySource::OnPath,
+                "path",
+            ),
+            (ResolvedBinary::npx("npx"), BinarySource::Npx, "npx"),
+        ];
+
+        for (binary, source, label) in cases {
+            assert_eq!(binary.source, source);
+            assert_eq!(binary.source.as_str(), label);
+        }
+    }
+
+    #[test]
     fn timeout_classes_are_finite_and_outlive_the_cli_poll() {
         for class in [
             TimeoutClass::Immediate,
@@ -396,6 +418,29 @@ mod tests {
         let redactor = Redactor::default();
         let text = "collector c_mpohus372o5tmid1jk returned 3 records";
         assert_eq!(redactor.redact(text), text);
+    }
+
+    #[test]
+    fn arbitrary_worker_bytes_are_lossily_decoded_then_redacted() {
+        let mut redactor = Redactor::default();
+        redactor.add_secret("super-secret-api-key-value");
+
+        let redacted = redactor
+            .redact_bytes(b"worker \xff leaked super-secret-api-key-value and Bearer abcdef123456");
+
+        assert!(redacted.contains('\u{fffd}'));
+        assert!(!redacted.contains("super-secret-api-key-value"));
+        assert!(!redacted.contains("abcdef123456"));
+        assert_eq!(redacted.matches(REDACTION_PLACEHOLDER).count(), 2);
+    }
+
+    #[test]
+    fn incomplete_secret_shapes_remain_readable_prose() {
+        let redactor = Redactor::default();
+
+        for text in ["prefix sk-", "Bearer short", "Bearer of good news"] {
+            assert_eq!(redactor.redact(text), text);
+        }
     }
 
     #[test]

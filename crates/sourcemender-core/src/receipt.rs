@@ -651,6 +651,74 @@ mod tests {
     }
 
     #[test]
+    fn an_unchanged_success_is_not_narrated_as_a_repair() {
+        let mut receipt = healed_receipt();
+        receipt.initial_validation = Some(passed_summary());
+        receipt.heal_rounds = 0;
+        receipt.approval = None;
+        receipt.final_validation = None;
+        receipt.durations = RunDurations::default();
+
+        let narrative = receipt.narrative().join("\n");
+        assert!(narrative.contains("First run passed with 3 record(s)"));
+        assert!(!narrative.contains("Self-healing requested"));
+        assert!(!narrative.contains("Repaired run"));
+        assert!(!narrative.contains("Total recovery time"));
+    }
+
+    #[test]
+    fn rejected_and_unsuccessful_repairs_are_narrated_honestly() {
+        let mut receipt = healed_receipt();
+        receipt.approval.as_mut().unwrap().decision = ApprovalDecision::Reject;
+        receipt.final_validation.as_mut().unwrap().status = ValidationStatus::Failed;
+
+        let narrative = receipt.narrative().join("\n");
+        assert!(narrative.contains("Repair REJECTED"));
+        assert!(narrative.contains("Repaired run still failed"));
+        assert!(!narrative.contains("Repaired run PASSED"));
+    }
+
+    #[test]
+    fn an_issue_code_explains_a_failure_without_field_names() {
+        let mut receipt = healed_receipt();
+        let initial = receipt.initial_validation.as_mut().unwrap();
+        initial.failing_fields.clear();
+        let expected_reason = initial.issue_codes[0].summary();
+
+        assert!(receipt
+            .narrative()
+            .join("\n")
+            .contains(&format!("First run REJECTED: {expected_reason}")));
+    }
+
+    #[test]
+    fn a_failure_without_diagnostics_uses_a_conservative_reason() {
+        let mut receipt = healed_receipt();
+        let initial = receipt.initial_validation.as_mut().unwrap();
+        initial.failing_fields.clear();
+        initial.issue_codes.clear();
+
+        assert!(receipt
+            .narrative()
+            .join("\n")
+            .contains("First run REJECTED: unusable output"));
+    }
+
+    #[test]
+    fn a_receipt_without_validation_still_identifies_its_producer_and_source() {
+        let mut receipt = healed_receipt();
+        receipt.initial_validation = None;
+        receipt.final_validation = None;
+
+        let narrative = receipt.narrative().join("\n");
+        assert!(narrative.contains("Bright Data CLI 0.3.3 (npx)"));
+        assert!(narrative.contains("Collector c_mpohus372o5tmid1jk"));
+        assert!(narrative.contains("Source www.wemakedevs.org/hackathons"));
+        assert!(!narrative.contains("First run"));
+        assert!(!narrative.contains("Repaired run"));
+    }
+
+    #[test]
     fn fixture_mode_is_labelled_unmistakably() {
         let mut receipt = healed_receipt();
         receipt.mode = RunMode::Fixture;

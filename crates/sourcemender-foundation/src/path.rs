@@ -206,6 +206,41 @@ mod tests {
     fn accepts_canonical_project_path() {
         let path = ProjectRelativePath::new("sourcemender/build/report.json").unwrap();
         assert_eq!(path.as_str(), "sourcemender/build/report.json");
+        assert_eq!(path.to_string(), "sourcemender/build/report.json");
+        assert_eq!(path.as_ref(), "sourcemender/build/report.json");
+        assert_eq!(
+            path.to_path_buf(),
+            PathBuf::from("sourcemender/build/report.json")
+        );
+    }
+
+    #[test]
+    fn project_paths_round_trip_through_text_and_json() {
+        let parsed: ProjectRelativePath = "build/reports/latest.json".parse().unwrap();
+        let encoded = serde_json::to_string(&parsed).unwrap();
+        let decoded: ProjectRelativePath = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(encoded, r#""build/reports/latest.json""#);
+        assert_eq!(decoded, parsed);
+    }
+
+    #[test]
+    fn joining_paths_revalidates_the_child() {
+        let root = ProjectRelativePath::new("build/reports").unwrap();
+
+        assert_eq!(
+            root.join("2026/submission.json").unwrap().as_str(),
+            "build/reports/2026/submission.json"
+        );
+        assert!(root.join("../private.json").is_err());
+        assert!(root.join("/etc/passwd").is_err());
+    }
+
+    #[test]
+    fn invalid_project_paths_fail_json_admission() {
+        for encoded in [r#""""#, r#""../private.json""#, r#""build\\private""#] {
+            assert!(serde_json::from_str::<ProjectRelativePath>(encoded).is_err());
+        }
     }
 
     #[test]
