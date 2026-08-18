@@ -122,23 +122,32 @@ fn records_from_array(
     items: Vec<Value>,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<Vec<Map<String, Value>>> {
-    if items.is_empty() {
-        issues.push(ValidationIssue::new(
-            IssueCode::ResearchEmptyResult,
-            "the collector returned an empty list",
-        ));
-        return None;
-    }
-
     // The parsed input already owns every item. Reserving another pointer slot
     // for an attacker-sized root array would amplify peak memory before the
     // contract can reject its count. Start at the compiled contract ceiling;
     // nested envelopes can still grow the vector so record counts and
     // diagnostics remain historically exact.
     let mut records = Vec::with_capacity(items.len().min(MAX_CONTRACT_RECORDS));
+    append_array_records(items, issues, &mut records);
+    (!records.is_empty()).then_some(records)
+}
+
+/// Flatten one owned result array directly into the final record storage.
+fn append_array_records(
+    items: Vec<Value>,
+    issues: &mut Vec<ValidationIssue>,
+    records: &mut Vec<Map<String, Value>>,
+) {
+    if items.is_empty() {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchEmptyResult,
+            "the collector returned an empty list",
+        ));
+        return;
+    }
     for (index, item) in items.into_iter().enumerate() {
         match item {
-            Value::Object(map) => append_object_records(map, issues, &mut records),
+            Value::Object(map) => append_object_records(map, issues, records),
             other => {
                 if has_issue_capacity(issues) {
                     issues.push(ValidationIssue::record(
@@ -150,7 +159,6 @@ fn records_from_array(
             }
         }
     }
-    (!records.is_empty()).then_some(records)
 }
 
 /// Append either one domain record or the rows inside a per-input envelope.
@@ -170,9 +178,7 @@ fn append_object_records(
         records.push(object);
         return;
     };
-    if let Some(mut extracted) = records_from_array(nested, issues) {
-        records.append(&mut extracted);
-    }
+    append_array_records(nested, issues, records);
 }
 
 /// Interpret a root object as a known envelope or one domain record.
