@@ -57,7 +57,8 @@ Cross-feature behavior is separated by question:
 domain gate, [`evidence.rs`](../crates/sourcemender-core/tests/evidence.rs)
 replays the checked-in proof set, and
 [`layering.rs`](../crates/sourcemender-core/tests/layering.rs) compile-audits
-dependency direction, effect isolation, reviewer links, and numeric claims.
+dependency direction, effect isolation, reviewer links, numeric claims, and a
+proof-backed row for every equally weighted judging criterion.
 
 The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,

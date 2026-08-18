@@ -293,6 +293,56 @@ fn reviewer_documentation_links_resolve_inside_the_checkout() {
 }
 
 #[test]
+fn judge_guide_maps_every_competition_criterion_to_evidence() {
+    let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let judge_guide = fs::read_to_string(core_dir.join("../../docs/judge-guide.md"))
+        .expect("judge guide must be readable");
+    let criteria = [
+        "Potential impact",
+        "Creativity / innovation",
+        "Technical implementation",
+        "Use of Scraper Studio",
+        "Reliability / self-healing",
+        "Presentation",
+    ];
+
+    assert!(
+        judge_guide.contains("The six equally weighted"),
+        "judge guide must preserve the competition's equal weighting"
+    );
+    for criterion in criteria {
+        let row_prefix = format!("| {criterion} |");
+        let matching_rows = judge_guide
+            .lines()
+            .filter(|line| line.starts_with(&row_prefix))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            matching_rows.len(),
+            1,
+            "judge guide must map {criterion:?} exactly once"
+        );
+
+        let columns = matching_rows[0]
+            .split('|')
+            .map(str::trim)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            columns.len(),
+            5,
+            "the {criterion:?} row must retain criterion, answer, and proof columns"
+        );
+        assert!(
+            !columns[2].is_empty(),
+            "the {criterion:?} row must give a judge-visible answer"
+        );
+        assert!(
+            columns[3].contains("]("),
+            "the {criterion:?} row must link to concrete proof"
+        );
+    }
+}
+
+#[test]
 fn reviewer_claim_counts_track_the_typed_registries() {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let docs = core_dir.join("../../docs");
