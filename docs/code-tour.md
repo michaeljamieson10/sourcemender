@@ -90,8 +90,11 @@ worker and allowlists its environment, and `process.rs` supervises that worker
 under finite time and output budgets. At the effect layer, `policy.rs` reads the
 operator's process-wide allow/deny setting at each live-effect boundary and
 delegates to a pure closed decision that is tested without changing ambient
-process state. `redaction.rs` is the shared final guard before worker text can
-be shown or persisted.
+process state. Process supervision likewise makes concurrent stop priority
+explicit: capture integrity, output size, deadline, then operator cancellation;
+every reason terminates the complete worker tree before control returns.
+`redaction.rs` is the shared final guard before worker text can be shown or
+persisted.
 
 Discovery follows the same layout: `discover.rs` defines the public report and
 versioned default intent, `discover/response.rs` admits untrusted Bright Data

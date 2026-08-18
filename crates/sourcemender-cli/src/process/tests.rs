@@ -78,6 +78,18 @@ fn refuses_combined_output_beyond_the_shared_ceiling() {
 }
 
 #[test]
+fn terminates_a_live_worker_as_soon_as_the_shared_output_ceiling_is_crossed() {
+    let error = run_bounded_capture(
+        &mut shell("printf '12345'; printf '67890' >&2; exec sleep 5"),
+        Duration::from_secs(1),
+        9,
+    )
+    .unwrap_err();
+
+    assert!(matches!(error, WorkerProcessError::OutputTooLarge(9)));
+}
+
+#[test]
 fn preserves_both_streams_at_the_exact_shared_ceiling() {
     let captured = run_bounded_capture(
         &mut shell("printf '12345'; printf '67890' >&2"),
@@ -127,4 +139,27 @@ fn a_broken_wait_handle_fails_closed_instead_of_leaving_pipe_readers_blocked() {
 
     assert!(matches!(error, WorkerProcessError::Wait(_)));
     capture.finish().unwrap();
+}
+
+#[test]
+fn supervision_reports_the_most_specific_concurrent_stop_reason() {
+    use super::supervision::{select_stop_reason, StopReason};
+
+    assert_eq!(
+        select_stop_reason(true, Some(9), Some(Duration::from_secs(1)), true),
+        Some(StopReason::CaptureFailed)
+    );
+    assert_eq!(
+        select_stop_reason(false, Some(9), Some(Duration::from_secs(1)), true),
+        Some(StopReason::OutputTooLarge(9))
+    );
+    assert_eq!(
+        select_stop_reason(false, None, Some(Duration::from_secs(1)), true),
+        Some(StopReason::TimedOut(Duration::from_secs(1)))
+    );
+    assert_eq!(
+        select_stop_reason(false, None, None, true),
+        Some(StopReason::TerminationRequested)
+    );
+    assert_eq!(select_stop_reason(false, None, None, false), None);
 }

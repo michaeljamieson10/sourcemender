@@ -16,6 +16,15 @@ static ACTIVE_PROCESS_GROUP: std::sync::atomic::AtomicI32 = std::sync::atomic::A
 static TERMINATION_REQUESTED: AtomicBool = AtomicBool::new(false);
 static SIGNAL_HANDLER: OnceLock<Result<(), String>> = OnceLock::new();
 
+/// Why a live worker must stop, in supervision-priority order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum StopReason {
+    CaptureFailed,
+    OutputTooLarge(usize),
+    TimedOut(Duration),
+    TerminationRequested,
+}
+
 pub(super) fn prepare_signal_forwarding() -> Result<(), WorkerProcessError> {
     TERMINATION_REQUESTED.store(false, Ordering::Release);
     SIGNAL_HANDLER
@@ -46,31 +55,68 @@ pub(super) fn supervise_child(
                 return Err(WorkerProcessError::Wait(error));
             }
         };
-        match polled {
-            Some(status) => return Ok(status),
-            None if capture.failed() => {
-                terminate_tree(child, TERMINATION_GRACE);
-                let _ = child.wait();
-                return Err(WorkerProcessError::Capture(std::io::Error::other(
-                    "output capture stopped before the process exited",
-                )));
-            }
-            None if capture.exceeded_limit() => {
-                terminate_tree(child, TERMINATION_GRACE);
-                let _ = child.wait();
-                return Err(WorkerProcessError::OutputTooLarge(capture.output_limit()));
-            }
-            None if started.elapsed() >= timeout => {
-                terminate_tree(child, TERMINATION_GRACE);
-                let _ = child.wait();
-                return Err(WorkerProcessError::TimedOut(timeout));
-            }
-            None if TERMINATION_REQUESTED.load(Ordering::Acquire) => {
-                terminate_tree(child, TERMINATION_GRACE);
-                return child.wait().map_err(WorkerProcessError::Wait);
-            }
-            None => thread::sleep(POLL_INTERVAL),
+        if let Some(status) = polled {
+            return Ok(status);
         }
+
+        if let Some(reason) = select_stop_reason(
+            capture.failed(),
+            capture.exceeded_limit().then_some(capture.output_limit()),
+            (started.elapsed() >= timeout).then_some(timeout),
+            TERMINATION_REQUESTED.load(Ordering::Acquire),
+        ) {
+            return stop_child(child, reason);
+        }
+
+        thread::sleep(POLL_INTERVAL);
+    }
+}
+
+/// Select one failure even if concurrent observations become visible together.
+///
+/// Capture integrity wins over size, size wins over time, and all three win
+/// over an operator signal. This keeps the most specific primary failure while
+/// still guaranteeing that every stop path terminates the complete tree.
+pub(super) const fn select_stop_reason(
+    capture_failed: bool,
+    output_limit: Option<usize>,
+    timed_out: Option<Duration>,
+    termination_requested: bool,
+) -> Option<StopReason> {
+    if capture_failed {
+        Some(StopReason::CaptureFailed)
+    } else if let Some(limit) = output_limit {
+        Some(StopReason::OutputTooLarge(limit))
+    } else if let Some(timeout) = timed_out {
+        Some(StopReason::TimedOut(timeout))
+    } else if termination_requested {
+        Some(StopReason::TerminationRequested)
+    } else {
+        None
+    }
+}
+
+fn stop_child(
+    child: &mut std::process::Child,
+    reason: StopReason,
+) -> Result<std::process::ExitStatus, WorkerProcessError> {
+    terminate_tree(child, TERMINATION_GRACE);
+    match reason {
+        StopReason::CaptureFailed => {
+            let _ = child.wait();
+            Err(WorkerProcessError::Capture(std::io::Error::other(
+                "output capture stopped before the process exited",
+            )))
+        }
+        StopReason::OutputTooLarge(limit) => {
+            let _ = child.wait();
+            Err(WorkerProcessError::OutputTooLarge(limit))
+        }
+        StopReason::TimedOut(timeout) => {
+            let _ = child.wait();
+            Err(WorkerProcessError::TimedOut(timeout))
+        }
+        StopReason::TerminationRequested => child.wait().map_err(WorkerProcessError::Wait),
     }
 }
 
