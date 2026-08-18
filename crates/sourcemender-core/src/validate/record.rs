@@ -364,9 +364,10 @@ fn location_type_field(
     issues: &mut Vec<ValidationIssue>,
 ) -> LocationType {
     let field = FieldName::LocationType;
+    let required = contract.requires(field);
     match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if contract.requires(field) {
+            if required {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldMissing,
                     index,
@@ -376,7 +377,21 @@ fn location_type_field(
             }
             LocationType::Unknown
         }
-        Some(Value::String(value)) => LocationType::from_text(value),
+        Some(Value::String(value)) => {
+            let location_type = LocationType::from_text(value);
+            if required && matches!(location_type, LocationType::Unknown) {
+                let (code, detail) = if value.trim().is_empty() {
+                    (IssueCode::ResearchFieldEmpty, "field is present but blank")
+                } else {
+                    (
+                        IssueCode::ResearchFieldType,
+                        "location_type must be one of remote, in_person, or hybrid",
+                    )
+                };
+                issues.push(ValidationIssue::field(code, index, field.as_str(), detail));
+            }
+            location_type
+        }
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,

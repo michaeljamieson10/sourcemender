@@ -60,6 +60,18 @@ fn strict() -> ExtractionContract {
     ExtractionContract::hardware_grade()
 }
 
+fn requiring_only(field: FieldName) -> ExtractionContract {
+    ExtractionContract {
+        contract_id: format!("only-{}", field.as_str()),
+        label: "single-field probe".to_owned(),
+        required_fields: vec![field],
+        min_records: 1,
+        max_records: 500,
+        max_extraction_age_seconds: None,
+        allow_unknown_fields: true,
+    }
+}
+
 fn codes(raw: &[u8], contract: &ExtractionContract) -> Vec<IssueCode> {
     validate_payload(raw, contract, now()).report.codes()
 }
@@ -386,6 +398,52 @@ fn a_blank_required_field_is_distinguished_from_a_missing_one() {
         &strict(),
         IssueCode::ResearchFieldEmpty,
     );
+}
+
+#[test]
+fn required_optional_text_fields_reject_blank_values() {
+    for field in [
+        FieldName::LocationName,
+        FieldName::RequirementsSummary,
+        FieldName::EligibilitySummary,
+    ] {
+        let mut record = complete_record();
+        record[field.as_str()] = json!("   ");
+
+        let report = validate_payload(&payload(&[record]), &requiring_only(field), now()).report;
+        assert!(
+            report.issues.iter().any(|issue| {
+                issue.code == IssueCode::ResearchFieldEmpty
+                    && issue.field.as_deref() == Some(field.as_str())
+            }),
+            "a contract requiring `{field}` accepted a blank value"
+        );
+    }
+}
+
+#[test]
+fn a_required_location_type_must_use_the_supported_vocabulary() {
+    for (value, expected) in [
+        ("   ", IssueCode::ResearchFieldEmpty),
+        ("telepathic", IssueCode::ResearchFieldType),
+    ] {
+        let mut record = complete_record();
+        record[FieldName::LocationType.as_str()] = json!(value);
+
+        let report = validate_payload(
+            &payload(&[record]),
+            &requiring_only(FieldName::LocationType),
+            now(),
+        )
+        .report;
+        assert!(
+            report.issues.iter().any(|issue| {
+                issue.code == expected
+                    && issue.field.as_deref() == Some(FieldName::LocationType.as_str())
+            }),
+            "a required location_type accepted `{value}`"
+        );
+    }
 }
 
 #[test]
@@ -1134,15 +1192,7 @@ fn every_rejection_carries_a_stable_code_and_plain_language() {
 #[test]
 fn requiring_any_single_field_actually_rejects_a_record_that_omits_it() {
     for field in FieldName::all() {
-        let contract = ExtractionContract {
-            contract_id: format!("only-{}", field.as_str()),
-            label: "single-field probe".to_owned(),
-            required_fields: vec![*field],
-            min_records: 1,
-            max_records: 500,
-            max_extraction_age_seconds: None,
-            allow_unknown_fields: true,
-        };
+        let contract = requiring_only(*field);
         let raw = payload(&[record_without(&[field.as_str()])]);
         let report = validate_payload(&raw, &contract, now()).report;
         assert_eq!(

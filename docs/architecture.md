@@ -79,6 +79,9 @@ environment access from every other core module, including grouped or direct
    discarded during replay. Reading an accepted document also reapplies its
    record, field, citation, numeric-domain, cross-field, and duplicate-identity
    rules before downstream analysis can consume it.
+   Requiredness is enforced uniformly at the typed field boundary: optional-in-
+   schema prose and normalized vocabularies cannot satisfy a stricter custom
+   contract with a blank or unrecognized value.
    The field and diagnosis registries are indexed for constant-time lookup,
    with compile-time proofs that each metadata row still matches its enum
    declaration, has a unique canonical ASCII identity, and still has machine-

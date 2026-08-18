@@ -137,7 +137,19 @@ pub(super) fn optional_text(
             None
         }
         Some(Value::String(value)) => match normalize_bounded_text(value, max_chars) {
-            Ok(normalized) => Some(normalized),
+            Ok(normalized) => {
+                if normalized.is_empty() && contract.requires(field) {
+                    issues.push(ValidationIssue::field(
+                        IssueCode::ResearchFieldEmpty,
+                        index,
+                        field.as_str(),
+                        "field is present but blank",
+                    ));
+                    None
+                } else {
+                    Some(normalized)
+                }
+            }
             Err(actual) => {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldTooLong,
