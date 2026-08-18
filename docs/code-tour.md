@@ -43,11 +43,12 @@ unit proofs live beside them in an adjacent `tests.rs`, for example
 [`verify/tests.rs`](../crates/sourcemender-core/src/verify/tests.rs),
 [`run/tests.rs`](../crates/sourcemender-core/src/run/tests.rs), and
 [`brightdata/tests.rs`](../crates/sourcemender-core/src/brightdata/tests.rs).
-The effect boundary follows the same convention: Unix process-tree,
-deadline, pipe-failure, and shared-output-budget proofs live in
-[`process/tests.rs`](../crates/sourcemender-cli/src/process/tests.rs), leaving
-[`process.rs`](../crates/sourcemender-cli/src/process.rs) as the direct reading
-path through worker supervision.
+The effect boundary follows the same convention: Unix process-tree, deadline,
+pipe-failure, and shared-output-budget proofs live in
+[`process/tests.rs`](../crates/sourcemender-cli/src/process/tests.rs).
+[`process.rs`](../crates/sourcemender-cli/src/process.rs) owns spawning and
+supervision, while [`process/capture.rs`](../crates/sourcemender-cli/src/process/capture.rs)
+owns the two pipe readers and their one atomic combined-byte budget.
 Cross-feature behavior is separated by question:
 [`validation.rs`](../crates/sourcemender-core/tests/validation.rs) exercises the
 domain gate, [`evidence.rs`](../crates/sourcemender-core/tests/evidence.rs)

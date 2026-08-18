@@ -1,10 +1,9 @@
 //! Bounded subprocess transport for the Bright Data CLI.
 
 use std::fmt;
-use std::io::Read;
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -16,6 +15,12 @@ static ACTIVE_PROCESS_GROUP: std::sync::atomic::AtomicI32 = std::sync::atomic::A
 static TERMINATION_REQUESTED: AtomicBool = AtomicBool::new(false);
 static SIGNAL_HANDLER: OnceLock<Result<(), String>> = OnceLock::new();
 static PROCESS_LOCK: Mutex<()> = Mutex::new(());
+
+mod capture;
+
+use capture::StreamCapture;
+#[cfg(test)]
+use capture::{spawn_collector, CaptureBudget};
 
 #[derive(Debug)]
 pub enum WorkerProcessError {
@@ -153,141 +158,6 @@ fn supervise_child(
     }
 }
 
-/// Owns both pipe readers and their shared output budget.
-struct StreamCapture {
-    stdout: Arc<Mutex<Vec<u8>>>,
-    stderr: Arc<Mutex<Vec<u8>>>,
-    capture_failed: Arc<AtomicBool>,
-    budget: Arc<CaptureBudget>,
-    readers: Vec<thread::JoinHandle<std::io::Result<()>>>,
-}
-
-/// Completed output channels kept named so they cannot be swapped by position.
-struct CapturedStreams {
-    stdout: Vec<u8>,
-    stderr: Vec<u8>,
-}
-
-/// One atomic byte allowance shared by the stdout and stderr readers.
-struct CaptureBudget {
-    bytes_seen: AtomicUsize,
-    exceeded: AtomicBool,
-    limit: usize,
-}
-
-impl CaptureBudget {
-    fn new(limit: usize) -> Self {
-        Self {
-            bytes_seen: AtomicUsize::new(0),
-            exceeded: AtomicBool::new(false),
-            limit,
-        }
-    }
-
-    /// Reserve one observed chunk; `false` means the shared ceiling was crossed.
-    fn admit(&self, bytes: usize) -> bool {
-        let previous = self.bytes_seen.fetch_add(bytes, Ordering::AcqRel);
-        if previous.saturating_add(bytes) <= self.limit {
-            return true;
-        }
-        self.exceeded.store(true, Ordering::Release);
-        false
-    }
-
-    fn was_exceeded(&self) -> bool {
-        self.exceeded.load(Ordering::Acquire)
-    }
-}
-
-impl StreamCapture {
-    fn start(child: &mut std::process::Child, output_limit: usize) -> Self {
-        let capture_failed = Arc::new(AtomicBool::new(false));
-        let budget = Arc::new(CaptureBudget::new(output_limit));
-        let stdout = Arc::new(Mutex::new(Vec::new()));
-        let stderr = Arc::new(Mutex::new(Vec::new()));
-        let mut readers = Vec::with_capacity(2);
-
-        if let Some(reader) = child.stdout.take() {
-            readers.push(spawn_collector(
-                reader,
-                Arc::clone(&stdout),
-                Arc::clone(&capture_failed),
-                Arc::clone(&budget),
-            ));
-        }
-        if let Some(reader) = child.stderr.take() {
-            readers.push(spawn_collector(
-                reader,
-                Arc::clone(&stderr),
-                Arc::clone(&capture_failed),
-                Arc::clone(&budget),
-            ));
-        }
-
-        Self {
-            stdout,
-            stderr,
-            capture_failed,
-            budget,
-            readers,
-        }
-    }
-
-    fn exceeded_limit(&self) -> bool {
-        self.budget.was_exceeded()
-    }
-
-    fn output_limit(&self) -> usize {
-        self.budget.limit
-    }
-
-    fn failed(&self) -> bool {
-        self.capture_failed.load(Ordering::Acquire)
-    }
-
-    fn finish(self) -> Result<CapturedStreams, WorkerProcessError> {
-        let Self {
-            stdout,
-            stderr,
-            capture_failed: _,
-            budget,
-            readers,
-        } = self;
-
-        let mut capture_error = None;
-        for reader in readers {
-            let result = reader
-                .join()
-                .unwrap_or_else(|_| Err(std::io::Error::other("output collector thread panicked")));
-            if let Err(error) = result {
-                capture_error.get_or_insert(error);
-            }
-        }
-        if let Some(error) = capture_error {
-            return Err(WorkerProcessError::Capture(error));
-        }
-        if budget.was_exceeded() {
-            return Err(WorkerProcessError::OutputTooLarge(budget.limit));
-        }
-
-        Ok(CapturedStreams {
-            stdout: take_output(stdout, "stdout")?,
-            stderr: take_output(stderr, "stderr")?,
-        })
-    }
-}
-
-fn take_output(output: Arc<Mutex<Vec<u8>>>, name: &str) -> Result<Vec<u8>, WorkerProcessError> {
-    Arc::try_unwrap(output)
-        .map_err(|_| {
-            WorkerProcessError::Wait(std::io::Error::other(format!("{name} collector leaked")))
-        })?
-        .into_inner()
-        .map_err(|_| {
-            WorkerProcessError::Wait(std::io::Error::other(format!("{name} collector poisoned")))
-        })
-}
-
 fn prepare_signal_forwarding() -> Result<(), WorkerProcessError> {
     TERMINATION_REQUESTED.store(false, Ordering::Release);
     SIGNAL_HANDLER
@@ -331,40 +201,6 @@ impl Drop for ActiveProcessGroup {
         ACTIVE_PROCESS_GROUP.store(0, Ordering::Release);
         TERMINATION_REQUESTED.store(false, Ordering::Release);
     }
-}
-
-fn spawn_collector(
-    mut reader: impl Read + Send + 'static,
-    output: Arc<Mutex<Vec<u8>>>,
-    capture_failed: Arc<AtomicBool>,
-    budget: Arc<CaptureBudget>,
-) -> thread::JoinHandle<std::io::Result<()>> {
-    thread::spawn(move || {
-        let mut buffer = [0_u8; 16 * 1024];
-        loop {
-            let read = match reader.read(&mut buffer) {
-                Ok(read) => read,
-                Err(error) => {
-                    capture_failed.store(true, Ordering::Release);
-                    return Err(error);
-                }
-            };
-            if read == 0 {
-                return Ok(());
-            }
-            if !budget.admit(read) {
-                return Ok(());
-            }
-            let mut output = match output.lock() {
-                Ok(output) => output,
-                Err(_) => {
-                    capture_failed.store(true, Ordering::Release);
-                    return Err(std::io::Error::other("output collector lock poisoned"));
-                }
-            };
-            output.extend_from_slice(&buffer[..read]);
-        }
-    })
 }
 
 #[cfg(unix)]

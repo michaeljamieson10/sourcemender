@@ -1,4 +1,7 @@
 use super::*;
+use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 struct FailingReader;
 
