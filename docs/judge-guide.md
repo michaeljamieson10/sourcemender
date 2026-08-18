@@ -34,7 +34,7 @@ Bright Data is the adaptive effect layer, not a decorative API call:
    and sends that prompt to Scraper Studio's heal flow.
 4. Bright Data returns a repair proposal.
 5. After explicit approval, Bright Data applies the repair and runs the same
-   collector again.
+   `c_*` Collector ID again; the downstream contract does not change.
 
 SourceMender supplies the trust boundary Bright Data deliberately cannot
 supply for itself: the remote system proposes and executes extraction changes;
@@ -155,9 +155,11 @@ deterministic runtime, and unreviewed dependency-layer expansion.
 
 ## How does this map to the judging criteria?
 
-The [official criteria](https://www.wemakedevs.org/hackathons/scrape-verse)
-focus on impact, innovation, technical implementation, Scraper Studio usage,
-reliability/self-healing, and presentation. The corresponding evidence is:
+The six equally weighted
+[official criteria](https://www.wemakedevs.org/hackathons/scrape-verse)
+cover impact, innovation, technical implementation, Scraper Studio usage,
+reliability/self-healing, and presentation. Presentation is therefore treated
+as a proof surface, not an afterthought. The corresponding evidence is:
 
 | Criterion | SourceMender evidence |
 | --- | --- |
