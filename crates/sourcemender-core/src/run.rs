@@ -70,6 +70,25 @@ pub enum RunError {
         /// Short fingerprint supplied with the decision.
         actual: String,
     },
+    /// A repair proposal answers a different request than the journal recorded.
+    #[error("the proposal answers a different repair request (expected {expected}, got {actual})")]
+    ProposalRequestMismatch {
+        /// Short fingerprint of the recorded repair request.
+        expected: String,
+        /// Short fingerprint named by the proposal.
+        actual: String,
+    },
+    /// A repair proposal names a different collector than the request.
+    #[error("the proposal names collector {actual}, but the repair requested {expected}")]
+    ProposalCollectorMismatch {
+        /// Collector recorded when the repair was requested.
+        expected: String,
+        /// Collector named by the proposal.
+        actual: String,
+    },
+    /// A malformed journal reached `heal_requested` without its request identity.
+    #[error("the journal has no fingerprint for its pending repair request")]
+    HealRequestIdentityMissing,
     /// Another transition would exceed the bounded event log.
     #[error("the run journal reached its {MAX_JOURNAL_EVENTS} event limit")]
     JournalFull,
@@ -307,8 +326,11 @@ impl RunJournal {
     ///
     /// # Errors
     ///
-    /// Returns a transition error if the journal cannot enter both
-    /// [`RunState::HealProposed`] and [`RunState::AwaitingApproval`].
+    /// Returns [`RunError::ProposalRequestMismatch`] or
+    /// [`RunError::ProposalCollectorMismatch`] when the proposal does not answer
+    /// the repair this journal requested. Returns a transition error if the
+    /// journal cannot enter both [`RunState::HealProposed`] and
+    /// [`RunState::AwaitingApproval`].
     pub fn propose_heal(
         &mut self,
         proposal: &HealProposal,
@@ -319,6 +341,7 @@ impl RunJournal {
         // never stop at `HealProposed` without its matching approval boundary.
         self.ensure_transition(RunState::HealProposed)?;
         self.ensure_event_capacity(2)?;
+        self.check_proposal_lineage(proposal)?;
         self.transition(
             RunState::HealProposed,
             at,
@@ -337,6 +360,33 @@ impl RunJournal {
             proposal_fingerprint: proposal.fingerprint(),
             proposed_at: proposal.proposed_at,
         });
+        Ok(())
+    }
+
+    /// Refuse a remote proposal that is not bound to this run's pending repair.
+    fn check_proposal_lineage(&self, proposal: &HealProposal) -> Result<(), RunError> {
+        let expected_request = self
+            .events
+            .last()
+            .filter(|event| event.state == RunState::HealRequested)
+            .and_then(|event| event.fingerprint)
+            .ok_or(RunError::HealRequestIdentityMissing)?;
+        if proposal.request_fingerprint != expected_request {
+            return Err(RunError::ProposalRequestMismatch {
+                expected: expected_request.short(12),
+                actual: proposal.request_fingerprint.short(12),
+            });
+        }
+
+        let Some(expected_collector) = self.collector_id.as_ref() else {
+            return Err(RunError::HealRequestIdentityMissing);
+        };
+        if proposal.collector_id != *expected_collector {
+            return Err(RunError::ProposalCollectorMismatch {
+                expected: expected_collector.as_str().to_owned(),
+                actual: proposal.collector_id.as_str().to_owned(),
+            });
+        }
         Ok(())
     }
 
@@ -621,6 +671,47 @@ mod tests {
         assert_eq!(journal.state, RunState::AwaitingApproval);
         assert!(journal.state.is_paused());
         assert!(journal.pending_approval.is_some());
+    }
+
+    #[test]
+    fn a_proposal_must_answer_the_recorded_request_and_collector() {
+        let mut journal = journal();
+        journal
+            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+            .unwrap();
+        journal
+            .transition(
+                RunState::ValidationFailed,
+                at("2026-08-17T12:00:31Z"),
+                "hardware_prize missing",
+                None,
+            )
+            .unwrap();
+        let request = heal_request();
+        journal
+            .request_heal(&request, at("2026-08-17T12:01:00Z"))
+            .unwrap();
+        let before = journal.clone();
+
+        let mut wrong_request = proposal(&request, b"response-bytes");
+        wrong_request.request_fingerprint = Fingerprint::sha256(b"another request");
+        assert!(matches!(
+            journal
+                .propose_heal(&wrong_request, at("2026-08-17T12:10:00Z"))
+                .unwrap_err(),
+            RunError::ProposalRequestMismatch { .. }
+        ));
+        assert_eq!(journal, before, "a refused proposal must be atomic");
+
+        let mut wrong_collector = proposal(&request, b"response-bytes");
+        wrong_collector.collector_id = CollectorId::parse("c_anothercollector01").unwrap();
+        assert!(matches!(
+            journal
+                .propose_heal(&wrong_collector, at("2026-08-17T12:10:00Z"))
+                .unwrap_err(),
+            RunError::ProposalCollectorMismatch { .. }
+        ));
+        assert_eq!(journal, before, "a refused proposal must be atomic");
     }
 
     #[test]
