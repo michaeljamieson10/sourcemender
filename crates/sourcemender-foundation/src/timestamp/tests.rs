@@ -22,6 +22,17 @@ fn typed_conversion_requires_utc_and_preserves_the_instant() {
 }
 
 #[test]
+fn typed_conversion_rejects_years_rfc3339_cannot_represent() {
+    let negative_year = time::Date::from_calendar_date(-1, time::Month::January, 1)
+        .unwrap()
+        .midnight()
+        .assume_utc();
+
+    assert!(negative_year.format(&Rfc3339).is_err());
+    assert!(UtcTimestamp::try_from(negative_year).is_err());
+}
+
+#[test]
 fn rejects_malformed_timestamps() {
     for value in ["", "2026-08-17", "not-a-time", "2026-13-40T99:00:00Z"] {
         assert!(UtcTimestamp::parse(value).is_err(), "accepted {value}");

@@ -110,7 +110,7 @@ impl TryFrom<OffsetDateTime> for UtcTimestamp {
     type Error = FoundationError;
 
     fn try_from(value: OffsetDateTime) -> Result<Self, Self::Error> {
-        if value.offset() != UtcOffset::UTC {
+        if value.offset() != UtcOffset::UTC || !(0..=9_999).contains(&value.year()) {
             return Err(FoundationError::InvalidTimestamp {
                 value: value.to_string(),
             });

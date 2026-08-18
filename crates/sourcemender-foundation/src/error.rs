@@ -18,7 +18,7 @@ pub enum FoundationError {
         /// The refused path text.
         value: String,
     },
-    /// A timestamp was malformed or carried a non-UTC offset.
+    /// A timestamp was malformed, outside RFC 3339's year range, or non-UTC.
     #[error("timestamp must be an RFC 3339 UTC timestamp: {value:?}")]
     InvalidTimestamp {
         /// The refused timestamp text.
