@@ -260,6 +260,10 @@ and verification report. That is the seam for a future queue or multi-worker
 controller: assign one run directory to one worker, then preserve the same
 typed state transitions and evidence checks.
 
+Within that single-writer boundary, an approval is compared with the borrowed
+pending proposal first. Only an exact match is copied into the successful
+transition, so missing or stale operator decisions are cheap, atomic refusals.
+
 ## Safe path to higher throughput
 
 1. Put run ids in a queue and give each run a single writer.

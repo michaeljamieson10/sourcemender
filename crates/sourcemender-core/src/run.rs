@@ -422,7 +422,7 @@ impl RunJournal {
     fn check_pending(&self, reviewed: Fingerprint) -> Result<PendingApproval, RunError> {
         let pending = self
             .pending_approval
-            .clone()
+            .as_ref()
             .ok_or(RunError::NoPendingApproval)?;
         if pending.proposal_fingerprint != reviewed {
             return Err(RunError::StaleApproval {
@@ -430,7 +430,7 @@ impl RunJournal {
                 actual: reviewed.short(12),
             });
         }
-        Ok(pending)
+        Ok(pending.clone())
     }
 
     /// Whether another repair round is still available.
