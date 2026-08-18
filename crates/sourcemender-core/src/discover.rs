@@ -128,45 +128,19 @@ pub fn parse_discovery(
     let mut sources = Vec::with_capacity(rows.len().min(MAX_DISCOVERED_SOURCES));
     let mut rejected = 0_usize;
     for row in rows {
-        let Some(object) = row.as_object() else {
-            rejected += 1;
-            continue;
-        };
-        // The CLI has used more than one spelling across versions; accept the
-        // documented aliases rather than guessing a single one.
-        let raw_url = aliased_str(object, &URL_ALIASES).unwrap_or_default();
-        let Ok(url) = SourceUrl::parse(raw_url) else {
+        let Some(source) = admit_source(row) else {
             rejected += 1;
             continue;
         };
         // One entry per origin: ten pages of the same site is one source.
         if sources
             .iter()
-            .any(|source: &DiscoveredSource| source.url.shares_display_origin(&url))
+            .any(|admitted: &DiscoveredSource| admitted.url.shares_display_origin(&source.url))
         {
             rejected += 1;
             continue;
         }
-        let title = bounded_text(
-            aliased_str(object, &TITLE_ALIASES).unwrap_or_default(),
-            MAX_TITLE_CHARS,
-        );
-        let snippet = aliased_str(object, &SNIPPET_ALIASES)
-            .map(|text| bounded_text(text, MAX_SNIPPET_CHARS))
-            .filter(|text| !text.is_empty());
-        let relevance = aliased_u64(object, &RELEVANCE_ALIASES)
-            .and_then(|value| u32::try_from(value.min(100)).ok());
-
-        sources.push(DiscoveredSource {
-            url,
-            title: if title.is_empty() {
-                "(untitled page)".to_owned()
-            } else {
-                title
-            },
-            snippet,
-            relevance,
-        });
+        sources.push(source);
         if sources.len() >= MAX_DISCOVERED_SOURCES {
             break;
         }
@@ -186,6 +160,35 @@ pub fn parse_discovery(
         rejected,
         response_fingerprint: Fingerprint::sha256(raw),
         discovered_at,
+    })
+}
+
+/// Admit one remote candidate independently of list-level rank and deduping.
+fn admit_source(row: &Value) -> Option<DiscoveredSource> {
+    let object = row.as_object()?;
+    // The CLI has used more than one spelling across versions; accept the
+    // documented aliases rather than guessing a single one.
+    let raw_url = aliased_str(object, &URL_ALIASES).unwrap_or_default();
+    let url = SourceUrl::parse(raw_url).ok()?;
+    let title = bounded_text(
+        aliased_str(object, &TITLE_ALIASES).unwrap_or_default(),
+        MAX_TITLE_CHARS,
+    );
+    let snippet = aliased_str(object, &SNIPPET_ALIASES)
+        .map(|text| bounded_text(text, MAX_SNIPPET_CHARS))
+        .filter(|text| !text.is_empty());
+    let relevance = aliased_u64(object, &RELEVANCE_ALIASES)
+        .and_then(|value| u32::try_from(value.min(100)).ok());
+
+    Some(DiscoveredSource {
+        url,
+        title: if title.is_empty() {
+            "(untitled page)".to_owned()
+        } else {
+            title
+        },
+        snippet,
+        relevance,
     })
 }
 
