@@ -464,6 +464,28 @@ fn persisted_reports_cannot_exceed_the_registered_check_budget() {
 
     assert!(serde_json::from_value::<VerificationReport>(encoded).is_err());
 
+    let mut padded_run = serde_json::to_value(&report).unwrap();
+    padded_run["run_id"] = serde_json::json!(format!(" {} ", report.run_id));
+    assert!(serde_json::from_value::<VerificationReport>(padded_run).is_err());
+
+    let mut future_schema = serde_json::to_value(&report).unwrap();
+    future_schema["schema_version"] = serde_json::json!("sourcemender.research-verification.v999");
+    let future: VerificationReport = serde_json::from_value(future_schema).unwrap();
+    assert!(!future.passed());
+
+    for unsafe_schema in ["x".repeat(129), "verification\u{1b}[2J.v1".to_owned()] {
+        let mut unsafe_report = serde_json::to_value(&report).unwrap();
+        unsafe_report["schema_version"] = serde_json::json!(unsafe_schema);
+        assert!(serde_json::from_value::<VerificationReport>(unsafe_report).is_err());
+    }
+
+    let unreadable = verify_run(&RunEvidence::default(), &contract(), now());
+    assert!(unreadable.run_id.is_empty());
+    assert!(serde_json::from_value::<VerificationReport>(
+        serde_json::to_value(unreadable).unwrap()
+    )
+    .is_ok());
+
     let mut missing_run = report;
     missing_run.run_id.clear();
     assert!(!missing_run.passed());

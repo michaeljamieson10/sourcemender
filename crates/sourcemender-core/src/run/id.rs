@@ -43,9 +43,9 @@ impl RunId {
         &self.0
     }
 
-    /// Whether the public parser would admit this text, without storing it.
-    pub(crate) fn text_is_admissible(value: &str) -> bool {
-        run_id_is_valid(value.trim())
+    /// Whether text is already in the exact persisted run-id form.
+    pub(crate) fn text_is_canonical(value: &str) -> bool {
+        run_id_is_valid(value)
     }
 }
 

@@ -5,17 +5,22 @@ use sourcemender_foundation::UtcTimestamp;
 
 use super::{CheckId, CheckStatus, VerificationCheck};
 use crate::receipt::RunMode;
+use crate::run::RunId;
+use crate::text::is_canonical_single_line;
 
 /// Schema identifier written into each verification report.
 pub const VERIFICATION_SCHEMA_VERSION: &str = "sourcemender.research-verification.v1";
+const MAX_VERIFICATION_SCHEMA_CHARS: usize = 128;
 
 /// Complete independent replay result for one persisted run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VerificationReport {
     /// Version of the persisted verification-report shape.
+    #[serde(deserialize_with = "deserialize_schema_version")]
     pub schema_version: String,
     /// Run identity read from the receipt, empty only when unreadable.
+    #[serde(deserialize_with = "deserialize_report_run_id")]
     pub run_id: String,
     /// Whether the receipt claims live or fixture execution.
     pub mode: RunMode,
@@ -24,6 +29,36 @@ pub struct VerificationReport {
     pub checks: Vec<VerificationCheck>,
     /// Injected UTC instant at which verification ran.
     pub verified_at: UtcTimestamp,
+}
+
+fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let schema = String::deserialize(deserializer)?;
+    if !is_canonical_single_line(&schema, MAX_VERIFICATION_SCHEMA_CHARS) {
+        return Err(D::Error::custom(
+            "verification schema must be one bounded printable line",
+        ));
+    }
+    Ok(schema)
+}
+
+fn deserialize_report_run_id<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let run_id = String::deserialize(deserializer)?;
+    if !run_id.is_empty() && !RunId::text_is_canonical(&run_id) {
+        return Err(D::Error::custom(
+            "verification run_id must be empty or one canonical run identity",
+        ));
+    }
+    Ok(run_id)
 }
 
 impl VerificationReport {
@@ -79,7 +114,7 @@ impl VerificationReport {
     fn has_complete_registry(&self) -> bool {
         self.schema_version == VERIFICATION_SCHEMA_VERSION
             && !matches!(self.mode, RunMode::Unknown)
-            && crate::run::RunId::text_is_admissible(&self.run_id)
+            && crate::run::RunId::text_is_canonical(&self.run_id)
             && self
                 .checks
                 .iter()

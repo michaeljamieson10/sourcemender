@@ -52,6 +52,7 @@ network, queue, or model decisions inside the deterministic core.
 | Local model response time | 10 min | `analysis::DEFAULT_ANALYSIS_TIMEOUT_SECONDS` | Terminate the local request |
 | Model identity / immutable revision | 256 / 128 characters, one printable line | `analysis::parse_analysis` | Refuse before persistence and on replay |
 | Verification rows | 14 registered checks | `verify::check` | Refuse excess rows during replay |
+| Verification report identity | 128-character schema; canonical run ID or empty failing diagnostic | `verify::report`, `run::RunId` | Refuse unbounded or padded persisted identity text |
 | Verification detail / comparison value | 512 / 512 characters | `verify::check` | Normalize and truncate before persistence |
 
 Strings, URLs, prompts, team sizes, prize values, discovery results, ranking

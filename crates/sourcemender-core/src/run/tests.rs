@@ -1236,20 +1236,6 @@ fn state_rows_own_human_pause_and_content_identity_policy() {
 
 #[test]
 fn run_ids_reject_path_shaped_text() {
-    for value in [
-        "run-20260817-0001",
-        "  run-20260817-0001  ",
-        "../escape",
-        "  ../escape  ",
-        "run/nested",
-        "short",
-        "-leading-dash-is-flag-shaped",
-    ] {
-        assert_eq!(
-            RunId::text_is_admissible(value),
-            RunId::parse(value).is_ok()
-        );
-    }
     assert!(RunId::parse("run-20260817-0001").is_ok());
     assert_eq!(
         RunId::parse("  run-20260817-0001  ").unwrap().as_str(),
