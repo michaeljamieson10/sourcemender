@@ -255,6 +255,9 @@ whitespace-normalized directly into that bounded destination. Rejected record
 and model prose is counted in a non-allocating pass so its exact diagnostic
 stays intact. A multi-megabyte remote string therefore cannot force a
 same-sized normalized intermediate merely to retain a few hundred characters.
+Model-ranked titles first retain the existing raw scalar ceiling, then reuse
+the bounded whitespace collapse so accepted cosmetic variants need no
+unbounded intermediate and always replay canonically.
 Persisted one-line metadata shares one canonical admission helper, keeping its
 printability and whitespace rules consistent across contracts, proposals, and
 receipts. Artifact paths stop counting as soon as their 512-character ceiling

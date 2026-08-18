@@ -81,7 +81,7 @@ where
 
     let title = String::deserialize(deserializer)?;
     let admitted = validate_ranked_title(&title).map_err(D::Error::custom)?;
-    if admitted != title {
+    if admitted != title || !is_canonical_single_line(&title, super::MAX_TITLE_CHARS) {
         return Err(D::Error::custom("ranked title is not canonical"));
     }
     Ok(title)

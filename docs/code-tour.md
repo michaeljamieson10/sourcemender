@@ -118,8 +118,9 @@ Analysis keeps its shared meaning at the same neutral layer: `analysis.rs`
 defines the admitted artifact plus canonical title, rank, and provenance rules;
 `analysis/request.rs` constructs the model prompt, `analysis/response.rs`
 distinguishes missing fields from wrong JSON types and prevents invented
-titles, and `analysis/persistence.rs` independently admits the stored artifact
-using those same domain rules.
+titles. Cosmetic title spacing is collapsed once after allowlist matching, so
+a live accepted ranking is already terminal-safe and replayable;
+`analysis/persistence.rs` independently requires that canonical form.
 
 ## Read these four invariants in code
 

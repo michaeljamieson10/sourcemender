@@ -271,6 +271,14 @@ fn persisted_analysis_rejects_noncanonical_authored_text() {
     padded_title["ranked"][0]["title"] = json!(" Into the Scrape-Verse");
     assert_rejected(padded_title, "ranked title is not canonical");
 
+    let mut spaced_title = baseline.clone();
+    spaced_title["ranked"][0]["title"] = json!("Into  the Scrape-Verse");
+    assert_rejected(spaced_title, "ranked title is not canonical");
+
+    let mut multiline_title = baseline.clone();
+    multiline_title["ranked"][0]["title"] = json!("Into the\nScrape-Verse");
+    assert_rejected(multiline_title, "ranked title is not canonical");
+
     let mut blank_rationale = baseline.clone();
     blank_rationale["ranked"][0]["why"] = json!("  ");
     assert_rejected(blank_rationale, "why must not be blank");
@@ -354,7 +362,12 @@ fn cosmetic_title_differences_are_tolerated() {
         "narration": "n"
     }))
     .unwrap();
-    assert!(parse_analysis(&raw, &request(), "m", None, at()).is_ok());
+    let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
+    assert_eq!(analysis.ranked[0].title, "into the SCRAPE-VERSE");
+
+    let encoded = serde_json::to_vec(&analysis).unwrap();
+    let replayed: ResearchAnalysis = serde_json::from_slice(&encoded).unwrap();
+    assert_eq!(replayed, analysis);
 }
 
 #[test]
@@ -588,6 +601,37 @@ fn model_authored_prose_normalizes_layout_but_refuses_terminal_controls() {
     assert_eq!(
         parse_analysis(&unsafe_response, &request(), "m", None, at()).unwrap_err(),
         AnalysisError::NonCanonical { field: "why" }
+    );
+}
+
+#[test]
+fn model_authored_titles_normalize_layout_but_refuse_terminal_controls() {
+    let formatted = serde_json::to_vec(&json!({
+        "ranked": [{
+            "title": "Into\tthe\nScrape-Verse",
+            "score": 50,
+            "why": "clear reason"
+        }],
+        "briefing": "short briefing",
+        "narration": "spoken words"
+    }))
+    .unwrap();
+    let analysis = parse_analysis(&formatted, &request(), "m", None, at()).unwrap();
+    assert_eq!(analysis.ranked[0].title, "Into the Scrape-Verse");
+
+    let unsafe_response = serde_json::to_vec(&json!({
+        "ranked": [{
+            "title": "Into the\u{1b}[2J Scrape-Verse",
+            "score": 50,
+            "why": "clear reason"
+        }],
+        "briefing": "short briefing",
+        "narration": "spoken words"
+    }))
+    .unwrap();
+    assert_eq!(
+        parse_analysis(&unsafe_response, &request(), "m", None, at()).unwrap_err(),
+        AnalysisError::NonCanonical { field: "title" }
     );
 }
 

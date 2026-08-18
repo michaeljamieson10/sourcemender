@@ -126,15 +126,19 @@ fn parse_ranked_entry(
         expected: "an object",
     })?;
     let title = required_string(object.get("title"), "title")?;
-    let title = admit_ranked_title(title)?;
+    let title = validate_ranked_title(title)?;
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
-    let normalized_title = normalize_title(&title);
+    let normalized_title = normalize_title(title);
     let Some(remaining) = remaining_titles.get_mut(&normalized_title) else {
-        return Err(AnalysisError::HallucinatedTitle { title });
+        return Err(AnalysisError::HallucinatedTitle {
+            title: title.to_owned(),
+        });
     };
     if *remaining == 0 {
-        return Err(AnalysisError::DuplicateTitle { title });
+        return Err(AnalysisError::DuplicateTitle {
+            title: title.to_owned(),
+        });
     }
     *remaining -= 1;
 
@@ -149,15 +153,16 @@ fn parse_ranked_entry(
     })?;
     if score > 100 {
         return Err(AnalysisError::ScoreOutOfRange {
-            title,
+            title: title.to_owned(),
             actual: score,
         });
     }
     let score = u32::try_from(score).map_err(|_| AnalysisError::ScoreOutOfRange {
-        title: title.clone(),
+        title: title.to_owned(),
         actual: score,
     })?;
     let why = bounded_prose(object.get("why"), "why", MAX_RATIONALE_CHARS)?;
+    let title = canonicalize_ranked_title(title);
 
     Ok(RankedOpportunity { title, score, why })
 }
@@ -207,8 +212,11 @@ fn admit_prose_text(
     Ok(collapsed.value)
 }
 
-fn admit_ranked_title(source: &str) -> Result<String, AnalysisError> {
-    validate_ranked_title(source).map(str::to_owned)
+fn canonicalize_ranked_title(title: &str) -> String {
+    // Cosmetic spacing remains acceptable for allowlist matching, but the
+    // admitted artifact must be directly replayable through persisted shape.
+    // The caller's raw title admission guarantees this cannot truncate.
+    collapse_whitespace_bounded(title, super::MAX_TITLE_CHARS).value
 }
 
 fn normalize_title(value: &str) -> String {

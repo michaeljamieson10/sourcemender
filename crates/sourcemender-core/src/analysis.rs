@@ -103,6 +103,12 @@ fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
             actual,
         });
     }
+    if title
+        .chars()
+        .any(|character| character.is_control() && !character.is_whitespace())
+    {
+        return Err(AnalysisError::NonCanonical { field: "title" });
+    }
     Ok(title)
 }
 
