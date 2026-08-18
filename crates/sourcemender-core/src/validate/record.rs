@@ -36,6 +36,13 @@ struct RecordView<'a> {
     contract: &'a ExtractionContract,
 }
 
+impl RecordView<'_> {
+    /// Attach a typed field diagnosis to this record's payload position.
+    fn issue(self, code: IssueCode, field: FieldName, detail: impl AsRef<str>) -> ValidationIssue {
+        ValidationIssue::field(code, self.index, field.as_str(), detail)
+    }
+}
+
 /// Validate one record and normalize it. Returns `None` when the record is too
 /// broken to normalize; every reason is recorded in `issues` either way.
 pub(super) fn validate_record(
@@ -175,10 +182,9 @@ fn read_prize(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> PrizeF
     // `text_field` already collapsed whitespace, so emptiness is the complete
     // semantic test here rather than another normalization pass.
     if prize_type.requires_hardware_description() && hardware_prize.is_empty() {
-        issues.push(ValidationIssue::field(
+        issues.push(view.issue(
             IssueCode::ResearchHardwarePrizeUndescribed,
-            view.index,
-            FieldName::HardwarePrize.as_str(),
+            FieldName::HardwarePrize,
             format!("prize_type is {prize_type:?} but no hardware is named"),
         ));
     }
@@ -198,7 +204,7 @@ struct TeamFields {
 fn read_team(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> TeamFields {
     let raw_minimum = number_field(view, FieldName::TeamMinimum, issues);
     let raw_maximum = number_field(view, FieldName::TeamMaximum, issues);
-    check_team_bounds(raw_minimum, raw_maximum, view.index, issues);
+    check_team_bounds(raw_minimum, raw_maximum, view, issues);
     let minimum = raw_minimum.and_then(|value| u32::try_from(value).ok());
     let maximum = raw_maximum.and_then(|value| u32::try_from(value).ok());
     TeamFields { minimum, maximum }
@@ -266,10 +272,9 @@ fn check_timeline(
         (timeline.announcement_date, timeline.submission_deadline)
     {
         if announced.at_utc_midnight() > deadline.as_datetime() {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchDateOrderImpossible,
-                view.index,
-                FieldName::AnnouncementDate.as_str(),
+                FieldName::AnnouncementDate,
                 format!("announced {announced} but the deadline is {deadline}"),
             ));
         }
@@ -282,10 +287,9 @@ fn check_timeline(
     if let Some(age_limit) = view.contract.max_extraction_age_seconds {
         let age_limit = i64::try_from(age_limit).unwrap_or(i64::MAX);
         if age_seconds > age_limit {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchStaleExtraction,
-                view.index,
-                FieldName::ExtractedAt.as_str(),
+                FieldName::ExtractedAt,
                 format!("extracted {age_seconds} seconds ago; contract allows {age_limit}"),
             ));
         }
@@ -294,10 +298,9 @@ fn check_timeline(
     // would sail through any age limit. Checked for every contract, not just
     // those that set a maximum age, because no contract wants it.
     if age_seconds < -CLOCK_SKEW_TOLERANCE_SECONDS {
-        issues.push(ValidationIssue::field(
+        issues.push(view.issue(
             IssueCode::ResearchStaleExtraction,
-            view.index,
-            FieldName::ExtractedAt.as_str(),
+            FieldName::ExtractedAt,
             format!("extracted {} seconds in the future", -age_seconds),
         ));
     }
@@ -309,10 +312,9 @@ fn location_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) 
     match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
             if required {
-                issues.push(ValidationIssue::field(
+                issues.push(view.issue(
                     IssueCode::ResearchFieldMissing,
-                    view.index,
-                    field.as_str(),
+                    field,
                     format!(
                         "contract `{}` requires this field",
                         view.contract.contract_id
@@ -332,20 +334,14 @@ fn location_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) 
                         "location_type must be one of remote, in_person, or hybrid",
                     )
                 };
-                issues.push(ValidationIssue::field(
-                    code,
-                    view.index,
-                    field.as_str(),
-                    detail,
-                ));
+                issues.push(view.issue(code, field, detail));
             }
             location_type
         }
         Some(other) => {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchFieldType,
-                view.index,
-                field.as_str(),
+                field,
                 format!("expected a string, found {}", json_kind(other)),
             ));
             LocationType::Unknown
@@ -359,10 +355,9 @@ fn prize_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> 
     match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
             if required {
-                issues.push(ValidationIssue::field(
+                issues.push(view.issue(
                     IssueCode::ResearchFieldMissing,
-                    view.index,
-                    field.as_str(),
+                    field,
                     "contract requires a recognised prize type",
                 ));
             }
@@ -373,26 +368,23 @@ fn prize_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> 
             if required {
                 match prize_type {
                     PrizeType::Unknown if value.trim().is_empty() => {
-                        issues.push(ValidationIssue::field(
+                        issues.push(view.issue(
                             IssueCode::ResearchFieldEmpty,
-                            view.index,
-                            field.as_str(),
+                            field,
                             "field is present but blank",
                         ));
                     }
-                    PrizeType::Unknown => issues.push(ValidationIssue::field(
+                    PrizeType::Unknown => issues.push(view.issue(
                         IssueCode::ResearchFieldMissing,
-                        view.index,
-                        field.as_str(),
+                        field,
                         "contract requires a recognised prize type",
                     )),
                     // `Other` means "a non-empty string we do not recognise".
                     // Letting it through would satisfy the required-field check
                     // and quietly switch off the hardware-description rule.
-                    PrizeType::Other => issues.push(ValidationIssue::field(
+                    PrizeType::Other => issues.push(view.issue(
                         IssueCode::ResearchFieldType,
-                        view.index,
-                        field.as_str(),
+                        field,
                         "prize_type must be one of hardware, cash, credits, or mixed",
                     )),
                     _ => {}
@@ -401,10 +393,9 @@ fn prize_type_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -> 
             prize_type
         }
         Some(other) => {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchFieldType,
-                view.index,
-                field.as_str(),
+                field,
                 format!("expected a string, found {}", json_kind(other)),
             ));
             PrizeType::Unknown
@@ -416,10 +407,9 @@ fn prize_value_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) ->
     let field = FieldName::EstimatedPrizeValueUsd;
     let value = number_field(view, field, issues)?;
     if value > MAX_PRIZE_VALUE_USD {
-        issues.push(ValidationIssue::field(
+        issues.push(view.issue(
             IssueCode::ResearchPrizeValueInvalid,
-            view.index,
-            field.as_str(),
+            field,
             format!("{value} exceeds the plausible maximum {MAX_PRIZE_VALUE_USD}"),
         ));
         None
@@ -433,10 +423,9 @@ fn solo_allowed_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -
     match view.record.get(field.as_str()) {
         None | Some(Value::Null) => {
             if view.contract.requires(field) {
-                issues.push(ValidationIssue::field(
+                issues.push(view.issue(
                     IssueCode::ResearchFieldMissing,
-                    view.index,
-                    field.as_str(),
+                    field,
                     format!(
                         "contract `{}` requires this field",
                         view.contract.contract_id
@@ -447,10 +436,9 @@ fn solo_allowed_field(view: RecordView<'_>, issues: &mut Vec<ValidationIssue>) -
         }
         Some(Value::Bool(value)) => Some(*value),
         Some(other) => {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchFieldType,
-                view.index,
-                field.as_str(),
+                field,
                 format!("expected a boolean, found {}", json_kind(other)),
             ));
             None
@@ -466,10 +454,9 @@ fn ensure_structural_fields(
 ) {
     for (present, field) in fields {
         if !present && !view.contract.requires(field) {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchFieldMissing,
-                view.index,
-                field.as_str(),
+                field,
                 "a record cannot be recorded without this field",
             ));
         }
@@ -479,7 +466,7 @@ fn ensure_structural_fields(
 fn check_team_bounds(
     minimum: Option<u64>,
     maximum: Option<u64>,
-    index: usize,
+    view: RecordView<'_>,
     issues: &mut Vec<ValidationIssue>,
 ) {
     for (value, field) in [
@@ -488,10 +475,9 @@ fn check_team_bounds(
     ] {
         if let Some(value) = value {
             if value == 0 || value > u64::from(MAX_TEAM_SIZE) {
-                issues.push(ValidationIssue::field(
+                issues.push(view.issue(
                     IssueCode::ResearchTeamSizeInvalid,
-                    index,
-                    field.as_str(),
+                    field,
                     format!("{value} is outside 1..={MAX_TEAM_SIZE}"),
                 ));
             }
@@ -499,10 +485,9 @@ fn check_team_bounds(
     }
     if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
         if minimum > maximum {
-            issues.push(ValidationIssue::field(
+            issues.push(view.issue(
                 IssueCode::ResearchTeamSizeInvalid,
-                index,
-                FieldName::TeamMinimum.as_str(),
+                FieldName::TeamMinimum,
                 format!("minimum {minimum} exceeds maximum {maximum}"),
             ));
         }
