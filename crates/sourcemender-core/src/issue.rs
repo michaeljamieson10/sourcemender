@@ -141,6 +141,18 @@ where
 mod tests {
     use super::*;
 
+    #[derive(Debug, serde::Deserialize)]
+    struct OptionalDiagnosis {
+        #[serde(deserialize_with = "deserialize_issue_codes")]
+        codes: Vec<IssueCode>,
+    }
+
+    #[derive(Debug, serde::Deserialize)]
+    struct RequiredDiagnosis {
+        #[serde(deserialize_with = "deserialize_diagnosis_codes")]
+        codes: Vec<IssueCode>,
+    }
+
     #[test]
     fn codes_round_trip_through_their_stable_wire_spelling() {
         let issue = ValidationIssue::field(
@@ -225,6 +237,50 @@ mod tests {
                 "{code} is misprefixed"
             );
         }
+    }
+
+    #[test]
+    fn persisted_diagnosis_sets_enforce_the_complete_issue_registry() {
+        let all_codes = IssueCode::all()
+            .map(|code| serde_json::json!(code.as_str()))
+            .collect::<Vec<_>>();
+
+        let at_limit: OptionalDiagnosis =
+            serde_json::from_value(serde_json::json!({ "codes": all_codes })).unwrap();
+        assert_eq!(at_limit.codes.len(), IssueCode::all().len());
+
+        let mut over_limit = all_codes.clone();
+        over_limit.push(serde_json::json!(IssueCode::ResearchNotJson.as_str()));
+        let error =
+            serde_json::from_value::<OptionalDiagnosis>(serde_json::json!({ "codes": over_limit }))
+                .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("issue-code list exceeds its registry"),
+            "unexpected error: {error}"
+        );
+
+        let duplicate = serde_json::json!({
+            "codes": ["RESEARCH_NOT_JSON", "RESEARCH_NOT_JSON"]
+        });
+        let error = serde_json::from_value::<OptionalDiagnosis>(duplicate).unwrap_err();
+        assert!(error.to_string().contains("issue-code list repeats a code"));
+
+        let optional: OptionalDiagnosis =
+            serde_json::from_value(serde_json::json!({ "codes": [] })).unwrap();
+        assert!(optional.codes.is_empty());
+        let error = serde_json::from_value::<RequiredDiagnosis>(serde_json::json!({ "codes": [] }))
+            .unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("diagnosis must carry at least one issue code"));
+
+        let required: RequiredDiagnosis = serde_json::from_value(serde_json::json!({
+            "codes": ["RESEARCH_NOT_JSON"]
+        }))
+        .unwrap();
+        assert_eq!(required.codes, vec![IssueCode::ResearchNotJson]);
     }
 
     #[test]
