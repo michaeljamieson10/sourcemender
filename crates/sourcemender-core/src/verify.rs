@@ -33,8 +33,9 @@ pub const VERIFICATION_SCHEMA_VERSION: &str = "sourcemender.research-verificatio
 
 /// Largest structured proof artifact admitted to JSON parsing.
 ///
-/// Raw collector payloads retain the validator's separate 16 MiB ceiling, and
-/// the Bright Data response is hashed as opaque bytes rather than parsed here.
+/// Raw collector payloads retain the validator's separate 16 MiB ceiling. The
+/// Bright Data response is hashed exactly, then only its bounded envelope
+/// metadata is parsed to bind it to the admitted proposal.
 pub const MAX_VERIFICATION_METADATA_BYTES: usize = 4 * 1024 * 1024;
 
 /// The bytes a run left on disk. The caller reads files; this module stays pure.
@@ -1430,12 +1431,23 @@ mod tests {
         );
 
         let mut proposal_fixture = fixture();
-        proposal_fixture.heal_proposal = oversized;
+        proposal_fixture.heal_proposal = oversized.clone();
         let report = verify_run(&evidence(&proposal_fixture), &contract(), now());
         assert_eq!(
             status_of(&report, CheckId::HealProposalFingerprint),
             CheckStatus::Failed
         );
+
+        let mut response_fixture = fixture();
+        response_fixture.heal_response = oversized;
+        let report = verify_run(&evidence(&response_fixture), &contract(), now());
+        let response_check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::HealResponseFingerprint)
+            .expect("the response proof obligation is registered");
+        assert_eq!(response_check.status, CheckStatus::Failed);
+        assert!(response_check.detail.contains("exceeds"));
     }
 
     #[test]

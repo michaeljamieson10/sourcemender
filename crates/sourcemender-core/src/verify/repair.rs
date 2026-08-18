@@ -195,6 +195,14 @@ fn verify_heal_response(
     }
     match (proposal, response) {
         (Evidence::Present(proposal), Some(bytes)) => {
+            if bytes.len() > MAX_VERIFICATION_METADATA_BYTES {
+                return VerificationCheck::failed(
+                    CheckId::HealResponseFingerprint,
+                    "the stored Bright Data response exceeds the bounded verification metadata limit",
+                    format!("at most {MAX_VERIFICATION_METADATA_BYTES} bytes"),
+                    format!("{} bytes", bytes.len()),
+                );
+            }
             let actual = Fingerprint::sha256(bytes);
             if actual != proposal.response_fingerprint {
                 return VerificationCheck::failed(
