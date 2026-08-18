@@ -80,7 +80,7 @@ checks over the stored artifacts:
 - request, proposal, and approval times form one causal run timeline;
 - proposal status and next-step text match that exact hashed Bright Data response;
 - the repair stayed within its configured round budget;
-- the final document came from the admitted repaired payload;
+- the final document came from the admitted payload and configured source;
 - the contract stayed stable; and
 - persisted evidence passes privacy checks.
 

@@ -129,7 +129,8 @@ summary must also re-derive exactly from that full report. A persisted report
 cannot claim `passed` while retaining issues or claim `failed` without any
 diagnosis. The document check
 then reconstructs the canonical document from the admitted payload; matching a
-receipt hash alone is not enough. `verify/repair.rs` proves the request →
+receipt hash alone is not enough. Every accepted record must also name the
+public source fingerprint configured for that run. `verify/repair.rs` proves the request →
 response → proposal → approval bindings. It also checks the request's contract,
 collector, source URL, failed fields, and issue codes against the original
 rejection, including descriptive fields deliberately omitted from the legacy

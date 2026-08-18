@@ -372,6 +372,18 @@ fn verify_document(
             "none",
         );
     };
+    if let Some(record) = reconstructed
+        .records
+        .iter()
+        .find(|record| record.source_url.fingerprint() != receipt.source_url_fingerprint)
+    {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "an accepted record names a different source than the run receipt",
+            receipt.source_url_fingerprint.short(16),
+            record.source_url.fingerprint().short(16),
+        );
+    }
     let Ok(expected) = reconstructed.to_canonical_json() else {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
@@ -1112,6 +1124,23 @@ mod tests {
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(
             status_of(&report, CheckId::ApprovalBinding),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn a_document_cannot_be_attributed_to_a_different_run_source() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.source_url_fingerprint = SourceUrl::parse("https://example.com/a-different-source")
+            .unwrap()
+            .fingerprint();
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::DocumentFingerprint),
             CheckStatus::Failed
         );
         assert!(!report.passed());
