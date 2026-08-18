@@ -33,6 +33,12 @@ const FIELD_REPAIR_PREFIX: &str =
 // fields could satisfy the requested additions while breaking every consumer.
 const FIELD_REPAIR_SUFFIX: &str = ". Keep every field that already works exactly as it is, \
      keep the existing output field names, and do not remove fields from the schema.";
+const FIELD_SEPARATOR: &str = "; ";
+const FIELD_SEPARATOR_CHARS: usize = FIELD_SEPARATOR.len();
+/// Characters contributed by ` (`, then `)` around one field description.
+const FIELD_DESCRIPTION_WRAPPER_CHARS: usize = 3;
+/// Compatibility headroom retained by the established v1 prompt budget.
+const FIELD_PROMPT_HEADROOM_CHARS: usize = 8;
 
 /// A bounded repair request, derived from a rejection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -169,29 +175,32 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
 
     prompt.push_str(FIELD_REPAIR_PREFIX);
 
-    let fixed_chars = prompt.chars().count() + FIELD_REPAIR_SUFFIX.chars().count() + 8;
+    let fixed_chars =
+        prompt.chars().count() + FIELD_REPAIR_SUFFIX.chars().count() + FIELD_PROMPT_HEADROOM_CHARS;
     let mut described_any = false;
     let mut budgeted_clause_chars = 0;
     for field in failing_fields {
         let name = field.as_str();
         let description = field.description();
-        let clause_chars = name.chars().count() + description.chars().count() + 3;
+        let clause_chars =
+            name.chars().count() + description.chars().count() + FIELD_DESCRIPTION_WRAPPER_CHARS;
         // Reserve room for the trailing instruction so the prompt can never
-        // exceed the documented limit. The extra two characters per accepted
-        // clause preserve the existing conservative separator allowance.
+        // exceed the documented limit. Reserving one separator per accepted
+        // clause preserves the established conservative allowance, including
+        // for the first clause where no separator is emitted.
         let projected = fixed_chars + budgeted_clause_chars + clause_chars;
         if projected > MAX_HEAL_PROMPT_CHARS {
             break;
         }
         if described_any {
-            prompt.push_str("; ");
+            prompt.push_str(FIELD_SEPARATOR);
         }
         prompt.push_str(name);
         prompt.push_str(" (");
         prompt.push_str(description);
         prompt.push(')');
         described_any = true;
-        budgeted_clause_chars += clause_chars + 2;
+        budgeted_clause_chars += clause_chars + FIELD_SEPARATOR_CHARS;
     }
     prompt.push_str(FIELD_REPAIR_SUFFIX);
     prompt
