@@ -17,9 +17,12 @@
 #![deny(clippy::missing_errors_doc)]
 #![deny(unreachable_pub)]
 //!
-//! This crate is deliberately pure: no subprocess, no network, no ambient
-//! clock. It owns the versioned record schema, the extraction contract, and the
-//! deterministic validator that decides whether a collector run is acceptable.
+//! This crate keeps every decision-bearing path deterministic: no subprocess,
+//! network, filesystem, or ambient clock. It owns the versioned record schema,
+//! extraction contract, and validator that decides whether a collector run is
+//! acceptable. One narrow redactor constructor may read the documented Bright
+//! Data credential solely to mask its exact value; that read cannot authorize
+//! an operation or change a verdict, state transition, or verification result.
 //!
 //! Execution lives in `sourcemender-cli`, whose bounded worker transport owns
 //! the process group, deadline, and output ceiling. Keeping decision logic here
@@ -85,7 +88,7 @@
 //! ```
 //! use sourcemender_core::{
 //!     validate_payload, CollectorId, ExtractionContract, FieldName, HealRequest,
-//!     SourceUrl, UtcTimestamp,
+//!     RunError, RunId, RunJournal, RunState, SourceUrl, UtcTimestamp,
 //! };
 //!
 //! let payload = br#"[{
@@ -95,19 +98,43 @@
 //!   "extracted_at": "2026-08-17T11:59:00Z"
 //! }]"#;
 //! let contract = ExtractionContract::baseline();
+//! let source_url = SourceUrl::parse("https://example.com/rules")?;
 //! let verdict_at = UtcTimestamp::parse("2026-08-17T12:00:00Z")?;
 //! let outcome = validate_payload(payload, &contract, verdict_at);
 //! let request = HealRequest::from_report(
 //!     &outcome.report,
 //!     &contract,
 //!     CollectorId::parse("c_example1234")?,
-//!     SourceUrl::parse("https://example.com/rules")?,
+//!     source_url.clone(),
 //!     UtcTimestamp::parse("2026-08-17T12:01:00Z")?,
 //! )?
 //! .expect("the missing organizer produces a repair request");
 //!
 //! assert_eq!(request.failing_fields, [FieldName::Organizer]);
 //! assert!(request.prompt.as_str().contains("organizer"));
+//!
+//! let mut journal = RunJournal::new(
+//!     RunId::parse("run-20260817-example")?,
+//!     contract.contract_id,
+//!     &source_url,
+//!     false,
+//!     verdict_at,
+//! );
+//! journal.transition(RunState::Collected, verdict_at, "collector returned", None)?;
+//! journal.transition(RunState::ValidationFailed, verdict_at, "contract failed", None)?;
+//!
+//! // A raw state transition cannot impersonate the content-bound operation.
+//! assert_eq!(
+//!     journal.transition(
+//!         RunState::HealRequested,
+//!         request.requested_at,
+//!         "pretend repair",
+//!         Some(request.fingerprint()),
+//!     ),
+//!     Err(RunError::ContentBoundTransition { state: "heal_requested" }),
+//! );
+//! journal.request_heal(&request, request.requested_at)?;
+//! assert_eq!(journal.state, RunState::HealRequested);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
