@@ -282,6 +282,7 @@ fn reviewer_documentation_links_resolve_inside_the_checkout() {
     for document in [
         "README.md",
         "CONTRIBUTING.md",
+        "SECURITY.md",
         "docs/architecture.md",
         "docs/code-tour.md",
         "docs/judge-guide.md",
