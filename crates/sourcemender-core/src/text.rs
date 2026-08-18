@@ -67,6 +67,27 @@ pub(crate) fn starts_with_ascii_case_insensitive(value: &str, marker: &str) -> b
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(marker.as_bytes()))
 }
 
+/// Const-safe exact string comparison for compile-time registry proofs.
+// Rust's dead-code analysis does not count calls from anonymous const
+// assertions, even though removing this function breaks those proofs.
+#[allow(dead_code)]
+pub(crate) const fn strings_equal(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    if left.len() != right.len() {
+        return false;
+    }
+
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// Join borrowed labels with the operator-facing `", "` separator.
 pub(crate) fn comma_separated<'a, I>(values: I) -> String
 where

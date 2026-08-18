@@ -197,9 +197,9 @@ owns bounded hostile-input admission for the rows stored under those identities.
 Its declaration-order alignment is checked at compile time, as are the field,
 diagnosis, lifecycle, execution-mode, operation, and contract-profile
 registries. Those proofs also reject blank machine labels or human
-explanations, while contract profiles reject duplicate fields and impossible
-bounds; direct lookup cannot silently attach one row's explanation or policy
-to another identity.
+explanations and duplicate stable identities, while contract profiles reject
+duplicate ids, duplicate fields, and impossible bounds; direct lookup cannot
+silently attach one row's explanation or policy to another identity.
 The first check admits the receipt only when its execution mode, run clock,
 document identity, analysis identity, and lifecycle state tell one coherent
 top-level story. Its compact validation summaries must also agree on status,

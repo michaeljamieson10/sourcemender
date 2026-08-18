@@ -4,6 +4,7 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::strings_equal;
 use crate::text::{bounded_single_line, is_canonical_single_line};
 
 mod persistence;
@@ -140,6 +141,14 @@ const _: () = {
         assert!(CHECK_SPECS[index].id as usize == index);
         assert!(!CHECK_SPECS[index].proof_label.is_empty());
         assert!(!CHECK_SPECS[index].title.is_empty());
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                CHECK_SPECS[prior].proof_label,
+                CHECK_SPECS[index].proof_label
+            ));
+            prior += 1;
+        }
         index += 1;
     }
 };

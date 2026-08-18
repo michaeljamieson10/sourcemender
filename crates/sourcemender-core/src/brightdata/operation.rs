@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{BoundedPrompt, CollectorId, ScraperName};
 use crate::opportunity::SourceUrl;
+use crate::text::strings_equal;
 
 /// Operator decision for a pending Scraper Studio repair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,6 +216,14 @@ const _: () = {
     while index < OPERATION_SPECS.len() {
         assert!(OPERATION_SPECS[index].kind as usize == index);
         assert!(!OPERATION_SPECS[index].label.is_empty());
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                OPERATION_SPECS[prior].label,
+                OPERATION_SPECS[index].label
+            ));
+            prior += 1;
+        }
         index += 1;
     }
 };

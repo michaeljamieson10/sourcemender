@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::strings_equal;
+
 /// Where a run currently sits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -146,6 +148,14 @@ const _: () = {
             RUN_STATE_SPECS[index].required_products as usize
                 <= RUN_STATE_SPECS[index].permitted_products as usize
         );
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                RUN_STATE_SPECS[prior].wire_name,
+                RUN_STATE_SPECS[index].wire_name
+            ));
+            prior += 1;
+        }
         index += 1;
     }
 };

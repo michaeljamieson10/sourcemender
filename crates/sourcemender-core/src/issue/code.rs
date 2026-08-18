@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::strings_equal;
+
 /// A deterministic reason an extraction result was rejected.
 ///
 /// The variants are exhaustive on purpose. A validator that cannot name why it
@@ -221,6 +223,14 @@ const _: () = {
         assert!(ISSUE_SPECS[index].code as usize == index);
         assert!(!ISSUE_SPECS[index].wire_name.is_empty());
         assert!(!ISSUE_SPECS[index].summary.is_empty());
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                ISSUE_SPECS[prior].wire_name,
+                ISSUE_SPECS[index].wire_name
+            ));
+            prior += 1;
+        }
         index += 1;
     }
 };

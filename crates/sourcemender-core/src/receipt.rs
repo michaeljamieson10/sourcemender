@@ -28,6 +28,7 @@ pub use summary::ValidationSummary;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
 use crate::run::{RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS};
+use crate::text::strings_equal;
 
 /// Schema identifier written into each run receipt.
 pub const RECEIPT_SCHEMA_VERSION: &str = "sourcemender.research-receipt.v1";
@@ -82,6 +83,14 @@ const _: () = {
         assert!(RUN_MODE_SPECS[index].mode as usize == index);
         assert!(!RUN_MODE_SPECS[index].wire_name.is_empty());
         assert!(!RUN_MODE_SPECS[index].banner.is_empty());
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                RUN_MODE_SPECS[prior].wire_name,
+                RUN_MODE_SPECS[index].wire_name
+            ));
+            prior += 1;
+        }
         index += 1;
     }
 };

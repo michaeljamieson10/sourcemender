@@ -8,6 +8,8 @@
 
 use serde::Serialize;
 
+use crate::text::strings_equal;
+
 mod field;
 mod persistence;
 
@@ -82,6 +84,15 @@ const _: () = {
         assert!(spec.required_fields.len() <= FieldName::all().len());
         if let Some(max_age) = spec.max_extraction_age_seconds {
             assert!(max_age > 0);
+        }
+
+        let mut prior_spec_index = 0;
+        while prior_spec_index < spec_index {
+            assert!(!strings_equal(
+                CONTRACT_SPECS[prior_spec_index].contract_id,
+                spec.contract_id
+            ));
+            prior_spec_index += 1;
         }
 
         let mut field_index = 0;

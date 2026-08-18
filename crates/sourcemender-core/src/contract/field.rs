@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::strings_equal;
+
 /// Every field the `sourcemender.research-opportunity.v1` schema can carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -186,6 +188,14 @@ const _: () = {
         assert!(!FIELD_SPECS[index].description.is_empty());
         if let Some(hint) = FIELD_SPECS[index].brief_hint {
             assert!(!hint.is_empty());
+        }
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                FIELD_SPECS[prior].wire_name,
+                FIELD_SPECS[index].wire_name
+            ));
+            prior += 1;
         }
         index += 1;
     }
