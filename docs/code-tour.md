@@ -159,6 +159,9 @@ receipt
 ```
 
 `CheckId::all()` in `verify/check.rs` is the stable 14-check registry.
+Its declaration-order alignment is checked at compile time, as are the field,
+diagnosis, and lifecycle registries; direct lookup cannot silently attach one
+row's explanation or policy to another identity.
 The first check admits the receipt only when its execution mode, run clock,
 document identity, analysis identity, and lifecycle state tell one coherent
 top-level story. Its compact validation summaries must also agree on status,

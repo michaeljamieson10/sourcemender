@@ -68,6 +68,10 @@ construction remain CLI responsibilities.
    discarded during replay. Reading an accepted document also reapplies its
    record, field, citation, numeric-domain, cross-field, and duplicate-identity
    rules before downstream analysis can consume it.
+   The field and diagnosis registries are indexed for constant-time lookup,
+   with compile-time proofs that each metadata row still matches its enum
+   declaration. The 14-check verification registry carries the same proof, so
+   an omitted proof obligation cannot silently shrink a report.
 3. **Repair scope comes from the rejection.** A `HealRequest` can only be built
    from a failed `ValidationReport`. Its prompt names the rejected fields and
    explicitly preserves fields that already work.
