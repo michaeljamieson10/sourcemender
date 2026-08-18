@@ -11,6 +11,8 @@ fn collector() -> CollectorId {
     CollectorId::parse("c_mpohus372o5tmid1jk").unwrap()
 }
 
+// Typed argv inputs and their persisted spellings.
+
 #[test]
 fn collector_ids_match_the_documented_shape() {
     assert!(CollectorId::parse("c_mp3tuab31lswoxvpws").is_ok());
@@ -77,6 +79,8 @@ fn option_shaped_text_never_becomes_a_bare_positional() {
     assert!(BoundedPrompt::description("recover the prize-type field").is_ok());
 }
 
+// Closed operation registry and remote-effect policy.
+
 #[test]
 fn every_allowlisted_operation_is_covered_by_the_security_invariants() {
     // The sample list is what the shell/credential/smuggling tests iterate,
@@ -119,6 +123,8 @@ fn approval_decisions_have_one_canonical_proof_label() {
     assert_eq!(ApprovalDecision::Approve.as_str(), "approve");
     assert_eq!(ApprovalDecision::Reject.as_str(), "reject");
 }
+
+// Bounded prompts and collector names.
 
 #[test]
 fn prompts_are_bounded_to_the_limits_the_cli_documents() {
@@ -191,6 +197,8 @@ fn scraper_names_reject_argument_shaped_text() {
     assert!(ScraperName::parse("has space").is_err());
     assert!(ScraperName::parse("").is_err());
 }
+
+// Exact argv shapes and approval semantics.
 
 #[test]
 fn run_argv_matches_the_documented_command() {
@@ -400,6 +408,8 @@ fn no_operation_can_reach_a_shell_or_smuggle_a_credential() {
     assert!(environment_allowlist().contains(&API_KEY_ENV));
 }
 
+// Binary resolution, time budgets, and effect classification.
+
 #[test]
 fn the_npx_fallback_prefixes_the_package_without_a_global_install() {
     let binary = ResolvedBinary::npx("npx");
@@ -484,6 +494,8 @@ fn mutating_operations_are_labelled_as_such() {
     .mutates_remote_state());
 }
 
+// Credential-safe worker output.
+
 #[test]
 fn known_secret_values_are_redacted_exactly() {
     let mut redactor = Redactor::default();
@@ -566,6 +578,8 @@ fn incomplete_secret_shapes_remain_readable_prose() {
         assert_eq!(redactor.redact(text), text);
     }
 }
+
+// Heal-response status projection.
 
 #[test]
 fn heal_status_recognises_the_documented_approval_gate() {
