@@ -1,11 +1,17 @@
 //! Human-readable rendering of the receipt's evidence sequence.
 
+use std::borrow::Cow;
+
 use crate::brightdata::ApprovalDecision;
 
 use super::RunReceipt;
 
+/// Maximum lines contributed by the fixed receipt story stages below.
+const MAX_NARRATIVE_LINES: usize = 9;
+
 pub(super) fn lines(receipt: &RunReceipt) -> Vec<String> {
-    let mut lines = vec![format!("Mode: {}", receipt.mode.banner())];
+    let mut lines = Vec::with_capacity(MAX_NARRATIVE_LINES);
+    lines.push(format!("Mode: {}", receipt.mode.banner()));
     add_producer(&mut lines, receipt);
     add_initial_verdict(&mut lines, receipt);
     add_repair(&mut lines, receipt);
@@ -40,12 +46,14 @@ fn add_initial_verdict(lines: &mut Vec<String>, receipt: &RunReceipt) {
     }
 
     let reason = if initial.failing_fields.is_empty() {
-        initial.issue_codes.first().map_or_else(
-            || "unusable output".to_owned(),
-            |code| code.summary().to_owned(),
+        Cow::Borrowed(
+            initial
+                .issue_codes
+                .first()
+                .map_or("unusable output", |code| code.summary()),
         )
     } else {
-        format!("missing {}", initial.failing_fields.join(", "))
+        Cow::Owned(format!("missing {}", initial.failing_fields.join(", ")))
     };
     lines.push(format!("First run REJECTED: {reason}"));
 }
