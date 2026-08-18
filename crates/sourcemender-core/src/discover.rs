@@ -93,6 +93,12 @@ pub enum DiscoveryError {
 /// Tolerant about the envelope (the CLI may wrap rows), strict about every
 /// individual candidate: an entry whose URL is not an allowlisted absolute
 /// public URL is counted as rejected rather than passed through.
+///
+/// # Errors
+///
+/// Returns [`DiscoveryError::NotJson`] for malformed JSON,
+/// [`DiscoveryError::UnexpectedShape`] for an unsupported response envelope,
+/// or [`DiscoveryError::Empty`] when no valid, unique public source survives.
 pub fn parse_discovery(
     raw: &[u8],
     query: &str,

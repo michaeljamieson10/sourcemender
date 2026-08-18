@@ -54,6 +54,11 @@ pub struct CollectorId(String);
 
 impl CollectorId {
     /// Admit a `c_`-prefixed, alphanumeric Bright Data collector identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdapterError::InvalidCollectorId`] unless `value` contains
+    /// `c_` followed by 4–64 ASCII alphanumeric characters.
     pub fn parse(value: &str) -> Result<Self, AdapterError> {
         let trimmed = value.trim();
         let invalid = || AdapterError::InvalidCollectorId {
@@ -93,6 +98,11 @@ pub struct BoundedPrompt(String);
 
 impl BoundedPrompt {
     /// Normalize and admit free text against a named character ceiling.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdapterError`] when the normalized value is blank, too long,
+    /// contains control characters, or begins with an option-shaped dash.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
         let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
         if normalized.is_empty() {
@@ -118,11 +128,21 @@ impl BoundedPrompt {
     }
 
     /// Admit a collector description at Bright Data's 500-character limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same input errors as [`Self::new`] when `value` is unsafe or
+    /// exceeds the description limit.
     pub fn description(value: &str) -> Result<Self, AdapterError> {
         Self::new(value, "scraper description", MAX_DESCRIPTION_CHARS)
     }
 
     /// Admit a repair prompt at Bright Data's 1,000-character limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same input errors as [`Self::new`] when `value` is unsafe or
+    /// exceeds the heal-prompt limit.
     pub fn heal_prompt(value: &str) -> Result<Self, AdapterError> {
         Self::new(value, "heal prompt", MAX_HEAL_PROMPT_CHARS)
     }
@@ -155,6 +175,12 @@ pub struct ScraperName(String);
 
 impl ScraperName {
     /// Admit an argv-safe scraper name of at most 64 characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdapterError::InvalidScraperName`] when `value` is blank,
+    /// option-shaped, overlong, or contains characters outside the closed
+    /// name alphabet.
     pub fn parse(value: &str) -> Result<Self, AdapterError> {
         let trimmed = value.trim();
         // A leading dash would make the name indistinguishable from a flag once

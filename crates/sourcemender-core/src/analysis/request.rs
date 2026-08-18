@@ -23,6 +23,11 @@ impl AnalysisRequest {
     ///
     /// Only validated records are ever described to the model — the DGX never
     /// sees a rejected payload, a raw page, or a filesystem path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a JSON serialization error if the admitted document cannot be
+    /// canonically serialized for its request fingerprint.
     pub fn from_document(document: &ResearchDocument) -> Result<Self, serde_json::Error> {
         let permitted_titles = document
             .records

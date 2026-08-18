@@ -39,6 +39,11 @@ impl HealRequest {
     ///
     /// Returns `None` when the report passed — there is deliberately no way to
     /// request a repair for something that validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdapterError`] if the deterministic repair prompt does not
+    /// satisfy the Bright Data text boundary.
     pub fn from_report(
         report: &ValidationReport,
         contract: &ExtractionContract,

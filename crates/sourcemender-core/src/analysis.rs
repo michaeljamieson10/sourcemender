@@ -127,6 +127,12 @@ pub enum AnalysisError {
 /// This is the last Rust gate in the pipeline. It permits the model to rank and
 /// to write prose, and refuses to let it introduce an opportunity that no
 /// collector ever returned.
+///
+/// # Errors
+///
+/// Returns [`AnalysisError`] when the response is not JSON, omits a required
+/// member, exceeds a bound, carries an invalid score, or ranks a title outside
+/// the request's validated allowlist.
 pub fn parse_analysis(
     raw: &[u8],
     request: &AnalysisRequest,
