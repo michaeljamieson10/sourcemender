@@ -69,7 +69,7 @@ pub struct DiscoveryReport {
     pub intent: String,
     /// Admitted, deduplicated candidates in deterministic rank order.
     pub sources: Vec<DiscoveredSource>,
-    /// Candidates dropped because their URL was unusable or duplicated.
+    /// Candidates dropped as unusable or duplicate before the source ceiling.
     pub rejected: usize,
     /// SHA-256 identity of the exact remote response bytes.
     pub response_fingerprint: Fingerprint,

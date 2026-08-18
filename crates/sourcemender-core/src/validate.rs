@@ -116,7 +116,7 @@ impl ValidationReport {
         fields
     }
 
-    /// One line per distinct problem, for the demo progress view.
+    /// One-line verdict with counts for each distinct problem.
     #[must_use]
     pub fn headline(&self) -> String {
         if self.status.passed() {
