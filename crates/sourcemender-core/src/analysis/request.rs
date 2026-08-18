@@ -3,9 +3,9 @@
 use std::fmt::Write as _;
 
 use serde::Serialize;
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::Fingerprint;
 
-use crate::opportunity::ResearchDocument;
+use crate::opportunity::{ResearchDocument, ResearchOpportunity};
 use crate::text::collapse_whitespace_bounded;
 
 /// The instruction handed to the local model.
@@ -47,34 +47,7 @@ impl AnalysisRequest {
             document.records.len()
         );
         for (index, record) in document.records.iter().enumerate() {
-            // Formatting into `String` is infallible. Append directly so one
-            // large analysis does not allocate a temporary block per record.
-            let _ = write!(
-                user_prompt,
-                "\n{}. title: {}\n   organizer: {}\n   prize: {} ({:?}{})\n   deadline: {}\n   solo allowed: {}\n   requirements: {}\n   source: {}\n",
-                index + 1,
-                record.title,
-                record.organizer,
-                if record.hardware_prize.is_empty() {
-                    "not specified"
-                } else {
-                    record.hardware_prize.as_str()
-                },
-                record.prize_type,
-                record
-                    .estimated_prize_value_usd
-                    .map_or_else(String::new, |value| format!(", about ${value} USD")),
-                record
-                    .submission_deadline
-                    .map_or_else(|| "unknown".to_owned(), UtcTimestamp::to_rfc3339),
-                record.solo_allowed.map_or("unknown", |allowed| if allowed {
-                    "yes"
-                } else {
-                    "no"
-                }),
-                truncate(&record.requirements_summary, 240),
-                record.source_url.display_origin(),
-            );
+            append_record_description(&mut user_prompt, index, record);
         }
         user_prompt.push_str(
             "\nReturn JSON with exactly this shape:\n\
@@ -111,6 +84,49 @@ impl AnalysisRequest {
         ];
         Fingerprint::sha256_namespaced_parts("research-analysis-request", prompt_parts)
     }
+}
+
+/// Append one admitted record without allocating optional-field fragments.
+fn append_record_description(prompt: &mut String, index: usize, record: &ResearchOpportunity) {
+    // Formatting into `String` is infallible. Append directly so one large
+    // analysis does not allocate a temporary block per record.
+    let hardware_prize = if record.hardware_prize.is_empty() {
+        "not specified"
+    } else {
+        record.hardware_prize.as_str()
+    };
+    let _ = write!(
+        prompt,
+        "\n{}. title: {}\n   organizer: {}\n   prize: {} ({:?}",
+        index + 1,
+        record.title,
+        record.organizer,
+        hardware_prize,
+        record.prize_type,
+    );
+    if let Some(value) = record.estimated_prize_value_usd {
+        let _ = write!(prompt, ", about ${value} USD");
+    }
+
+    prompt.push_str(")\n   deadline: ");
+    match record.submission_deadline {
+        Some(deadline) => {
+            let _ = write!(prompt, "{deadline}");
+        }
+        None => prompt.push_str("unknown"),
+    }
+    prompt.push_str("\n   solo allowed: ");
+    prompt.push_str(match record.solo_allowed {
+        Some(true) => "yes",
+        Some(false) => "no",
+        None => "unknown",
+    });
+    let _ = write!(
+        prompt,
+        "\n   requirements: {}\n   source: {}\n",
+        truncate(&record.requirements_summary, 240),
+        record.source_url.display_origin(),
+    );
 }
 
 fn truncate(value: &str, max: usize) -> String {

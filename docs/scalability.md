@@ -126,6 +126,8 @@ Analysis request construction therefore does not retain another document-sized
 JSON buffer merely to compute the already-defined canonical identity. It also
 assembles record descriptions directly in the final prompt buffer instead of
 retaining a second prompt-sized transcript while wrapping those descriptions.
+Typed prize, deadline, and solo-status fields append into that buffer without
+allocating per-record formatting fragments.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an
