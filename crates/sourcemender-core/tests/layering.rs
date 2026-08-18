@@ -222,6 +222,7 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
         ("std::fs", "filesystem access"),
         ("std::net", "network access"),
         ("std::process", "process execution"),
+        ("Instant::now(", "ambient clock access"),
         ("OffsetDateTime::now_utc(", "ambient clock access"),
         ("SystemTime::now(", "ambient clock access"),
         ("UtcTimestamp::now(", "ambient clock access"),
