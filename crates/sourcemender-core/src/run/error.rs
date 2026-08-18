@@ -121,6 +121,10 @@ pub enum RunError {
         /// Maximum character count retained in one event.
         max: usize,
     },
+    /// A transition explanation was blank, ambiguously spaced, or unsafe to
+    /// show as one terminal line.
+    #[error("run event detail must be one nonempty printable line with canonical spacing")]
+    EventDetailNonCanonical,
     /// A transition explanation contained a private absolute path.
     #[error("run event detail contains a private absolute path")]
     EventDetailPrivatePath,

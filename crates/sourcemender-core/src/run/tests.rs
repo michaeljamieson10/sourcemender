@@ -460,6 +460,27 @@ fn event_detail_is_bounded_before_a_transition_mutates_the_journal() {
 }
 
 #[test]
+fn event_detail_is_one_canonical_operator_line() {
+    for detail in ["", "two\nlines", "two  spaces", "terminal\u{1b}[2J"] {
+        let mut journal = journal();
+        let before = journal.clone();
+
+        assert_eq!(
+            journal
+                .transition(
+                    RunState::Collected,
+                    at("2026-08-17T12:00:30Z"),
+                    detail,
+                    None,
+                )
+                .unwrap_err(),
+            RunError::EventDetailNonCanonical
+        );
+        assert_eq!(journal, before, "a refused explanation must be atomic");
+    }
+}
+
+#[test]
 fn event_detail_cannot_persist_private_paths_or_credentials() {
     for (detail, expected) in [
         (
@@ -1053,6 +1074,26 @@ fn an_oversized_persisted_event_detail_is_refused_on_resume() {
         .truncate(MAX_JOURNAL_EVENT_DETAIL_CHARS);
     let encoded = serde_json::to_vec(&journal).unwrap();
     assert!(serde_json::from_slice::<RunJournal>(&encoded).is_ok());
+}
+
+#[test]
+fn a_noncanonical_persisted_event_detail_is_refused_on_resume() {
+    let mut journal = journal();
+    journal.collector_id = Some(collector());
+    journal
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "collector returned data",
+            Some(Fingerprint::sha256(b"collection")),
+        )
+        .unwrap();
+    journal.events[0].detail = "collector\nforged a second line".to_owned();
+
+    let encoded = serde_json::to_vec(&journal).unwrap();
+    let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+
+    assert!(error.to_string().contains("one nonempty printable line"));
 }
 
 #[test]

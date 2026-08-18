@@ -170,7 +170,9 @@ fingerprint or a verdict that switches away from the immediately preceding
 payload is therefore refused at creation time, not merely discovered after a
 restart. The first collector event also requires its custom Collector ID at
 that same boundary, so an anonymous in-memory run cannot later become an
-unresumable journal.
+unresumable journal. Every event explanation must also be nonempty, bounded,
+canonically spaced, terminal-safe, and free of private paths or credential
+shapes before either live mutation or resume succeeds.
 
 Before a repair round is spent, `RunJournal::request_heal()` binds the request
 to the journal's contract, public-source fingerprint, collector, and run-time

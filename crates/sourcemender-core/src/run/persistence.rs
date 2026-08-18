@@ -10,6 +10,7 @@ use serde::Deserialize;
 use sourcemender_foundation::{contains_private_path, Fingerprint, UtcTimestamp};
 
 use crate::brightdata::CollectorId;
+use crate::text::is_canonical_single_line;
 
 use super::{
     PendingApproval, RunError, RunEvent, RunId, RunJournal, RunState, JOURNAL_SCHEMA_VERSION,
@@ -129,6 +130,9 @@ pub(super) fn validate_event_detail(detail: &str) -> Result<(), RunError> {
     }
     if crate::brightdata::secret_prefix_outside_url(detail).is_some() {
         return Err(RunError::EventDetailSecret);
+    }
+    if !is_canonical_single_line(detail, MAX_JOURNAL_EVENT_DETAIL_CHARS) {
+        return Err(RunError::EventDetailNonCanonical);
     }
     Ok(())
 }
