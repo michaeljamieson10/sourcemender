@@ -27,10 +27,10 @@ pub use request::AnalysisRequest;
 pub const ANALYSIS_SCHEMA_VERSION: &str = "sourcemender.research-analysis.v1";
 
 /// Ranked entries beyond this are noise for a briefing.
-pub(crate) const MAX_RANKED_ENTRIES: usize = 25;
-pub(crate) const MAX_RATIONALE_CHARS: usize = 400;
-pub(crate) const MAX_BRIEFING_CHARS: usize = 2_000;
-pub(crate) const MAX_NARRATION_CHARS: usize = 2_500;
+const MAX_RANKED_ENTRIES: usize = 25;
+const MAX_RATIONALE_CHARS: usize = 400;
+const MAX_BRIEFING_CHARS: usize = 2_000;
+const MAX_NARRATION_CHARS: usize = 2_500;
 /// A local model that has not answered in this long is not going to.
 pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
 
