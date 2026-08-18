@@ -126,6 +126,12 @@ mod tests {
         assert!(CollectorId::parse("c_ab").is_err());
         assert!(CollectorId::parse("mp3tuab31lswoxvpws").is_err());
         assert!(CollectorId::parse("c_$(whoami)").is_err());
+        assert_eq!(
+            CollectorId::parse("  c_$(whoami)  ").unwrap_err(),
+            AdapterError::InvalidCollectorId {
+                value: "c_$(whoami)".to_owned()
+            }
+        );
     }
 
     #[test]
