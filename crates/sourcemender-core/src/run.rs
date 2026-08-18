@@ -1384,6 +1384,7 @@ mod tests {
             "run-20260817-0001",
             "  run-20260817-0001  ",
             "../escape",
+            "  ../escape  ",
             "run/nested",
             "short",
             "-leading-dash-is-flag-shaped",
@@ -1399,6 +1400,12 @@ mod tests {
             "run-20260817-0001"
         );
         assert!(RunId::parse("../escape").is_err());
+        assert_eq!(
+            RunId::parse("  ../escape  ").unwrap_err(),
+            RunError::InvalidRunId {
+                value: "../escape".to_owned()
+            }
+        );
         assert!(RunId::parse("run/nested").is_err());
         assert!(RunId::parse("short").is_err());
         assert!(RunId::parse("-leading-dash-is-flag-shaped").is_err());
