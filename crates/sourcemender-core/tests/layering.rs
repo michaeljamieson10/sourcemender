@@ -26,7 +26,11 @@ fn manifest(relative: &str) -> String {
     fs::read_to_string(core_dir.join(relative)).expect("workspace manifest must be readable")
 }
 
-fn dependencies(manifest: &str) -> BTreeSet<String> {
+/// Read dependency keys that can enter a compiled runtime artifact.
+///
+/// Ordinary and target-specific runtime tables count. Dev and build tools do
+/// not enter the deterministic crates themselves, so their tables are ignored.
+fn runtime_dependencies(manifest: &str) -> BTreeSet<String> {
     let mut in_dependencies = false;
     let mut names = BTreeSet::new();
 
@@ -92,7 +96,7 @@ fn assert_local_links_exist(workspace: &Path, document_path: &str) {
 
 #[test]
 fn foundation_dependency_surface_stays_primitive_only() {
-    let actual = dependencies(&manifest("../sourcemender-foundation/Cargo.toml"));
+    let actual = runtime_dependencies(&manifest("../sourcemender-foundation/Cargo.toml"));
     let expected = BTreeSet::from([
         "serde".to_owned(),
         "sha2".to_owned(),
@@ -108,7 +112,7 @@ fn foundation_dependency_surface_stays_primitive_only() {
 
 #[test]
 fn dependency_audit_includes_every_runtime_table_but_not_test_or_build_tools() {
-    let actual = dependencies(
+    let actual = runtime_dependencies(
         r#"
 [dependencies]
 serde.workspace = true
@@ -146,7 +150,7 @@ cc = "1"
 
 #[test]
 fn core_dependency_surface_stays_deterministic_only() {
-    let actual = dependencies(&manifest("Cargo.toml"));
+    let actual = runtime_dependencies(&manifest("Cargo.toml"));
     let expected = BTreeSet::from([
         "serde".to_owned(),
         "serde_json".to_owned(),
