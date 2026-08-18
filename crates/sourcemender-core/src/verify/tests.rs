@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::heal::{HealProposal, HealRequest};
 use crate::receipt::{ApprovalRecord, RunMode, ValidationSummary};

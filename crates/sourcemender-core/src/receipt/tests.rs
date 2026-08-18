@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::contract::ExtractionContract;
 use crate::issue::IssueCode;

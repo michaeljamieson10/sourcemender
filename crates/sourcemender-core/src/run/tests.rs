@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::brightdata::BoundedPrompt;
 use crate::contract::FieldName;

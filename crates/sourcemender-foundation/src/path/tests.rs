@@ -1,4 +1,3 @@
-
 use super::*;
 
 /// An inline report icon contains fragments like `/></g>`. They start with
