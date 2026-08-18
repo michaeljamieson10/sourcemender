@@ -112,6 +112,7 @@ fn reviewer_documentation_links_resolve_inside_the_checkout() {
         "CONTRIBUTING.md",
         "docs/architecture.md",
         "docs/code-tour.md",
+        "docs/judge-guide.md",
         "docs/scalability.md",
     ] {
         assert_local_links_exist(&workspace, document);

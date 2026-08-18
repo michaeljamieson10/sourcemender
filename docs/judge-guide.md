@@ -1,0 +1,142 @@
+# SourceMender judge guide
+
+Use this as the shortest technical interview path. For file-by-file evidence,
+continue into the [code tour](code-tour.md).
+
+## The 15-second answer
+
+SourceMender catches a scraper that is still online but has quietly stopped
+returning trustworthy fields. It validates Bright Data Scraper Studio output
+against a versioned contract, turns named failures into one bounded repair,
+stops for approval, re-runs the collector, and produces a receipt that an
+independent verifier can replay.
+
+## What problem does it solve?
+
+HTTP success is not data success. A page redesign can leave a collector
+returning valid JSON with missing prizes, dates, source evidence, or other
+semantically important fields. Downstream code may accept that silent damage
+because the process exited successfully and the payload still parses.
+
+SourceMender makes acceptance explicit. A payload is useful only when the same
+deterministic validator can prove that its structure, field types, domain
+relationships, source attribution, freshness, privacy, and record bounds match
+the selected contract.
+
+## Why is Bright Data central?
+
+Bright Data is the adaptive effect layer, not a decorative API call:
+
+1. Scraper Studio creates the custom `c_*` collector.
+2. Bright Data runs it against the public source.
+3. When the deterministic contract rejects the result, SourceMender derives a
+   bounded repair prompt from the failed field names and stable issue diagnosis
+   and sends that prompt to Scraper Studio's heal flow.
+4. Bright Data returns a repair proposal.
+5. After explicit approval, Bright Data applies the repair and runs the same
+   collector again.
+
+SourceMender supplies the trust boundary Bright Data deliberately cannot
+supply for itself: the remote system proposes and executes extraction changes;
+local deterministic Rust decides whether the resulting evidence is acceptable.
+
+## What does “self-healing” mean here?
+
+It does not mean “let a model declare victory.” It means a bounded control loop:
+
+```text
+collect -> validate -> name failures -> request repair -> review proposal
+        -> approve exact fingerprint -> re-collect -> validate same contract
+```
+
+The contract never moves to make a repair pass. The collector implementation
+may adapt, but acceptance criteria remain stable. One repair round is allowed
+by default, so failure stops instead of becoming an unbounded credit-burning
+loop.
+
+## Where does human control live?
+
+The run-state graph has no route from validation failure to re-collection that
+bypasses `awaiting_approval` and `heal_approved`. Approval is bound to the exact
+proposal fingerprint; if the proposal changes after review, the decision is
+stale and refused. The full transition registry is in
+[`run/state.rs`](../crates/sourcemender-core/src/run/state.rs).
+
+## How is the success claim proven?
+
+The receipt is only a claim. `verify_run` independently replays 14 registered
+checks over the stored artifacts:
+
+- raw payload fingerprints still match;
+- both validation verdicts reproduce deterministically;
+- request, response, proposal, and approval fingerprints form one chain;
+- the repair stayed within its configured round budget;
+- the final document came from the admitted repaired payload;
+- the contract stayed stable; and
+- persisted evidence passes privacy checks.
+
+Missing, unreadable, changed, or inconsistent claimed evidence fails the
+verification. Start at [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs)
+for the complete check registry.
+
+## What role does AI play?
+
+AI has two bounded roles:
+
+- Bright Data may propose extraction repairs.
+- A local model may rank and explain records that already passed validation.
+
+AI cannot change the contract, approve a repair, admit a failed record, invent
+an opportunity outside the validated title allowlist, or make verification
+pass. Those decisions remain deterministic Rust.
+
+## What scales today?
+
+The current proof is one controller supervising one bounded worker at a time.
+The durable unit is an isolated run directory with its own state journal,
+fingerprints, approval binding, receipt, and verification report. Separate
+processes can own separate run directories; a future queue should preserve one
+writer per run and the same deterministic acceptance boundary.
+
+Payloads, process output, records, evidence, journal events, prompts, model
+responses, timeouts, and repair attempts all have explicit ceilings. Exact
+bounds and the safe multi-worker path are in the
+[scalability model](scalability.md).
+
+## What should we not claim?
+
+The repository demonstrates one controlled live repair and a replayable proof
+trail. It does not prove universal repair success, distributed production
+throughput, or that every website can be normalized into this domain contract.
+Those are future measurements, not submission claims.
+
+## How can a reviewer verify the engineering locally?
+
+No credential, model endpoint, Bright Data credit, or GitHub Actions run is
+needed for the deterministic review gate:
+
+```text
+make check
+make release-test
+make msrv-test
+make supply-chain
+```
+
+The codebase rejects unsafe Rust, undocumented public APIs, undocumented public
+failure contracts, unreachable exports, panic-style escape hatches in the
+deterministic runtime, and unreviewed dependency-layer expansion.
+
+## How does this map to the judging criteria?
+
+The [official criteria](https://www.wemakedevs.org/hackathons/scrape-verse)
+focus on impact, innovation, technical implementation, Scraper Studio usage,
+reliability/self-healing, and presentation. The corresponding evidence is:
+
+| Criterion | SourceMender evidence |
+| --- | --- |
+| Impact | Stops silently incomplete scraper output before downstream use |
+| Innovation | Adaptive repair inside a deterministic, content-bound approval and replay protocol |
+| Technical implementation | Typed remote boundary, versioned contracts, durable state machine, independent verifier |
+| Scraper Studio | Real create, run, heal, proposal, approval, and re-run lifecycle |
+| Reliability/self-healing | Named failures, bounded repair, same-contract validation, tamper detection |
+| Presentation | Human narrative plus exact structured artifacts and machine-verifiable receipt |

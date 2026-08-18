@@ -2,6 +2,8 @@
 
 This is the shortest path from “what does it do?” to “where is that proven?”
 It follows one real run instead of listing files alphabetically.
+For concise interview answers before opening the implementation, start with the
+[judge guide](judge-guide.md).
 
 ## The product in one minute
 
