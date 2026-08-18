@@ -123,12 +123,12 @@ pub fn parse_discovery(
     let intent = BoundedPrompt::new(intent, "discovery intent", MAX_DESCRIPTION_CHARS)?;
     let value: Value =
         serde_json::from_slice(raw).map_err(|error| DiscoveryError::NotJson(error.to_string()))?;
-    let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
+    let rows = extract_rows(value).ok_or(DiscoveryError::UnexpectedShape)?;
 
     let mut sources = Vec::with_capacity(rows.len().min(MAX_DISCOVERED_SOURCES));
     let mut rejected = 0_usize;
     for row in rows {
-        let Some(source) = admit_source(row) else {
+        let Some(source) = admit_source(&row) else {
             rejected += 1;
             continue;
         };
@@ -245,13 +245,14 @@ fn compare_sources(left: &DiscoveredSource, right: &DiscoveredSource) -> std::cm
         .then_with(|| left.title.cmp(&right.title))
 }
 
-fn extract_rows(value: &Value) -> Option<&[Value]> {
+/// Move the first supported result array out of its remote envelope.
+fn extract_rows(value: Value) -> Option<Vec<Value>> {
     match value {
-        Value::Array(items) => Some(items.as_slice()),
-        Value::Object(object) => {
+        Value::Array(items) => Some(items),
+        Value::Object(mut object) => {
             for key in ["results", "data", "items", "sources", "rows"] {
-                if let Some(Value::Array(items)) = object.get(key) {
-                    return Some(items.as_slice());
+                if let Some(Value::Array(items)) = object.remove(key) {
+                    return Some(items);
                 }
             }
             None

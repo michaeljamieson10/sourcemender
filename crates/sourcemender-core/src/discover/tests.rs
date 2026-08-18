@@ -161,6 +161,12 @@ fn envelope_spellings_are_unwrapped() {
         let report = parse(&json!({key: [{"url": "https://example.com/x", "title": "X"}]}));
         assert!(report.is_ok(), "{key} was not unwrapped");
     }
+
+    let report = parse(&json!({
+        "results": {"status": "pending"},
+        "data": [{"url": "https://example.com/x", "title": "X"}]
+    }));
+    assert!(report.is_ok(), "a non-list alias hid the later result list");
 }
 
 #[test]

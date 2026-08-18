@@ -78,6 +78,9 @@ the response originally admitted.
 Persisted discovery reports likewise stream at most 25 sources back into
 memory, re-admit their query and intent, and re-check public URLs, text,
 relevance, origin uniqueness, and rank order before a report can use them.
+Live discovery moves the supported result array out of its remote envelope and
+consumes candidate rows in order, allowing unrelated envelope members and each
+processed raw row to drop before the bounded review set is complete.
 At that human-review ceiling, origin uniqueness compares borrowed URL slices
 directly rather than retaining a second tree of allocated origin labels.
 Persisted heal requests stream no more than the 18 registered fields and 26
