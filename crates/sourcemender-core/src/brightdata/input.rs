@@ -7,6 +7,11 @@ use serde::{Deserialize, Serialize};
 use super::{MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS};
 use crate::text::{collapse_whitespace, is_canonical_single_line};
 
+const COLLECTOR_ID_PREFIX: &str = "c_";
+const MIN_COLLECTOR_ID_SUFFIX_BYTES: usize = 4;
+const MAX_COLLECTOR_ID_SUFFIX_BYTES: usize = 64;
+const MAX_SCRAPER_NAME_BYTES: usize = 64;
+
 /// Why an operation could not be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AdapterError {
@@ -133,9 +138,12 @@ impl<'de> Deserialize<'de> for CollectorId {
 }
 
 fn collector_id_is_valid(value: &str) -> bool {
-    value.strip_prefix("c_").is_some_and(|suffix| {
-        (4..=64).contains(&suffix.len()) && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
-    })
+    value
+        .strip_prefix(COLLECTOR_ID_PREFIX)
+        .is_some_and(|suffix| {
+            (MIN_COLLECTOR_ID_SUFFIX_BYTES..=MAX_COLLECTOR_ID_SUFFIX_BYTES).contains(&suffix.len())
+                && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
 }
 
 /// Bounded free text handed to Bright Data's AI (a description or heal prompt).
@@ -271,7 +279,7 @@ impl ScraperName {
             .first()
             .is_some_and(u8::is_ascii_alphanumeric);
         if !starts_safely
-            || trimmed.len() > 64
+            || trimmed.len() > MAX_SCRAPER_NAME_BYTES
             || !trimmed
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
