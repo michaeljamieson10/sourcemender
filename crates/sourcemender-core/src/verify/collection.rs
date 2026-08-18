@@ -5,7 +5,7 @@ use sourcemender_foundation::Fingerprint;
 use super::{missing_bytes, CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::contract::ExtractionContract;
 use crate::receipt::ValidationSummary;
-use crate::validate::{validate_payload, ValidationReport};
+use crate::validate::{validate_payload, ValidationReport, MAX_PAYLOAD_BYTES};
 
 #[derive(Clone, Copy)]
 struct CollectionCheckSpec {
@@ -82,6 +82,12 @@ fn verify_collection(
         ];
     };
     let fingerprint = match payload {
+        Some(bytes) if bytes.len() > MAX_PAYLOAD_BYTES => VerificationCheck::failed(
+            spec.fingerprint_id,
+            "the stored collector payload exceeds the validation byte limit",
+            format!("at most {MAX_PAYLOAD_BYTES} bytes"),
+            format!("{} bytes", bytes.len()),
+        ),
         Some(bytes) => {
             let actual = Fingerprint::sha256(bytes);
             if actual == summary.payload_fingerprint {

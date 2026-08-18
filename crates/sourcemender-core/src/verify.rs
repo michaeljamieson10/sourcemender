@@ -18,7 +18,7 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::contract::ExtractionContract;
 use crate::receipt::{RunMode, RunReceipt, ValidationSummary};
-use crate::validate::{validate_payload, ValidationReport, ValidationStatus};
+use crate::validate::{validate_payload, ValidationReport, ValidationStatus, MAX_PAYLOAD_BYTES};
 
 mod check;
 mod collection;
@@ -327,6 +327,14 @@ fn verify_document(
             "missing",
         );
     };
+    if document.len() > MAX_PAYLOAD_BYTES {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the accepted document exceeds the validation byte limit",
+            format!("at most {MAX_PAYLOAD_BYTES} bytes"),
+            format!("{} bytes", document.len()),
+        );
+    }
 
     let actual_fingerprint = Fingerprint::sha256(document);
     if actual_fingerprint != recorded_fingerprint {
@@ -1448,6 +1456,34 @@ mod tests {
             .expect("the response proof obligation is registered");
         assert_eq!(response_check.status, CheckStatus::Failed);
         assert!(response_check.detail.contains("exceeds"));
+    }
+
+    #[test]
+    fn oversized_domain_payloads_are_refused_before_fingerprinting() {
+        let fixture = fixture();
+        let oversized = vec![b' '; MAX_PAYLOAD_BYTES + 1];
+
+        let mut collection_evidence = evidence(&fixture);
+        collection_evidence.collect_1 = Some(&oversized);
+        let report = verify_run(&collection_evidence, &contract(), now());
+        let collection_check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::Collect1Fingerprint)
+            .expect("the initial payload proof obligation is registered");
+        assert_eq!(collection_check.status, CheckStatus::Failed);
+        assert!(collection_check.detail.contains("exceeds"));
+
+        let mut document_evidence = evidence(&fixture);
+        document_evidence.document = Some(&oversized);
+        let report = verify_run(&document_evidence, &contract(), now());
+        let document_check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::DocumentFingerprint)
+            .expect("the accepted document proof obligation is registered");
+        assert_eq!(document_check.status, CheckStatus::Failed);
+        assert!(document_check.detail.contains("exceeds"));
     }
 
     #[test]
