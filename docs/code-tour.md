@@ -131,7 +131,9 @@ version, create, run, heal, approve/reject, and discover. Each variant maps to
 one `OperationSpec` row containing its label, deadline class, and mutation
 policy; `TimeoutSpec` keeps the outer process deadline beside the shorter CLI
 poll deadline. The variant itself owns exact argv construction. No API accepts
-a shell string. Tests assert that data-producing operations request JSON and
+a shell string. Even the generic prompt constructor can tighten a role-specific
+limit but cannot expand the adapter beyond Bright Data's largest documented
+free-text field. Tests assert that data-producing operations request JSON and
 that heal never emits
 `--auto-approve`.
 

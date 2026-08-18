@@ -150,8 +150,11 @@ impl BoundedPrompt {
     ///
     /// Returns [`AdapterError`] when the normalized value is blank, too long,
     /// contains non-whitespace control characters, or begins with an
-    /// option-shaped dash.
+    /// option-shaped dash. A caller-supplied `max` above Bright Data's largest
+    /// supported prompt field is tightened to [`MAX_HEAL_PROMPT_CHARS`]; the
+    /// generic constructor cannot widen the adapter's absolute boundary.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
+        let max = max.min(MAX_HEAL_PROMPT_CHARS);
         let mut words = value.split_whitespace();
         let Some(first_word) = words.next() else {
             return Err(AdapterError::Blank { field });

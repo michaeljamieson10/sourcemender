@@ -45,6 +45,7 @@ network, queue, or model decisions inside the deterministic core.
 | Repair chains represented per v1 receipt | 1 | `receipt::MAX_RECEIPT_HEAL_ROUNDS` | Refuse a larger recorded budget until a versioned sequence can prove every round |
 | Repair request lineage | Same contract, source, collector, and run-time window | `run::RunJournal::request_heal` | Refuse atomically before spending a round or starting remote work |
 | Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
+| Bright Data description / heal prompt | 500 / 1,000 characters | `brightdata::BoundedPrompt` | Normalize once; a generic caller cannot raise the absolute 1,000-character ceiling |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
 | Ranked analysis entries | 25 | `analysis::MAX_RANKED_ENTRIES` | Refuse the response before entry admission |

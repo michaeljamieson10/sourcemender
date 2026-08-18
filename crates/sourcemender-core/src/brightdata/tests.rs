@@ -145,6 +145,18 @@ fn prompts_are_bounded_to_the_limits_the_cli_documents() {
             field: "scraper description"
         }
     );
+
+    let above_every_remote_limit = "x".repeat(MAX_HEAL_PROMPT_CHARS + 1);
+    let error =
+        BoundedPrompt::new(&above_every_remote_limit, "custom prompt", usize::MAX).unwrap_err();
+    assert_eq!(
+        error,
+        AdapterError::TooLong {
+            field: "custom prompt",
+            max: MAX_HEAL_PROMPT_CHARS,
+            actual: MAX_HEAL_PROMPT_CHARS + 1,
+        },
+    );
 }
 
 #[test]
