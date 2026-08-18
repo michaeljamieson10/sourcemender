@@ -45,7 +45,7 @@ impl HealRequest {
         }
         let failing_fields = report.failing_fields();
         let issue_codes = report.codes();
-        let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, contract, &failing_fields))?;
+        let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, &failing_fields))?;
         Ok(Some(Self {
             collector_id,
             contract_id: contract.contract_id.clone(),
@@ -94,11 +94,7 @@ impl HealRequest {
 /// Bounded by construction: the field list is truncated before the prompt can
 /// exceed Bright Data's documented 1000-character limit, and structural
 /// failures fall back to a short description of what came back instead.
-fn build_prompt(
-    report: &ValidationReport,
-    contract: &ExtractionContract,
-    failing_fields: &[FieldName],
-) -> String {
+fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> String {
     let mut prompt = String::new();
 
     if failing_fields.is_empty() {
@@ -142,8 +138,6 @@ fn build_prompt(
     }
     prompt.push_str(&described.join("; "));
     prompt.push_str(TRAILER);
-
-    let _ = contract;
     prompt
 }
 
