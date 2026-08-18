@@ -6,6 +6,8 @@
 //! produces the same prompt — so the request has a stable fingerprint that an
 //! approval can be bound to.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -18,13 +20,19 @@ use crate::validate::ValidationReport;
 /// A bounded repair request, derived from a rejection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HealRequest {
+    /// Custom Scraper Studio collector to repair.
     pub collector_id: CollectorId,
+    /// Extraction contract whose rejection triggered this request.
     pub contract_id: String,
     /// The fields the validator named. Empty when the failure was structural.
     pub failing_fields: Vec<FieldName>,
+    /// Stable validation reasons that explain the rejection.
     pub issue_codes: Vec<IssueCode>,
+    /// Normalized, size-bounded instruction sent to Scraper Studio.
     pub prompt: BoundedPrompt,
+    /// Public page used to verify the repaired collector.
     pub verify_url: SourceUrl,
+    /// UTC time at which the request was prepared.
     pub requested_at: UtcTimestamp,
 }
 
@@ -152,6 +160,7 @@ const TRAILER: &str = ". Keep every field that already works exactly as it is, \
 /// What Bright Data proposed in response to a heal request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HealProposal {
+    /// Collector whose pending repair this proposal describes.
     pub collector_id: CollectorId,
     /// The status Bright Data reported, verbatim.
     pub status: String,
@@ -162,6 +171,7 @@ pub struct HealProposal {
     pub response_fingerprint: Fingerprint,
     /// Fingerprint of the request this answers.
     pub request_fingerprint: Fingerprint,
+    /// UTC time at which SourceMender admitted the proposal.
     pub proposed_at: UtcTimestamp,
 }
 
