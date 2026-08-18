@@ -39,6 +39,27 @@ and verification are pure local work. They need no model, network, credential,
 or Bright Data credit. That separation lets controller capacity grow without
 replicating the expensive remote operation for every check or report view.
 
+## Peak-memory behavior
+
+The validator materializes one bounded `serde_json` tree; it is not a streaming
+JSON parser, and the repository does not claim otherwise. After that single
+parse, known collector-envelope arrays move into record admission instead of
+being cloned, serialized, and parsed again. Persisted-document revalidation
+borrows its `records` subtree rather than cloning it.
+
+Privacy scanning borrows ordinary payload text and performs ASCII policy-token
+matching without lowercase copies. It allocates a scrubbed view only when an
+editor asset route actually appears. Validation retains at most 1,024
+diagnostics, with at most 32 unknown-field examples from one record, so a small
+malformed entry cannot amplify into an unbounded report. Streaming SHA-256 uses
+a heap buffer rather than placing 64 KiB on every worker stack.
+
+Those choices keep transient memory proportional to the admitted payload and
+its bounded normalized result. A future streaming parser could lower the
+constant further, but it must preserve exact raw-byte fingerprinting, envelope
+semantics, issue order, and the same deterministic verdict before replacing
+the current implementation.
+
 ## Concurrency today
 
 One CLI process supervises one Bright Data child process at a time. This is an
