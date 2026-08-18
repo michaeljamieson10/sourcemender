@@ -106,6 +106,14 @@ fn rust_sources_under(root: &Path) -> Vec<PathBuf> {
     sources
 }
 
+fn belongs_to_module(path: &Path, module: &str) -> bool {
+    path.file_stem().and_then(|stem| stem.to_str()) == Some(module)
+        || path
+            .ancestors()
+            .skip(1)
+            .any(|ancestor| ancestor.file_name().and_then(|name| name.to_str()) == Some(module))
+}
+
 fn compact_rust_source(source: &str) -> String {
     source
         .chars()
@@ -239,20 +247,31 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
 }
 
 #[test]
-fn persisted_replay_does_not_depend_on_live_response_parsers() {
+fn live_and_persisted_admission_gates_remain_independent() {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
     for path in rust_sources_under(&core_dir.join("src")) {
-        if path.file_name().and_then(|name| name.to_str()) != Some("persistence.rs") {
+        let is_persistence = belongs_to_module(&path, "persistence");
+        let is_response = belongs_to_module(&path, "response");
+        if !is_persistence && !is_response {
             continue;
         }
-        let source = fs::read_to_string(&path).expect("persistence source must be readable");
+        let source = fs::read_to_string(&path).expect("admission source must be readable");
         let compact_source = compact_rust_source(&source);
-        assert!(
-            !compact_source.contains("::response"),
-            "{} makes persisted replay depend on a live response parser; move shared rules to the neutral domain module",
-            path.display()
-        );
+        if is_persistence {
+            assert!(
+                !compact_source.contains("::response"),
+                "{} makes persisted replay depend on a live response parser; move shared rules to the neutral domain module",
+                path.display()
+            );
+        }
+        if is_response {
+            assert!(
+                !compact_source.contains("::persistence"),
+                "{} makes live response admission depend on persisted replay; move shared rules to the neutral domain module",
+                path.display()
+            );
+        }
     }
 }
 
