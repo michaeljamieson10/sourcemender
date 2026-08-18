@@ -204,6 +204,11 @@ impl BoundedPrompt {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Transfer admitted text into a durable artifact without copying it.
+    pub(crate) fn into_string(self) -> String {
+        self.0
+    }
 }
 
 impl<'de> Deserialize<'de> for BoundedPrompt {

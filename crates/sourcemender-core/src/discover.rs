@@ -129,7 +129,7 @@ pub fn parse_discovery(
         serde_json::from_slice(raw).map_err(|error| DiscoveryError::NotJson(error.to_string()))?;
     let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
 
-    let mut sources: Vec<DiscoveredSource> = Vec::new();
+    let mut sources = Vec::with_capacity(rows.len().min(MAX_DISCOVERED_SOURCES));
     let mut seen_origins = BTreeSet::new();
     let mut rejected = 0_usize;
     for row in rows {
@@ -182,8 +182,8 @@ pub fn parse_discovery(
 
     Ok(DiscoveryReport {
         schema_version: DISCOVERY_SCHEMA_VERSION.to_owned(),
-        query: query.as_str().to_owned(),
-        intent: intent.as_str().to_owned(),
+        query: query.into_string(),
+        intent: intent.into_string(),
         sources,
         rejected,
         response_fingerprint: Fingerprint::sha256(raw),

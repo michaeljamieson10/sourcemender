@@ -186,7 +186,9 @@ Bright Data prompts are likewise measured and safety-checked in one
 allocation-free pass before their one accepted bounded allocation. Discovery
 re-admits the query and ranking intent
 at the evidence boundary, so a report cannot persist request context that the
-operation adapter itself would have refused. ASCII-only run ids, scraper names,
+operation adapter itself would have refused. Accepted query and intent buffers
+then move directly into the durable report, and candidate storage reserves no
+more than the 25-source review ceiling. ASCII-only run ids, scraper names,
 collector ids, and public URLs use their byte or character ceilings as scan
 limits rather than walking an arbitrarily long rejected value more than
 necessary. Closed location aliases are compared in place instead of allocating
