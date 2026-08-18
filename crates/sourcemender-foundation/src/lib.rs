@@ -4,7 +4,9 @@
     not(test),
     deny(
         clippy::expect_used,
+        clippy::needless_pass_by_value,
         clippy::panic,
+        clippy::redundant_closure_for_method_calls,
         clippy::todo,
         clippy::unimplemented,
         clippy::unwrap_used
