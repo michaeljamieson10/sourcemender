@@ -1,6 +1,6 @@
 //! Bounded admission for canonical research documents read from disk.
 
-use std::{collections::BTreeSet, fmt};
+use std::fmt;
 
 use serde::Deserialize;
 use sourcemender_foundation::UtcTimestamp;
@@ -241,9 +241,9 @@ where
         {
             use serde::de::Error as _;
 
-            let mut records =
-                Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(MAX_CONTRACT_RECORDS));
-            let mut identities = BTreeSet::new();
+            let capacity = sequence.size_hint().unwrap_or(0).min(MAX_CONTRACT_RECORDS);
+            let mut records = Vec::with_capacity(capacity);
+            let mut identities = Vec::with_capacity(capacity);
             while let Some(record) = sequence.next_element()? {
                 if records.len() == MAX_CONTRACT_RECORDS {
                     return Err(A::Error::custom(format_args!(
@@ -255,11 +255,13 @@ where
                         "research record contradicts its own normalized fields",
                     ));
                 }
-                if !identities.insert(record.identity()) {
+                let identity = record.identity();
+                if identities.contains(&identity) {
                     return Err(A::Error::custom(
                         "research document repeats an opportunity identity",
                     ));
                 }
+                identities.push(identity);
                 records.push(record);
             }
             if records.is_empty() {
