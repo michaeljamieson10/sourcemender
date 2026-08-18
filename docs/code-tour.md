@@ -213,7 +213,11 @@ Persisted journals do not bypass those rules on resume. The focused
 replays the event sequence through the same transition graph and checks the
 schema, timestamps, repair count, final state, custom Collector ID after the
 first collection, fingerprints for every content-bearing event, and pending
-proposal bindings before returning mutable state to the CLI.
+proposal bindings before returning mutable state to the CLI. Its private
+`ReplayCursor` keeps the preceding state, time, and content identity in one
+frontier while each event is admitted. Adding a lifecycle rule therefore has
+one review point for adjacency, rather than a set of parallel loop variables
+that can drift apart.
 
 ### 3. The repair is narrower than the system
 
