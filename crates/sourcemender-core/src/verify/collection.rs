@@ -33,36 +33,31 @@ impl CollectionCheckSpec {
     };
 }
 
+/// The three artifacts that jointly prove one collection round.
+///
+/// Keeping these references named prevents the initial and repaired call sites
+/// from silently swapping two same-shaped optional byte slices.
+#[derive(Clone, Copy)]
+pub(super) struct CollectionEvidence<'a> {
+    pub(super) payload: Option<&'a [u8]>,
+    pub(super) stored_validation: Option<&'a [u8]>,
+    pub(super) summary: Option<&'a ValidationSummary>,
+}
+
 /// Verify the initial collector payload and replay its recorded verdict.
 pub(super) fn verify_initial(
-    payload: Option<&[u8]>,
-    stored_validation: Option<&[u8]>,
-    summary: Option<&ValidationSummary>,
+    evidence: CollectionEvidence<'_>,
     contract: &ExtractionContract,
 ) -> [VerificationCheck; 2] {
-    verify_collection(
-        CollectionCheckSpec::INITIAL,
-        payload,
-        stored_validation,
-        summary,
-        contract,
-    )
+    verify_collection(CollectionCheckSpec::INITIAL, evidence, contract)
 }
 
 /// Verify the repaired collector payload and replay its recorded verdict.
 pub(super) fn verify_repaired(
-    payload: Option<&[u8]>,
-    stored_validation: Option<&[u8]>,
-    summary: Option<&ValidationSummary>,
+    evidence: CollectionEvidence<'_>,
     contract: &ExtractionContract,
 ) -> [VerificationCheck; 2] {
-    verify_collection(
-        CollectionCheckSpec::REPAIRED,
-        payload,
-        stored_validation,
-        summary,
-        contract,
-    )
+    verify_collection(CollectionCheckSpec::REPAIRED, evidence, contract)
 }
 
 /// Verify one collector payload and replay the verdict recorded for it.
@@ -72,18 +67,16 @@ pub(super) fn verify_repaired(
 /// as the verifier grows.
 fn verify_collection(
     spec: CollectionCheckSpec,
-    payload: Option<&[u8]>,
-    stored_validation: Option<&[u8]>,
-    summary: Option<&ValidationSummary>,
+    evidence: CollectionEvidence<'_>,
     contract: &ExtractionContract,
 ) -> [VerificationCheck; 2] {
-    let Some(summary) = summary else {
+    let Some(summary) = evidence.summary else {
         return [
             VerificationCheck::skipped(spec.fingerprint_id, spec.missing_detail),
             VerificationCheck::skipped(spec.determinism_id, "no stored verdict was claimed"),
         ];
     };
-    let fingerprint = match payload {
+    let fingerprint = match evidence.payload {
         Some(bytes) if bytes.len() > MAX_PAYLOAD_BYTES => {
             oversized_payload(spec.fingerprint_id, bytes.len())
         }
@@ -102,14 +95,14 @@ fn verify_collection(
         }
         None => missing_claimed_payload(spec.fingerprint_id),
     };
-    let payload = payload.unwrap_or_default();
+    let payload = evidence.payload.unwrap_or_default();
     let determinism = if payload.len() > MAX_PAYLOAD_BYTES {
         oversized_payload(spec.determinism_id, payload.len())
     } else {
         determinism_check(
             spec.determinism_id,
             payload,
-            stored_validation,
+            evidence.stored_validation,
             summary,
             contract,
         )

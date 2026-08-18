@@ -26,7 +26,7 @@ mod report;
 
 use check::CHECK_COUNT;
 pub use check::{CheckId, CheckStatus, VerificationCheck};
-use collection::{verify_initial, verify_repaired};
+use collection::{verify_initial, verify_repaired, CollectionEvidence};
 use document::verify_document;
 use repair::verify_repair_chain;
 pub use report::{VerificationReport, VERIFICATION_SCHEMA_VERSION};
@@ -117,17 +117,21 @@ fn verify_checks(
 ) -> [VerificationCheck; CHECK_COUNT] {
     let [receipt_schema, receipt_privacy] = verify_receipt(receipt, evidence.receipt_bytes);
     let [collect_1_fingerprint, validation_1_determinism] = verify_initial(
-        evidence.collect_1,
-        evidence.validation_1,
-        receipt.initial_validation.as_ref(),
+        CollectionEvidence {
+            payload: evidence.collect_1,
+            stored_validation: evidence.validation_1,
+            summary: receipt.initial_validation.as_ref(),
+        },
         contract,
     );
     let [heal_request_fingerprint, heal_response_fingerprint, heal_proposal_fingerprint, heal_proposal_answers_request, approval_binding] =
         verify_repair_chain(evidence, receipt);
     let [collect_2_fingerprint, validation_2_determinism] = verify_repaired(
-        evidence.collect_2,
-        evidence.validation_2,
-        receipt.final_validation.as_ref(),
+        CollectionEvidence {
+            payload: evidence.collect_2,
+            stored_validation: evidence.validation_2,
+            summary: receipt.final_validation.as_ref(),
+        },
         contract,
     );
 
