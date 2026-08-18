@@ -125,7 +125,6 @@ pub fn verify_run(
         evidence.validation_1,
         receipt.initial_validation.as_ref(),
         contract,
-        now,
     ));
     checks.extend(verify_repair_chain(evidence, &receipt));
     checks.push(verify_heal_round_budget(&receipt));
@@ -134,7 +133,6 @@ pub fn verify_run(
         evidence.validation_2,
         receipt.final_validation.as_ref(),
         contract,
-        now,
     ));
     checks.push(verify_schema_stability(&receipt));
     checks.push(verify_document(evidence.document, &receipt));
@@ -696,6 +694,48 @@ mod tests {
             status_of(&report, CheckId::Validation1Determinism),
             CheckStatus::Failed
         );
+    }
+
+    #[test]
+    fn editing_report_metadata_or_diagnostic_details_is_caught() {
+        let mut metadata_fixture = fixture();
+        let mut metadata: crate::ValidationReport =
+            serde_json::from_slice(&metadata_fixture.validation_1).unwrap();
+        metadata.contract_id = "a-forged-contract".to_owned();
+        metadata_fixture.validation_1 = serde_json::to_vec(&metadata).unwrap();
+        let metadata_report = verify_run(&evidence(&metadata_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&metadata_report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+
+        let mut detail_fixture = fixture();
+        let mut details: crate::ValidationReport =
+            serde_json::from_slice(&detail_fixture.validation_1).unwrap();
+        details.issues[0].detail.push_str(" (edited after the run)");
+        detail_fixture.validation_1 = serde_json::to_vec(&details).unwrap();
+        let detail_report = verify_run(&evidence(&detail_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&detail_report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn validation_replay_does_not_decay_as_the_wall_clock_advances() {
+        let fixture = fixture();
+        let much_later = UtcTimestamp::parse("2036-08-17T12:00:00Z").unwrap();
+        let report = verify_run(&evidence(&fixture), &contract(), much_later);
+
+        assert_eq!(
+            status_of(&report, CheckId::Validation1Determinism),
+            CheckStatus::Passed
+        );
+        assert_eq!(
+            status_of(&report, CheckId::Validation2Determinism),
+            CheckStatus::Passed
+        );
+        assert_eq!(report.verified_at, much_later);
     }
 
     #[test]

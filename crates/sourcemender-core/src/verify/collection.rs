@@ -1,6 +1,6 @@
 //! Fingerprint and deterministic-validation replay for collector payloads.
 
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::Fingerprint;
 
 use super::{missing_bytes, CheckId, VerificationCheck};
 use crate::contract::ExtractionContract;
@@ -37,7 +37,6 @@ pub(super) fn verify_initial(
     stored_validation: Option<&[u8]>,
     summary: Option<&ValidationSummary>,
     contract: &ExtractionContract,
-    now: UtcTimestamp,
 ) -> [VerificationCheck; 2] {
     verify_collection(
         CollectionCheckSpec::INITIAL,
@@ -45,7 +44,6 @@ pub(super) fn verify_initial(
         stored_validation,
         summary,
         contract,
-        now,
     )
 }
 
@@ -55,7 +53,6 @@ pub(super) fn verify_repaired(
     stored_validation: Option<&[u8]>,
     summary: Option<&ValidationSummary>,
     contract: &ExtractionContract,
-    now: UtcTimestamp,
 ) -> [VerificationCheck; 2] {
     verify_collection(
         CollectionCheckSpec::REPAIRED,
@@ -63,7 +60,6 @@ pub(super) fn verify_repaired(
         stored_validation,
         summary,
         contract,
-        now,
     )
 }
 
@@ -78,7 +74,6 @@ fn verify_collection(
     stored_validation: Option<&[u8]>,
     summary: Option<&ValidationSummary>,
     contract: &ExtractionContract,
-    now: UtcTimestamp,
 ) -> [VerificationCheck; 2] {
     let claimed = summary.is_some();
     let fingerprint = match (payload, summary) {
@@ -108,7 +103,6 @@ fn verify_collection(
         stored_validation,
         claimed,
         contract,
-        now,
     );
 
     [fingerprint, determinism]
@@ -117,14 +111,14 @@ fn verify_collection(
 /// Re-run the deterministic validator and compare against what was recorded.
 ///
 /// This is the check that proves determinism: same bytes, same contract, same
-/// verdict — including the exact set of issue codes.
+/// report — including schema, contract, counts, payload identity, and ordered
+/// diagnostic details.
 fn determinism_check(
     id: CheckId,
     payload: &[u8],
     stored: Option<&[u8]>,
     claimed: bool,
     contract: &ExtractionContract,
-    now: UtcTimestamp,
 ) -> VerificationCheck {
     let Some(stored) = stored else {
         return if claimed {
@@ -146,23 +140,32 @@ fn determinism_check(
             "unreadable",
         );
     };
-    let replayed = validate_payload(payload, contract, now).report;
+    // Reproduce the original decision, not the wall clock at which somebody
+    // happens to verify it. Freshness rules are time-sensitive, so using the
+    // later verification instant would make honest evidence decay.
+    let replayed = validate_payload(payload, contract, recorded.validated_at).report;
+    if replayed.schema_version != recorded.schema_version {
+        return VerificationCheck::failed(
+            id,
+            "re-validating the same bytes produced a different report schema",
+            recorded.schema_version,
+            replayed.schema_version,
+        );
+    }
+    if replayed.contract_id != recorded.contract_id {
+        return VerificationCheck::failed(
+            id,
+            "re-validating the same bytes produced a different contract identity",
+            recorded.contract_id,
+            replayed.contract_id,
+        );
+    }
     if replayed.status != recorded.status {
         return VerificationCheck::failed(
             id,
             "re-validating the same bytes produced a different verdict",
             format!("{:?}", recorded.status),
             format!("{:?}", replayed.status),
-        );
-    }
-    let recorded_codes = recorded.codes();
-    let replayed_codes = replayed.codes();
-    if recorded_codes != replayed_codes {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced different issue codes",
-            format!("{recorded_codes:?}"),
-            format!("{replayed_codes:?}"),
         );
     }
     if replayed.record_count != recorded.record_count {
@@ -173,6 +176,31 @@ fn determinism_check(
             replayed.record_count.to_string(),
         );
     }
+    if replayed.payload_bytes != recorded.payload_bytes {
+        return VerificationCheck::failed(
+            id,
+            "re-validating the same bytes produced a different payload size",
+            recorded.payload_bytes.to_string(),
+            replayed.payload_bytes.to_string(),
+        );
+    }
+    if replayed.payload_fingerprint != recorded.payload_fingerprint {
+        return VerificationCheck::failed(
+            id,
+            "re-validating the same bytes produced a different payload fingerprint",
+            recorded.payload_fingerprint.short(16),
+            replayed.payload_fingerprint.short(16),
+        );
+    }
+    if replayed.issues != recorded.issues {
+        return VerificationCheck::failed(
+            id,
+            "re-validating the same bytes produced different ordered diagnostics",
+            issue_identity(&recorded),
+            issue_identity(&replayed),
+        );
+    }
+    let recorded_codes = recorded.codes();
     VerificationCheck::passed(
         id,
         if recorded_codes.is_empty() {
@@ -186,6 +214,21 @@ fn determinism_check(
                     .map(|code| code.as_str())
                     .collect::<Vec<_>>()
                     .join(", ")
+            )
+        },
+    )
+}
+
+/// Compact identity for a bounded issue list; never copy its full remote text
+/// into a verification mismatch.
+fn issue_identity(report: &ValidationReport) -> String {
+    let count = report.issues.len();
+    serde_json::to_vec(&report.issues).map_or_else(
+        |_| format!("{count} issue(s), not serializable"),
+        |bytes| {
+            format!(
+                "{count} issue(s), sha256 {}",
+                Fingerprint::sha256(bytes).short(16)
             )
         },
     )
