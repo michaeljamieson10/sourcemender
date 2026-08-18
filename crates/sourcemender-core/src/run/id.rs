@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use super::RunError;
 
+const MIN_RUN_ID_BYTES: usize = 8;
+const MAX_RUN_ID_BYTES: usize = 64;
+
 /// A validated run identifier, safe to use as a directory name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
@@ -85,7 +88,7 @@ fn run_id_is_valid(value: &str) -> bool {
         .as_bytes()
         .first()
         .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        && (8..=64).contains(&value.len())
+        && (MIN_RUN_ID_BYTES..=MAX_RUN_ID_BYTES).contains(&value.len())
         && value
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
