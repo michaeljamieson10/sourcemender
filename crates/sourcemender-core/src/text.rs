@@ -61,6 +61,15 @@ pub(crate) fn comma_separated<'a>(values: impl IntoIterator<Item = &'a str>) -> 
     joined
 }
 
+/// Borrow at most `max_chars` Unicode scalar values without splitting UTF-8.
+pub(crate) fn char_prefix(value: &str, max_chars: usize) -> &str {
+    let end = value
+        .char_indices()
+        .nth(max_chars)
+        .map_or(value.len(), |(index, _)| index);
+    &value[..end]
+}
+
 /// A whitespace-normalized prefix and whether normalized text was omitted.
 pub(crate) struct CollapsedText {
     pub(crate) value: String,
@@ -270,6 +279,17 @@ mod tests {
         assert_eq!(comma_separated([].into_iter()), "");
         assert_eq!(comma_separated(["one"]), "one");
         assert_eq!(comma_separated(["one", "two", "three"]), "one, two, three");
+    }
+
+    #[test]
+    fn character_prefixes_never_split_utf8() {
+        let value = "aé日z";
+        assert_eq!(char_prefix(value, 0), "");
+        assert_eq!(char_prefix(value, 1), "a");
+        assert_eq!(char_prefix(value, 2), "aé");
+        assert_eq!(char_prefix(value, 3), "aé日");
+        assert_eq!(char_prefix(value, 4), value);
+        assert_eq!(char_prefix(value, 100), value);
     }
 
     #[test]

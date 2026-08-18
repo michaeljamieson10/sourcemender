@@ -718,6 +718,20 @@ fn an_excessive_evidence_list_is_rejected_as_one_bounded_field() {
     }));
 }
 
+#[test]
+fn source_excerpt_prefixes_are_unicode_safe() {
+    let mut record = complete_record();
+    record["source_evidence"][0]["source_excerpt"] = json!(format!("{}omitted", "é".repeat(500)));
+
+    let document = validate_payload(&payload(&[record]), &strict(), now())
+        .document
+        .expect("the bounded citation remains admissible");
+    let excerpt = &document.records[0].source_evidence[0].source_excerpt;
+
+    assert_eq!(excerpt.chars().count(), 500);
+    assert_eq!(excerpt, &"é".repeat(500));
+}
+
 // --- result-set rules ------------------------------------------------------
 
 #[test]

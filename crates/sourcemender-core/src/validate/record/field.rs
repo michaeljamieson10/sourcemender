@@ -13,7 +13,7 @@ use crate::opportunity::{
     parse_timestamp, CalendarDate, SourceEvidence, SourceUrl, UrlProblem, MAX_EVIDENCE_ENTRIES,
     MAX_EXCERPT_CHARS,
 };
-use crate::text::{collapse_whitespace_bounded, collapsed_char_count};
+use crate::text::{char_prefix, collapse_whitespace_bounded, collapsed_char_count};
 
 /// Collapse one untrusted field without first allocating its complete normalized form.
 ///
@@ -504,7 +504,7 @@ fn parse_evidence_entry(
         Ok(source_url) => Some(SourceEvidence {
             field: cited_field.to_owned(),
             source_url,
-            source_excerpt: excerpt.chars().take(MAX_EXCERPT_CHARS).collect(),
+            source_excerpt: char_prefix(excerpt, MAX_EXCERPT_CHARS).to_owned(),
         }),
         // Tagged with the contract field, not the sub-path: `failing_fields`
         // matches issue fields against `FieldName`, and a sub-path it cannot

@@ -107,7 +107,9 @@ Canonical persisted prompts and ranked titles also retain their JSON-owned
 buffers; legacy whitespace-tolerant prompt and title admission remains
 unchanged for callers that need normalization.
 Persisted source excerpts check content and length together and stop scanning
-as soon as the 500-character citation ceiling has been exceeded.
+as soon as the 500-character citation ceiling has been exceeded. Newly
+collected excerpts borrow the same UTF-8-safe 500-character prefix before their
+single durable copy instead of collecting one scalar at a time.
 
 ## Peak-memory behavior
 

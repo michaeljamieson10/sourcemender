@@ -6,6 +6,7 @@ use sourcemender_foundation::contains_private_path;
 use super::{has_issue_capacity, json_kind, MAX_PAYLOAD_BYTES};
 use crate::contract::FieldName;
 use crate::issue::{IssueCode, ValidationIssue};
+use crate::text::char_prefix;
 
 /// Markers that distinguish an access-control page from ordinary HTML.
 const BLOCK_PAGE_MARKERS: [&str; 10] = [
@@ -233,11 +234,7 @@ fn classify_non_structured(text: &str) -> Option<IssueCode> {
     if !trimmed.starts_with('<') {
         return None;
     }
-    let prefix_end = trimmed
-        .char_indices()
-        .nth(INSPECTION_CHARS)
-        .map_or(trimmed.len(), |(index, _)| index);
-    let head = &trimmed[..prefix_end];
+    let head = char_prefix(trimmed, INSPECTION_CHARS);
     let lower = head.to_ascii_lowercase();
     let looks_like_html = lower.starts_with("<!doctype html")
         || lower.starts_with("<html")
