@@ -93,7 +93,11 @@ redacts recognized credential or private-path shapes before a diagnostic can
 be persisted; deserialization applies the same rule during replay. Source
 citations retain useful verbatim layout whitespace, but both live admission and
 replay reject non-whitespace terminal controls before an excerpt can enter a
-canonical document. `validate.rs` orchestrates that live-payload path and
+canonical document. Their nested `field`, `source_url`, and `source_excerpt`
+members form one closed, compile-time-checked vocabulary reused by the raw
+validator; a serialization test binds that vocabulary to the persisted type,
+and a collector-brief test binds it to the instructions sent upstream.
+`validate.rs` orchestrates that live-payload path and
 decides whether a canonical document may exist; `validate/document.rs`
 separately admits and re-validates a persisted document envelope. That envelope
 has one closed four-field vocabulary—schema version, contract id, collection

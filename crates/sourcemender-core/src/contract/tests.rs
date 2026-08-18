@@ -170,7 +170,11 @@ fn the_largest_custom_contract_still_produces_an_admissible_brief() {
 #[test]
 fn the_brief_states_the_shape_of_the_field_a_name_cannot_describe() {
     let brief = ExtractionContract::hardware_grade().collector_brief();
-    assert!(brief.contains("list of {field, source_url, source_excerpt}"));
+    let evidence_shape = format!(
+        "list of {{{}}}",
+        crate::opportunity::SOURCE_EVIDENCE_KEYS.join(", ")
+    );
+    assert!(brief.contains(&evidence_shape));
 }
 
 #[test]

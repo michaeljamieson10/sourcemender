@@ -9,7 +9,10 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
-use crate::text::{equals_any_ascii_case, string_sets_are_pairwise_disjoint, strings_are_unique};
+use crate::text::{
+    equals_any_ascii_case, is_lowercase_registry_key, string_sets_are_pairwise_disjoint,
+    strings_are_unique,
+};
 
 mod date;
 mod persistence;
@@ -32,7 +35,15 @@ pub const SCHEMA_VERSION: &str = "sourcemender.research-opportunity.v1";
 /// consumer.
 pub const ALLOWED_URL_SCHEMES: [&str; 2] = ["https", "http"];
 
-const _: () = assert!(strings_are_unique(&ALLOWED_URL_SCHEMES));
+const _: () = {
+    assert!(strings_are_unique(&ALLOWED_URL_SCHEMES));
+    assert!(strings_are_unique(&SOURCE_EVIDENCE_KEYS));
+    let mut index = 0;
+    while index < SOURCE_EVIDENCE_KEYS.len() {
+        assert!(is_lowercase_registry_key(SOURCE_EVIDENCE_KEYS[index]));
+        index += 1;
+    }
+};
 
 /// Maximum Unicode scalar values accepted in an opportunity title.
 pub(crate) const MAX_TITLE_CHARS: usize = 200;
@@ -50,6 +61,18 @@ pub(crate) const MAX_URL_CHARS: usize = 2_048;
 pub(crate) const MAX_EXCERPT_CHARS: usize = 500;
 /// Maximum field-level citations retained for one opportunity.
 pub(crate) const MAX_EVIDENCE_ENTRIES: usize = 32;
+/// Nested JSON member naming the canonical field supported by a citation.
+pub(crate) const SOURCE_EVIDENCE_FIELD_KEY: &str = "field";
+/// Nested JSON member naming the public page supporting a citation.
+pub(crate) const SOURCE_EVIDENCE_URL_KEY: &str = "source_url";
+/// Nested JSON member carrying the bounded supporting excerpt.
+pub(crate) const SOURCE_EVIDENCE_EXCERPT_KEY: &str = "source_excerpt";
+/// Complete closed member vocabulary for one field-level citation.
+pub(crate) const SOURCE_EVIDENCE_KEYS: [&str; 3] = [
+    SOURCE_EVIDENCE_FIELD_KEY,
+    SOURCE_EVIDENCE_URL_KEY,
+    SOURCE_EVIDENCE_EXCERPT_KEY,
+];
 /// A prize larger than this is a parsing error, not a prize.
 pub(crate) const MAX_PRIZE_VALUE_USD: u64 = 10_000_000;
 /// Above this a "team" is a conference.

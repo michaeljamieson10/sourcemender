@@ -37,7 +37,7 @@ network, queue, or model decisions inside the deterministic core.
 | Records in persisted contracts | 1–500 | `ExtractionContract` | Refuse invalid ranges; validate at most the contract ceiling |
 | Records in accepted documents | 1–500 | `opportunity::persistence` | Refuse empty or excess documents during replay |
 | Contract profile and generated collector brief | 18 unique fields / 200-character label / 500-character brief | `contract::persistence`, `ExtractionContract::collector_brief` | Refuse duplicate or unbounded replay fields; compact the widest valid brief without dropping a required key |
-| Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
+| Evidence entries / nested keys per record | 32 / 3 closed keys | `opportunity::MAX_EVIDENCE_ENTRIES`, `opportunity::SOURCE_EVIDENCE_KEYS` | Reject the field; keep collector instructions, raw validation, and persisted citations on one vocabulary |
 | Persisted schema / run identity | 128-character schema across every core envelope; 8–64 path-safe ASCII run characters | `text::deserialize_schema_version`, `run::RunId` | Refuse unbounded, noncanonical, or path-shaped identity text on replay |
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |
 | Journal event detail | 4,096 characters | `run::MAX_JOURNAL_EVENT_DETAIL_CHARS` | Refuse the transition or persisted event |

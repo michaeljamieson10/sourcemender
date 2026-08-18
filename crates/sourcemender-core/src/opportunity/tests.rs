@@ -495,6 +495,22 @@ fn persisted_documents_bound_their_versioned_record_envelope() {
     assert!(serde_json::from_value::<ResearchDocument>(excess).is_err());
 }
 
+// --- Nested evidence wire vocabulary -------------------------------------
+
+#[test]
+fn source_evidence_serialization_matches_its_closed_member_vocabulary() {
+    let evidence = serde_json::to_value(&sample().source_evidence[0]).unwrap();
+    let object = evidence.as_object().unwrap();
+
+    assert_eq!(object.len(), SOURCE_EVIDENCE_KEYS.len());
+    for key in SOURCE_EVIDENCE_KEYS {
+        assert!(
+            object.contains_key(key),
+            "serialized citation omitted `{key}`"
+        );
+    }
+}
+
 // --- Timestamp wire compatibility ----------------------------------------
 
 #[test]
