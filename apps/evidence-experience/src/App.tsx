@@ -484,7 +484,7 @@ function RunChronology() {
       <div className="chronology-head">
         <div>
           <span className="eyebrow"><Timer size={14} aria-hidden="true" /> Measured, not estimated</span>
-          <h3>Where the {recoverySeconds} went</h3>
+          <h3>Where the <em className="chrono-figure">{recoverySeconds}</em> went</h3>
           <p>
             Every duration below is read from the run receipt. Recovery spans first rejection to
             passing re-validation — the {recoverySpan.length} highlighted segments.
@@ -917,7 +917,7 @@ function ProofTrail() {
           <li key={file.name}>
             <FileCheck2 size={15} aria-hidden="true" />
             <code>{file.name}</code>
-            <span className="mono">{file.sha256.slice(0, 10)}…</span>
+            <span className="mono">{file.sha256.slice(0, 16)}…</span>
           </li>
         ))}
       </ul>

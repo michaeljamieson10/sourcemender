@@ -141,7 +141,7 @@ test('the proof trail names every imported evidence file with its hash', async (
   await expect(trail.getByRole('heading', { name: 'The bytes behind this page' })).toBeVisible()
   await expect(trail.locator('li')).toHaveCount(10)
   await expect(trail.getByText('receipt.json', { exact: true })).toBeVisible()
-  await expect(trail.getByText('abda95e7b7…')).toBeVisible()
+  await expect(trail.getByText('abda95e7b77cb9d0…')).toBeVisible()
   await expect(trail.getByText(/run-20260817-182340\/$/)).toBeVisible()
 })
 
@@ -166,4 +166,22 @@ test('reduced motion still leaves every interaction functional', async ({ page }
   await page.keyboard.press('Escape')
   // The hero rings render their final values immediately.
   await expect(page.locator('.completeness-ring.after')).toHaveAttribute('style', /100%/)
+})
+
+test('the refinement pass holds: spaced heading figure and legible disabled controls', async ({ page }) => {
+  // The measured figure is a distinct, spaced span — "180.1 seconds" can
+  // never render glued to its unit again.
+  const figure = page.locator('.chronology-head h3 .chrono-figure')
+  await figure.scrollIntoViewIfNeeded()
+  await expect(figure).toHaveText('180.1 seconds')
+
+  // Disabled drawer paging stays readable (contrast floor), while still
+  // exposing its disabled state to the accessibility tree.
+  await page.locator('#field-diff').scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Browse all 6 source excerpts' }).click()
+  const previous = page.getByRole('dialog').getByRole('button', { name: 'Previous excerpt' })
+  await expect(previous).toBeDisabled()
+  const opacity = await previous.evaluate((node) => Number(getComputedStyle(node).opacity))
+  expect(opacity).toBeGreaterThanOrEqual(0.55)
+  await page.keyboard.press('Escape')
 })
