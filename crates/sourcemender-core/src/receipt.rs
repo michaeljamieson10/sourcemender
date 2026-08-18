@@ -127,9 +127,14 @@ pub struct ApprovalRecord {
 #[serde(deny_unknown_fields)]
 pub struct AnalysisIdentity {
     /// Local model identifier reported by the analysis service.
+    #[serde(deserialize_with = "crate::analysis::deserialize_model")]
     pub model: String,
     /// Immutable revision, so the analysis is reproducible.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::analysis::deserialize_optional_model_revision"
+    )]
     pub model_revision: Option<String>,
     /// SHA-256 identity of the exact prompt pair.
     pub request_fingerprint: Fingerprint,
@@ -846,6 +851,31 @@ mod tests {
         let mut long_contract = receipt;
         long_contract["initial_validation"]["contract_id"] = json!("x".repeat(129));
         assert!(serde_json::from_value::<RunReceipt>(long_contract).is_err());
+    }
+
+    #[test]
+    fn receipt_analysis_identity_reuses_model_provenance_admission() {
+        let identity = AnalysisIdentity {
+            model: "open-model/briefing".to_owned(),
+            model_revision: Some("sha-abcdef".to_owned()),
+            request_fingerprint: Fingerprint::sha256(b"request"),
+            response_fingerprint: Fingerprint::sha256(b"response"),
+            queue_ms: Some(4),
+            execute_ms: Some(900),
+        };
+        let baseline = serde_json::to_value(identity).unwrap();
+
+        let mut blank_model = baseline.clone();
+        blank_model["model"] = json!("   ");
+        assert!(serde_json::from_value::<AnalysisIdentity>(blank_model).is_err());
+
+        let mut oversized_model = baseline.clone();
+        oversized_model["model"] = json!("x".repeat(257));
+        assert!(serde_json::from_value::<AnalysisIdentity>(oversized_model).is_err());
+
+        let mut oversized_revision = baseline;
+        oversized_revision["model_revision"] = json!("x".repeat(129));
+        assert!(serde_json::from_value::<AnalysisIdentity>(oversized_revision).is_err());
     }
 
     #[test]

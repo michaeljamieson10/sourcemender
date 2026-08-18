@@ -132,7 +132,7 @@ where
     Ok(prose)
 }
 
-fn deserialize_model<'de, D>(deserializer: D) -> Result<String, D::Error>
+pub(crate) fn deserialize_model<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
@@ -143,7 +143,9 @@ where
     Ok(model)
 }
 
-fn deserialize_optional_model_revision<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+pub(crate) fn deserialize_optional_model_revision<'de, D>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {

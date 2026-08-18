@@ -27,6 +27,7 @@ use crate::opportunity::ResearchDocument;
 mod persistence;
 mod request;
 
+pub(crate) use persistence::{deserialize_model, deserialize_optional_model_revision};
 pub use request::AnalysisRequest;
 
 /// Schema identifier written into every admitted analysis document.
