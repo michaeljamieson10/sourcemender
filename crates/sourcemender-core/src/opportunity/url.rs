@@ -54,8 +54,10 @@ impl SourceUrl {
         {
             return Err(UrlProblem::Malformed);
         }
-        let scheme_lower = scheme.to_ascii_lowercase();
-        if !ALLOWED_URL_SCHEMES.contains(&scheme_lower.as_str()) {
+        if !ALLOWED_URL_SCHEMES
+            .iter()
+            .any(|allowed| scheme.eq_ignore_ascii_case(allowed))
+        {
             return Err(UrlProblem::SchemeDisallowed);
         }
         let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();

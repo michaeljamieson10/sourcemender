@@ -363,6 +363,14 @@ mod tests {
     }
 
     #[test]
+    fn url_scheme_admission_is_ascii_case_insensitive() {
+        let url = SourceUrl::parse("HTTPS://example.com/event").unwrap();
+
+        assert_eq!(url.as_str(), "HTTPS://example.com/event");
+        assert_eq!(url.display_origin(), "example.com/event");
+    }
+
+    #[test]
     fn overlong_urls_are_bounded() {
         let long = format!("https://example.com/{}", "a".repeat(MAX_URL_CHARS));
         assert_eq!(SourceUrl::parse(&long).unwrap_err(), UrlProblem::TooLong);
