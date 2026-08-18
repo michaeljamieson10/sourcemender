@@ -11,7 +11,7 @@
 //! produce candidates, Rust verifies" boundary intact all the way to the end of
 //! the pipeline.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
@@ -213,18 +213,13 @@ fn parse_ranking(
     // Normalize the validated allowlist once. Re-normalizing all collected
     // titles for every model-authored row makes admission O(rankings × records)
     // and repeats the same allocations on every comparison.
-    let normalized_titles = permitted_titles
-        .iter()
-        .map(|title| normalize_title(title))
-        .collect::<BTreeSet<_>>();
-    let mut seen_titles = BTreeSet::new();
+    let mut remaining_titles = BTreeMap::new();
+    for title in permitted_titles {
+        *remaining_titles.entry(normalize_title(title)).or_insert(0) += 1;
+    }
     let mut ranked = Vec::with_capacity(ranked_value.len());
     for entry in ranked_value {
-        ranked.push(parse_ranked_entry(
-            entry,
-            &normalized_titles,
-            &mut seen_titles,
-        )?);
+        ranked.push(parse_ranked_entry(entry, &mut remaining_titles)?);
     }
     ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
     Ok(ranked)
@@ -233,8 +228,7 @@ fn parse_ranking(
 /// Validate one model-authored ranking against the collected title allowlist.
 fn parse_ranked_entry(
     entry: &serde_json::Value,
-    normalized_titles: &BTreeSet<String>,
-    seen_titles: &mut BTreeSet<String>,
+    remaining_titles: &mut BTreeMap<String, usize>,
 ) -> Result<RankedOpportunity, AnalysisError> {
     let title = entry
         .get("title")
@@ -256,12 +250,13 @@ fn parse_ranked_entry(
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
     let normalized_title = normalize_title(&title);
-    if !normalized_titles.contains(&normalized_title) {
+    let Some(remaining) = remaining_titles.get_mut(&normalized_title) else {
         return Err(AnalysisError::HallucinatedTitle { title });
-    }
-    if !seen_titles.insert(normalized_title) {
+    };
+    if *remaining == 0 {
         return Err(AnalysisError::DuplicateTitle { title });
     }
+    *remaining -= 1;
 
     // A missing or non-numeric score must not silently become a ranking this
     // code invented.
@@ -456,6 +451,25 @@ mod tests {
                 title: "into the   SCRAPE-VERSE".to_owned()
             }
         );
+    }
+
+    #[test]
+    fn a_shared_title_can_appear_once_per_validated_record() {
+        let mut request = request();
+        request
+            .permitted_titles
+            .push("  into the SCRAPE-VERSE ".to_owned());
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [
+                {"title": "Into the Scrape-Verse", "score": 90, "why": "first source"},
+                {"title": "into the scrape-verse", "score": 80, "why": "second source"}
+            ],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+
+        assert!(parse_analysis(&raw, &request, "m", None, at()).is_ok());
     }
 
     #[test]

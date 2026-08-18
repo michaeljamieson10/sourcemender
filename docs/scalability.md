@@ -41,9 +41,10 @@ and verification are pure local work. They need no model, network, credential,
 or Bright Data credit. That separation lets controller capacity grow without
 replicating the expensive remote operation for every check or report view.
 
-The local-model response gate builds one ordered index of normalized validated
-titles, then checks each ranked entry against it. It does not re-normalize the
-whole document for every model-authored row.
+The local-model response gate builds one ordered multiset of normalized
+validated titles, then consumes one occurrence per ranked entry. It does not
+re-normalize the whole document for every model-authored row, and a shared
+display title remains usable exactly as many times as it was collected.
 
 ## Peak-memory behavior
 
