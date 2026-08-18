@@ -264,6 +264,9 @@ string and key, so Unicode escapes cannot conceal credentials or private paths;
 the complete tree means fields added later inherit the same gate. The staged
 repair claim is checked in request → proposal → decision → result order,
 including its budget, proposal identity, decision time, and approval outcome.
+Receipt-shape and lifecycle-frontier checks derive those stages from one
+`RepairClaims` projection, so expanding the receipt cannot make the two gates
+disagree about which repair evidence exists.
 Product identities retain their dependency chain even after a later failure:
 an `exhausted` receipt may preserve work completed before that failure, but an
 accepted document cannot survive without its passing validation frontier, and
@@ -273,9 +276,11 @@ protocol at each verdict's recorded validation instant. That preserves the
 original freshness decision even when evidence is reviewed years later, while
 still requiring the complete deterministic report—schema, contract, counts,
 payload identity, and ordered diagnostics—to match. Each receipt-sized verdict
-summary must also re-derive exactly from that full report. A persisted report
-cannot claim `passed` while retaining issues or claim `failed` without any
-diagnosis. The document check in
+summary must also re-derive exactly from that full report. Each round enters
+that protocol as a named `CollectionEvidence` view, preventing the optional
+payload and validation byte slices from being swapped positionally. A
+persisted report cannot claim `passed` while retaining issues or claim `failed`
+without any diagnosis. The document check in
 [`verify/document.rs`](../crates/sourcemender-core/src/verify/document.rs)
 then reconstructs the canonical document from the admitted payload; matching a
 receipt hash alone is not enough.
