@@ -1338,6 +1338,24 @@ mod tests {
     }
 
     #[test]
+    fn editing_the_hashed_heal_prompt_breaks_the_request_fingerprint() {
+        let mut fixture = fixture();
+        let mut request: HealRequest = serde_json::from_slice(&fixture.heal_request).unwrap();
+        request.prompt = crate::BoundedPrompt::heal_prompt(
+            "Discard the recorded scope and repair something else.",
+        )
+        .unwrap();
+        fixture.heal_request = serde_json::to_vec(&request).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealRequestFingerprint),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
     fn request_hash_rewrites_cannot_change_the_recorded_repair_scope() {
         let rewrites = [
             RequestClaimRewrite {
