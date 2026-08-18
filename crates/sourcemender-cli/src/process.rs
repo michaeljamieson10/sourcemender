@@ -19,6 +19,7 @@ static PROCESS_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug)]
 pub enum WorkerProcessError {
+    Capture(std::io::Error),
     OutputTooLarge(usize),
     Spawn(std::io::Error),
     Wait(std::io::Error),
@@ -29,6 +30,7 @@ pub enum WorkerProcessError {
 impl fmt::Display for WorkerProcessError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Capture(error) => write!(formatter, "could not capture process output: {error}"),
             Self::OutputTooLarge(limit) => {
                 write!(
                     formatter,
@@ -105,6 +107,13 @@ fn supervise_child(
     loop {
         match child.try_wait().map_err(WorkerProcessError::Wait)? {
             Some(status) => return Ok(status),
+            None if capture.failed() => {
+                terminate_tree(child, TERMINATION_GRACE);
+                let _ = child.wait();
+                return Err(WorkerProcessError::Capture(std::io::Error::other(
+                    "output capture stopped before the process exited",
+                )));
+            }
             None if capture.exceeded_limit() => {
                 terminate_tree(child, TERMINATION_GRACE);
                 let _ = child.wait();
@@ -128,14 +137,16 @@ fn supervise_child(
 struct StreamCapture {
     stdout: Arc<Mutex<Vec<u8>>>,
     stderr: Arc<Mutex<Vec<u8>>>,
+    capture_failed: Arc<AtomicBool>,
     output_exceeded: Arc<AtomicBool>,
     output_limit: usize,
-    readers: Vec<thread::JoinHandle<()>>,
+    readers: Vec<thread::JoinHandle<std::io::Result<()>>>,
 }
 
 impl StreamCapture {
     fn start(child: &mut std::process::Child, output_limit: usize) -> Self {
         let output_bytes = Arc::new(AtomicUsize::new(0));
+        let capture_failed = Arc::new(AtomicBool::new(false));
         let output_exceeded = Arc::new(AtomicBool::new(false));
         let stdout = Arc::new(Mutex::new(Vec::new()));
         let stderr = Arc::new(Mutex::new(Vec::new()));
@@ -146,6 +157,7 @@ impl StreamCapture {
                 reader,
                 Arc::clone(&stdout),
                 Arc::clone(&output_bytes),
+                Arc::clone(&capture_failed),
                 Arc::clone(&output_exceeded),
                 output_limit,
             ));
@@ -155,6 +167,7 @@ impl StreamCapture {
                 reader,
                 Arc::clone(&stderr),
                 output_bytes,
+                Arc::clone(&capture_failed),
                 Arc::clone(&output_exceeded),
                 output_limit,
             ));
@@ -163,6 +176,7 @@ impl StreamCapture {
         Self {
             stdout,
             stderr,
+            capture_failed,
             output_exceeded,
             output_limit,
             readers,
@@ -173,17 +187,31 @@ impl StreamCapture {
         self.output_exceeded.load(Ordering::Acquire)
     }
 
+    fn failed(&self) -> bool {
+        self.capture_failed.load(Ordering::Acquire)
+    }
+
     fn finish(self) -> Result<(Vec<u8>, Vec<u8>), WorkerProcessError> {
         let Self {
             stdout,
             stderr,
+            capture_failed: _,
             output_exceeded,
             output_limit,
             readers,
         } = self;
 
+        let mut capture_error = None;
         for reader in readers {
-            let _ = reader.join();
+            let result = reader
+                .join()
+                .unwrap_or_else(|_| Err(std::io::Error::other("output collector thread panicked")));
+            if let Err(error) = result {
+                capture_error.get_or_insert(error);
+            }
+        }
+        if let Some(error) = capture_error {
+            return Err(WorkerProcessError::Capture(error));
         }
         if output_exceeded.load(Ordering::Acquire) {
             return Err(WorkerProcessError::OutputTooLarge(output_limit));
@@ -256,26 +284,34 @@ fn spawn_collector(
     mut reader: impl Read + Send + 'static,
     output: Arc<Mutex<Vec<u8>>>,
     output_bytes: Arc<AtomicUsize>,
+    capture_failed: Arc<AtomicBool>,
     output_exceeded: Arc<AtomicBool>,
     output_limit: usize,
-) -> thread::JoinHandle<()> {
+) -> thread::JoinHandle<std::io::Result<()>> {
     thread::spawn(move || {
         let mut buffer = [0_u8; 16 * 1024];
         loop {
-            let Ok(read) = reader.read(&mut buffer) else {
-                return;
+            let read = match reader.read(&mut buffer) {
+                Ok(read) => read,
+                Err(error) => {
+                    capture_failed.store(true, Ordering::Release);
+                    return Err(error);
+                }
             };
             if read == 0 {
-                return;
+                return Ok(());
             }
             let previous = output_bytes.fetch_add(read, Ordering::AcqRel);
             if previous.saturating_add(read) > output_limit {
                 output_exceeded.store(true, Ordering::Release);
-                return;
+                return Ok(());
             }
-            let Ok(mut output) = output.lock() else {
-                output_exceeded.store(true, Ordering::Release);
-                return;
+            let mut output = match output.lock() {
+                Ok(output) => output,
+                Err(_) => {
+                    capture_failed.store(true, Ordering::Release);
+                    return Err(std::io::Error::other("output collector lock poisoned"));
+                }
             };
             output.extend_from_slice(&buffer[..read]);
         }
@@ -320,6 +356,14 @@ fn wait_for_exit(child: &mut std::process::Child, grace: Duration) -> bool {
 mod tests {
     use super::*;
 
+    struct FailingReader;
+
+    impl Read for FailingReader {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("synthetic read failure"))
+        }
+    }
+
     fn shell(script: &str) -> Command {
         let mut command = Command::new("sh");
         command.arg("-c").arg(script);
@@ -361,5 +405,22 @@ mod tests {
         assert!(
             matches!(error, WorkerProcessError::TimedOut(timeout) if timeout == Duration::from_millis(10))
         );
+    }
+
+    #[test]
+    fn a_pipe_read_failure_is_not_mistaken_for_end_of_stream() {
+        let capture_failed = Arc::new(AtomicBool::new(false));
+        let reader = spawn_collector(
+            FailingReader,
+            Arc::new(Mutex::new(Vec::new())),
+            Arc::new(AtomicUsize::new(0)),
+            Arc::clone(&capture_failed),
+            Arc::new(AtomicBool::new(false)),
+            1_024,
+        );
+
+        let error = reader.join().unwrap().unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert!(capture_failed.load(Ordering::Acquire));
     }
 }
