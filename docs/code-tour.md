@@ -36,6 +36,20 @@ The CLI orchestration lives in
 effects, but all admission, state-transition, and verification decisions are
 delegated to the deterministic core.
 
+### Where the proofs live
+
+Runtime modules stay focused on the invariant they implement. Their exhaustive
+unit proofs live beside them in an adjacent `tests.rs`, for example
+[`verify/tests.rs`](../crates/sourcemender-core/src/verify/tests.rs),
+[`run/tests.rs`](../crates/sourcemender-core/src/run/tests.rs), and
+[`brightdata/tests.rs`](../crates/sourcemender-core/src/brightdata/tests.rs).
+Cross-feature behavior is separated by question:
+[`validation.rs`](../crates/sourcemender-core/tests/validation.rs) exercises the
+domain gate, [`evidence.rs`](../crates/sourcemender-core/tests/evidence.rs)
+replays the checked-in proof set, and
+[`layering.rs`](../crates/sourcemender-core/tests/layering.rs) compile-audits
+dependency direction, effect isolation, reviewer links, and numeric claims.
+
 The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,
 `record/field.rs` parses each typed value, while `issue/code.rs` registers every
