@@ -72,9 +72,13 @@ construction remain CLI responsibilities.
    with compile-time proofs that each metadata row still matches its enum
    declaration. The 14-check verification registry carries the same proof, so
    an omitted proof obligation cannot silently shrink a report.
-3. **Repair scope comes from the rejection.** A `HealRequest` can only be built
-   from a failed `ValidationReport`. Its prompt names the rejected fields and
-   explicitly preserves fields that already work.
+3. **The workflow derives repair scope from the rejection.**
+   `HealRequest::from_report` returns a request only for a failed, current,
+   contract-matching `ValidationReport`. The CLI uses that constructor; its
+   prompt names the rejected fields and explicitly preserves fields that
+   already work. Journal admission then binds the request to the active run,
+   and independent verification binds its diagnosis back to the stored
+   rejection.
 4. **Approval is a state transition.** The run journal has no legal path from
    validation failure to re-collection that bypasses `AwaitingApproval` and
    `HealApproved`. Accepted transition times never move backward, while
