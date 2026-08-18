@@ -111,9 +111,7 @@ impl CheckId {
                 // guaranteed to have passed.
                 "Re-validating the repaired payload reproduces the recorded verdict exactly"
             }
-            Self::SchemaStability => {
-                "The repaired result was judged against the same contract as the failure"
-            }
+            Self::SchemaStability => "Both verdicts match the contract declared by the receipt",
             Self::DocumentFingerprint => "The accepted document matches its recorded hash",
         }
     }

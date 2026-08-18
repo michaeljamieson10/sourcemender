@@ -382,7 +382,8 @@ impl RunReceipt {
     pub fn schema_remained_stable(&self) -> bool {
         match (&self.initial_validation, &self.final_validation) {
             (Some(initial), Some(final_validation)) => {
-                initial.contract_id == final_validation.contract_id
+                initial.contract_id == self.contract_id
+                    && final_validation.contract_id == self.contract_id
             }
             _ => false,
         }
@@ -603,6 +604,10 @@ mod tests {
         let mut no_final_verdict = receipt;
         no_final_verdict.final_validation = None;
         assert!(!no_final_verdict.schema_remained_stable());
+
+        let mut receipt_drifted = healed_receipt();
+        receipt_drifted.contract_id = "a-different-contract".to_owned();
+        assert!(!receipt_drifted.schema_remained_stable());
     }
 
     #[test]

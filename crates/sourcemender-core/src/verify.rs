@@ -214,14 +214,19 @@ fn verify_schema_stability(receipt: &RunReceipt) -> VerificationCheck {
         receipt.final_validation.as_ref(),
     ) {
         (Some(initial), Some(final_validation)) => {
-            if initial.contract_id == final_validation.contract_id {
-                VerificationCheck::passed(CheckId::SchemaStability, initial.contract_id.clone())
+            if initial.contract_id == receipt.contract_id
+                && final_validation.contract_id == receipt.contract_id
+            {
+                VerificationCheck::passed(CheckId::SchemaStability, receipt.contract_id.clone())
             } else {
                 VerificationCheck::failed(
                     CheckId::SchemaStability,
-                    "the repaired result was judged against a different contract",
-                    initial.contract_id.clone(),
-                    final_validation.contract_id.clone(),
+                    "the receipt and before/after verdicts do not name one contract",
+                    receipt.contract_id.clone(),
+                    format!(
+                        "initial={}, final={}",
+                        initial.contract_id, final_validation.contract_id
+                    ),
                 )
             }
         }
@@ -593,6 +598,21 @@ mod tests {
         let mut fixture = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
         receipt.final_validation.as_mut().unwrap().contract_id = "a-different-contract".to_owned();
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::SchemaStability),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn verdict_contracts_must_match_the_receipt_contract() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.contract_id = "a-different-contract".to_owned();
         fixture.receipt = receipt.to_canonical_json().unwrap();
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
