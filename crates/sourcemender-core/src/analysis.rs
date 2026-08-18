@@ -226,13 +226,13 @@ fn parse_ranked_entry(
             actual: score,
         });
     }
+    let score = u32::try_from(score).map_err(|_| AnalysisError::ScoreOutOfRange {
+        title: title.clone(),
+        actual: score,
+    })?;
     let why = bounded_prose(entry.get("why"), "why", MAX_RATIONALE_CHARS)?;
 
-    Ok(RankedOpportunity {
-        title,
-        score: u32::try_from(score).unwrap_or(0),
-        why,
-    })
+    Ok(RankedOpportunity { title, score, why })
 }
 
 fn bounded_prose(
