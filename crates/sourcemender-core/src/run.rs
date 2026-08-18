@@ -385,15 +385,14 @@ impl RunJournal {
         reviewed: Fingerprint,
         at: UtcTimestamp,
     ) -> Result<PendingApproval, RunError> {
-        let pending = self.check_pending(reviewed)?;
+        let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
         self.transition(
             RunState::HealApproved,
             at,
             "operator approved the proposed repair",
-            Some(pending.proposal_fingerprint),
+            Some(proposal_fingerprint),
         )?;
-        self.pending_approval = None;
-        Ok(pending)
+        self.take_pending_after_decision()
     }
 
     /// Reject the pending repair. The collector is left unchanged.
@@ -408,18 +407,19 @@ impl RunJournal {
         reviewed: Fingerprint,
         at: UtcTimestamp,
     ) -> Result<PendingApproval, RunError> {
-        let pending = self.check_pending(reviewed)?;
+        let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
         self.transition(
             RunState::HealRejected,
             at,
             "operator rejected the proposed repair",
-            Some(pending.proposal_fingerprint),
+            Some(proposal_fingerprint),
         )?;
-        self.pending_approval = None;
-        Ok(pending)
+        self.take_pending_after_decision()
     }
 
-    fn check_pending(&self, reviewed: Fingerprint) -> Result<PendingApproval, RunError> {
+    /// Validate a decision before mutating the journal, borrowing the pending
+    /// record until the transition succeeds.
+    fn pending_proposal_fingerprint(&self, reviewed: Fingerprint) -> Result<Fingerprint, RunError> {
         let pending = self
             .pending_approval
             .as_ref()
@@ -430,7 +430,18 @@ impl RunJournal {
                 actual: reviewed.short(12),
             });
         }
-        Ok(pending.clone())
+        Ok(pending.proposal_fingerprint)
+    }
+
+    /// Move the approved/rejected record to the caller after its transition.
+    ///
+    /// The decision path established that this value exists, and
+    /// [`Self::transition`] never changes it. Moving it here keeps the journal
+    /// atomic on transition failure without cloning collector identity text.
+    fn take_pending_after_decision(&mut self) -> Result<PendingApproval, RunError> {
+        self.pending_approval
+            .take()
+            .ok_or(RunError::NoPendingApproval)
     }
 
     /// Whether another repair round is still available.
@@ -928,11 +939,22 @@ mod tests {
         assert_eq!(journal.state, RunState::AwaitingApproval);
         assert!(journal.pending_approval.is_some());
 
-        journal
+        let pending_collector_buffer = journal
+            .pending_approval
+            .as_ref()
+            .unwrap()
+            .collector_id
+            .as_str()
+            .as_ptr();
+        let approved = journal
             .approve(proposal.fingerprint(), at("2026-08-17T12:15:00Z"))
             .unwrap();
         assert_eq!(journal.state, RunState::HealApproved);
         assert!(journal.pending_approval.is_none());
+        assert_eq!(
+            approved.collector_id.as_str().as_ptr(),
+            pending_collector_buffer
+        );
     }
 
     #[test]
