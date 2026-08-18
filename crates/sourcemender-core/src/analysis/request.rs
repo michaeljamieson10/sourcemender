@@ -32,14 +32,11 @@ impl AnalysisRequest {
     /// Returns a JSON serialization error if the admitted document cannot be
     /// canonically serialized for its request fingerprint.
     pub fn from_document(document: &ResearchDocument) -> Result<Self, serde_json::Error> {
-        let permitted_titles = document
-            .records
-            .iter()
-            .map(|record| record.title.clone())
-            .collect::<Vec<_>>();
-
         // Assemble directly in the final prompt buffer. A separate record
         // transcript would coexist with the complete prompt at peak memory.
+        // Build the title allowlist in the same traversal so it cannot drift
+        // from the exact records described to the model.
+        let mut permitted_titles = Vec::with_capacity(document.records.len());
         let mut user_prompt = String::new();
         let _ = writeln!(
             user_prompt,
@@ -47,6 +44,7 @@ impl AnalysisRequest {
             document.records.len()
         );
         for (index, record) in document.records.iter().enumerate() {
+            permitted_titles.push(record.title.clone());
             append_record_description(&mut user_prompt, index, record);
         }
         user_prompt.push_str(
