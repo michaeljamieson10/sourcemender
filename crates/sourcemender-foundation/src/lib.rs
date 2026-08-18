@@ -11,6 +11,7 @@
     )
 )]
 #![deny(missing_docs)]
+#![deny(clippy::doc_markdown)]
 #![deny(clippy::missing_errors_doc)]
 #![deny(unreachable_pub)]
 

@@ -1,4 +1,4 @@
-//! The extraction contract: what SourceMender requires a collector to deliver.
+//! The extraction contract: what `SourceMender` requires a collector to deliver.
 //!
 //! The contract is deliberately separate from the collector. Bright Data's
 //! collector knows how to *get* fields; the contract declares which fields the
@@ -106,7 +106,7 @@ impl ExtractionContract {
     /// The plain-English brief Scraper Studio builds a collector from.
     ///
     /// Derived from the contract so the collector is asked for exactly the
-    /// fields SourceMender will later insist on. It lives here, next to the
+    /// fields `SourceMender` will later insist on. It lives here, next to the
     /// fields, because Bright Data caps a description at
     /// [`MAX_DESCRIPTION_CHARS`](crate::brightdata::MAX_DESCRIPTION_CHARS) —
     /// a limit the prose has to be written to fit, and a test can hold it to.

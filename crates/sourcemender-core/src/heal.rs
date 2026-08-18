@@ -180,7 +180,7 @@ pub struct HealProposal {
     pub response_fingerprint: Fingerprint,
     /// Fingerprint of the request this answers.
     pub request_fingerprint: Fingerprint,
-    /// UTC time at which SourceMender admitted the proposal.
+    /// UTC time at which `SourceMender` admitted the proposal.
     pub proposed_at: UtcTimestamp,
 }
 

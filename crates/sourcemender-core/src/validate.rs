@@ -204,8 +204,8 @@ pub fn validate_payload(
 /// Re-validate an already-persisted document.
 ///
 /// This is the path that enforces "invalid or missing schema version": a raw
-/// collector payload has no schema version to check, but a persisted SourceMender
-/// document must carry the exact one this build understands.
+/// collector payload has no schema version to check, but a persisted
+/// `SourceMender` document must carry the exact one this build understands.
 #[must_use]
 pub fn validate_document_bytes(
     raw: &[u8],

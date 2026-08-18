@@ -1,8 +1,8 @@
-//! The versioned structured contract SourceMender extracts and proves.
+//! The versioned structured contract `SourceMender` extracts and proves.
 //!
-//! This is SourceMender's schema, not Bright Data's. A Scraper Studio collector
-//! returns whatever fields its description asked for; SourceMender normalizes that
-//! into this bounded, hashable, source-grounded shape and stamps the schema
+//! This is `SourceMender`'s schema, not Bright Data's. A Scraper Studio collector
+//! returns whatever fields its description asked for; `SourceMender` normalizes
+//! that into this bounded, hashable, source-grounded shape and stamps the schema
 //! version itself. That separation is what lets the extraction contract change
 //! (triggering a heal) without the downstream shape ever moving.
 

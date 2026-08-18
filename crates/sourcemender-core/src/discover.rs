@@ -71,7 +71,7 @@ pub struct DiscoveryReport {
     pub rejected: usize,
     /// SHA-256 identity of the exact remote response bytes.
     pub response_fingerprint: Fingerprint,
-    /// UTC time at which SourceMender admitted the response.
+    /// UTC time at which `SourceMender` admitted the response.
     pub discovered_at: UtcTimestamp,
 }
 

@@ -1,4 +1,4 @@
-//! SourceMender — deterministic extraction contracts for Bright Data research
+//! `SourceMender` — deterministic extraction contracts for Bright Data research
 //! collection.
 #![cfg_attr(
     not(test),
@@ -11,6 +11,7 @@
     )
 )]
 #![deny(missing_docs)]
+#![deny(clippy::doc_markdown)]
 #![deny(clippy::missing_errors_doc)]
 #![deny(unreachable_pub)]
 //!

@@ -1,4 +1,4 @@
-//! The complete set of Bright Data operations SourceMender may execute.
+//! The complete set of Bright Data operations `SourceMender` may execute.
 //!
 //! Each variant owns its mutation policy, deadline class, and exact argv. There
 //! is intentionally no raw-command variant: adding a capability means extending
@@ -62,7 +62,7 @@ impl TimeoutClass {
     }
 }
 
-/// Every Bright Data operation SourceMender is allowed to perform.
+/// Every Bright Data operation `SourceMender` is allowed to perform.
 ///
 /// This enum *is* the allowlist. There is deliberately no variant carrying
 /// arbitrary arguments, and no public constructor that takes a raw subcommand,

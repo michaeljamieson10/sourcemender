@@ -65,7 +65,7 @@ pub struct ResearchAnalysis {
     pub request_fingerprint: Fingerprint,
     /// SHA-256 identity of the exact model response bytes.
     pub response_fingerprint: Fingerprint,
-    /// UTC time at which SourceMender admitted the response.
+    /// UTC time at which `SourceMender` admitted the response.
     pub analyzed_at: UtcTimestamp,
 }
 

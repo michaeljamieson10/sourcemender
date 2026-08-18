@@ -1,4 +1,4 @@
-//! SourceMender's stable validation issue codes.
+//! `SourceMender`'s stable validation issue codes.
 //!
 //! Every code is a fixed string that appears in receipts, `--json` output, and
 //! the demo progress view. They are part of the public contract: renaming one
