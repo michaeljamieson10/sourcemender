@@ -1,11 +1,13 @@
 CARGO ?= cargo
+MSRV ?= 1.88.0
 
-.PHONY: help check format lint test release-test docs supply-chain
+.PHONY: help check format lint test release-test msrv-test docs supply-chain
 
 help:
 	@printf '%s\n' \
 	  'make check         Run the complete offline review gate' \
 	  'make release-test  Run every test with release optimizations' \
+	  'make msrv-test     Run every test on the declared minimum Rust version' \
 	  'make supply-chain  Check dependency policy and current advisories'
 
 check: format lint test docs
@@ -21,6 +23,9 @@ test:
 
 release-test:
 	$(CARGO) test --locked --workspace --all-targets --release
+
+msrv-test:
+	rustup run $(MSRV) $(CARGO) test --locked --workspace --all-targets
 
 docs:
 	RUSTDOCFLAGS='-D warnings' $(CARGO) doc --locked --workspace --no-deps
