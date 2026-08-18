@@ -20,7 +20,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | --- | --- | --- | --- |
 | 1. Contract | What must the collector return? | [`contract.rs`](../crates/sourcemender-core/src/contract.rs) | `config.json` |
 | 2. Create/run | How is Scraper Studio invoked safely? | [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
-| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
+| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
 | 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs) | `heal-request.json` |
 | 5. Review | What did Bright Data propose, and where does execution stop? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `heal-response.json`, `heal-proposal.json` |
 | 6. Approve | Did a human approve this exact proposal? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
