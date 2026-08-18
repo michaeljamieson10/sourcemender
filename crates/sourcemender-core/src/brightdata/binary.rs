@@ -17,7 +17,10 @@ pub enum BinarySource {
 }
 
 impl BinarySource {
-    /// Stable spelling persisted in receipts and progress output.
+    /// Concise label used in progress output and human receipt narratives.
+    ///
+    /// Structured receipts retain this enum's established `snake_case` Serde
+    /// identity, so `OnPath` is persisted as `on_path` while humans see `path`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

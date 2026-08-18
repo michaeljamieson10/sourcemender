@@ -377,24 +377,30 @@ fn a_configured_binary_needs_no_prefix() {
 }
 
 #[test]
-fn binary_resolution_sources_have_stable_receipt_labels() {
+fn binary_resolution_sources_keep_human_and_persisted_labels_explicit() {
     let cases = [
         (
             ResolvedBinary::configured("/opt/brightdata/bin/brightdata"),
             BinarySource::Configured,
+            "configured",
             "configured",
         ),
         (
             ResolvedBinary::on_path("brightdata"),
             BinarySource::OnPath,
             "path",
+            "on_path",
         ),
-        (ResolvedBinary::npx("npx"), BinarySource::Npx, "npx"),
+        (ResolvedBinary::npx("npx"), BinarySource::Npx, "npx", "npx"),
     ];
 
-    for (binary, source, label) in cases {
+    for (binary, source, human_label, persisted_label) in cases {
         assert_eq!(binary.source, source);
-        assert_eq!(binary.source.as_str(), label);
+        assert_eq!(binary.source.as_str(), human_label);
+        assert_eq!(
+            serde_json::to_value(binary.source).unwrap(),
+            persisted_label
+        );
     }
 }
 
