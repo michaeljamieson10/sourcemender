@@ -39,9 +39,10 @@ Bright Data is the adaptive effect layer, not a decorative API call:
    `c_*` Collector ID again; the downstream contract does not change.
 
 Discovery is an optional human-selection aid and never reconfigures a collector
-on its own. The checked-in controlled repair proof begins from an
-operator-selected official page, so it does not claim discovery chose that
-proof source.
+on its own. Its [checked-in report](../evidence/live-bright-data/2026-08-17-competition-run-01/sourcemender/signal/discovery.json)
+is separate from the controlled repair proof, which begins from an
+operator-selected official page and therefore does not claim discovery chose
+that proof source.
 
 SourceMender supplies the trust boundary Bright Data deliberately cannot
 supply for itself: the remote system proposes and executes extraction changes;
@@ -97,6 +98,11 @@ checks over the stored artifacts:
 - the final document came from the admitted repaired payload;
 - the contract stayed stable; and
 - persisted evidence passes privacy checks.
+
+For the concrete live run, start with its
+[verification report](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/verification.json)
+and compare it with the adjacent
+[receipt claim](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/receipt.json).
 
 Even that pre-verification claim is fail-closed: it requires a changed payload,
 a nonempty named diagnosis, an approval made during the run, a nonempty clean
