@@ -400,8 +400,8 @@ fn verify_approval_binding(
                 return VerificationCheck::failed(
                     CheckId::ApprovalBinding,
                     "the receipt records a repaired collection after rejecting the proposal",
-                    "approve",
-                    "reject",
+                    crate::brightdata::ApprovalDecision::Approve.as_str(),
+                    record.decision.as_str(),
                 );
             }
             let expected = proposal.fingerprint();
@@ -439,12 +439,9 @@ fn verify_approval_binding(
 
 /// Compact, human-readable identity for the safe fields in one decision.
 fn approval_identity(record: &ApprovalRecord) -> String {
-    let decision = match record.decision {
-        crate::brightdata::ApprovalDecision::Approve => "approve",
-        crate::brightdata::ApprovalDecision::Reject => "reject",
-    };
     format!(
-        "{decision}, proposal {}, at {}, auto_approved={}",
+        "{}, proposal {}, at {}, auto_approved={}",
+        record.decision.as_str(),
         record.proposal_fingerprint.short(16),
         record.decided_at,
         record.auto_approved

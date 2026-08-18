@@ -102,6 +102,12 @@ fn every_operation_has_an_explicit_policy() {
 }
 
 #[test]
+fn approval_decisions_have_one_canonical_proof_label() {
+    assert_eq!(ApprovalDecision::Approve.as_str(), "approve");
+    assert_eq!(ApprovalDecision::Reject.as_str(), "reject");
+}
+
+#[test]
 fn prompts_are_bounded_to_the_limits_the_cli_documents() {
     assert!(BoundedPrompt::description(&"x".repeat(MAX_DESCRIPTION_CHARS)).is_ok());
     assert!(BoundedPrompt::description(&"x".repeat(MAX_DESCRIPTION_CHARS + 1)).is_err());

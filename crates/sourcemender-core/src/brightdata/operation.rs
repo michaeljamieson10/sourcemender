@@ -21,6 +21,17 @@ pub enum ApprovalDecision {
     Reject,
 }
 
+impl ApprovalDecision {
+    /// Canonical lowercase label used in persisted and operator-facing proof.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Approve => "approve",
+            Self::Reject => "reject",
+        }
+    }
+}
+
 /// How long an operation may run before the process group is terminated.
 ///
 /// These come from the CLI's documented behaviour: `create` and `heal` are
