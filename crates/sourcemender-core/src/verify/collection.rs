@@ -6,6 +6,7 @@ use sourcemender_foundation::{Fingerprint, FingerprintWriter};
 use super::{missing_bytes, CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::contract::ExtractionContract;
 use crate::receipt::ValidationSummary;
+use crate::text::comma_separated;
 use crate::validate::{validate_payload, ValidationReport, MAX_PAYLOAD_BYTES};
 
 #[derive(Clone, Copy)]
@@ -188,11 +189,7 @@ fn determinism_check(
             format!(
                 "{:?}, identical codes: {}",
                 replayed.status,
-                recorded_codes
-                    .iter()
-                    .map(|code| code.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                comma_separated(recorded_codes.iter().map(|code| code.as_str()))
             )
         },
     )

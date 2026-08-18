@@ -46,6 +46,21 @@ pub(crate) fn equals_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
         .any(|alias| value.eq_ignore_ascii_case(alias))
 }
 
+/// Join borrowed labels with the operator-facing `", "` separator.
+pub(crate) fn comma_separated<'a>(values: impl IntoIterator<Item = &'a str>) -> String {
+    let mut values = values.into_iter();
+    let Some(first) = values.next() else {
+        return String::new();
+    };
+
+    let mut joined = first.to_owned();
+    for value in values {
+        joined.push_str(", ");
+        joined.push_str(value);
+    }
+    joined
+}
+
 /// A whitespace-normalized prefix and whether normalized text was omitted.
 pub(crate) struct CollapsedText {
     pub(crate) value: String,
@@ -248,6 +263,13 @@ mod tests {
         assert!(equals_any_ascii_case("SuCcEeDeD", &["done", "succeeded"]));
         assert!(!equals_any_ascii_case("successfully", &["success"]));
         assert!(!equals_any_ascii_case("done", &[]));
+    }
+
+    #[test]
+    fn comma_separated_labels_preserve_borrowed_order() {
+        assert_eq!(comma_separated([].into_iter()), "");
+        assert_eq!(comma_separated(["one"]), "one");
+        assert_eq!(comma_separated(["one", "two", "three"]), "one, two, three");
     }
 
     #[test]

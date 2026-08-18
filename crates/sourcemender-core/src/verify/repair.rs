@@ -9,6 +9,7 @@ use sourcemender_foundation::Fingerprint;
 use super::{CheckId, RunEvidence, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::heal::{HealProposal, HealRequest};
 use crate::receipt::{ApprovalRecord, RunReceipt};
+use crate::text::comma_separated;
 
 pub(super) fn verify_repair_chain(
     evidence: &RunEvidence<'_>,
@@ -122,12 +123,7 @@ fn verify_request_lineage(
         return Err(RequestMismatch::new(
             "the heal request does not name the fields in the recorded rejection",
             summary.failing_fields.join(", "),
-            request
-                .failing_fields
-                .iter()
-                .map(|field| field.as_str())
-                .collect::<Vec<_>>()
-                .join(", "),
+            comma_separated(request.failing_fields.iter().map(|field| field.as_str())),
         ));
     }
     if request.issue_codes != summary.issue_codes {
@@ -173,11 +169,7 @@ impl RequestMismatch {
 }
 
 fn issue_codes(codes: &[crate::issue::IssueCode]) -> String {
-    codes
-        .iter()
-        .map(|code| code.as_str())
-        .collect::<Vec<_>>()
-        .join(", ")
+    comma_separated(codes.iter().map(|code| code.as_str()))
 }
 
 /// Anchor a parsed proposal to the exact envelope Bright Data returned.
