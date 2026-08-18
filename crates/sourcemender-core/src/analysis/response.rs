@@ -187,6 +187,15 @@ fn admit_prose_text(
     field: &'static str,
     max: usize,
 ) -> Result<String, AnalysisError> {
+    // Line-breaking whitespace is normalized below. Other controls can move a
+    // terminal cursor or alter a downstream narration file, so refuse them
+    // rather than silently giving hostile text a different meaning.
+    if source
+        .chars()
+        .any(|character| character.is_control() && !character.is_whitespace())
+    {
+        return Err(AnalysisError::NonCanonical { field });
+    }
     let collapsed = collapse_whitespace_bounded(source, max);
     if collapsed.value.is_empty() {
         return Err(AnalysisError::Blank { field });

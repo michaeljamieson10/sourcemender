@@ -10,7 +10,7 @@ use super::{
     ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
     MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
-use crate::text::{collapsed_char_count, is_canonical_collapsed_text};
+use crate::text::{collapsed_char_count, is_canonical_single_line};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -143,7 +143,7 @@ where
             actual,
         }));
     }
-    if !is_canonical_collapsed_text(&prose, max) {
+    if !is_canonical_single_line(&prose, max) {
         return Err(D::Error::custom(format_args!(
             "persisted {field} is not canonical"
         )));

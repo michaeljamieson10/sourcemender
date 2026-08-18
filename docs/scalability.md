@@ -134,7 +134,9 @@ without constructing a temporary owned identifier.
 Canonical document fields and persisted analysis prose are checked in place;
 replay no longer allocates a normalized duplicate of every title, organizer,
 summary, location, prize description, rationale, briefing, and narration only
-to prove that the stored text was already normalized.
+to prove that the stored text was already normalized. Live model prose accepts
+layout whitespace for normalization but refuses other terminal controls before
+the text can enter analysis, narration, or presentation.
 When independent verification reconstructs an accepted document, its canonical
 serializer feeds one writer that compares each emitted chunk with the stored
 artifact while hashing the same bytes. Exact-byte comparison, reconstructed

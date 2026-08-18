@@ -279,6 +279,10 @@ fn persisted_analysis_rejects_noncanonical_authored_text() {
     multiline_rationale["ranked"][0]["why"] = json!("first\nsecond");
     assert_rejected(multiline_rationale, "persisted why is not canonical");
 
+    let mut controlled_briefing = baseline.clone();
+    controlled_briefing["briefing"] = json!("clear\u{1b}[2J");
+    assert_rejected(controlled_briefing, "persisted briefing is not canonical");
+
     let mut blank_briefing = baseline.clone();
     blank_briefing["briefing"] = json!("");
     assert_rejected(blank_briefing, "briefing must not be blank");
@@ -552,6 +556,38 @@ fn blank_model_authored_text_is_refused_at_its_field_boundary() {
     assert_eq!(
         parse_analysis(&blank_why, &request(), "m", None, at()).unwrap_err(),
         AnalysisError::Blank { field: "why" }
+    );
+}
+
+#[test]
+fn model_authored_prose_normalizes_layout_but_refuses_terminal_controls() {
+    let formatted = serde_json::to_vec(&json!({
+        "ranked": [{
+            "title": "Into the Scrape-Verse",
+            "score": 50,
+            "why": "clear\nreason"
+        }],
+        "briefing": "short\tbriefing",
+        "narration": "spoken words"
+    }))
+    .unwrap();
+    let analysis = parse_analysis(&formatted, &request(), "m", None, at()).unwrap();
+    assert_eq!(analysis.ranked[0].why, "clear reason");
+    assert_eq!(analysis.briefing, "short briefing");
+
+    let unsafe_response = serde_json::to_vec(&json!({
+        "ranked": [{
+            "title": "Into the Scrape-Verse",
+            "score": 50,
+            "why": "clear\u{1b}[2J"
+        }],
+        "briefing": "short briefing",
+        "narration": "spoken words"
+    }))
+    .unwrap();
+    assert_eq!(
+        parse_analysis(&unsafe_response, &request(), "m", None, at()).unwrap_err(),
+        AnalysisError::NonCanonical { field: "why" }
     );
 }
 
