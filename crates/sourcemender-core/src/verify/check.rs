@@ -20,11 +20,11 @@ pub enum CheckId {
     HealResponseFingerprint,
     /// Repair proposal re-derives its recorded identity.
     HealProposalFingerprint,
-    /// Proposal is bound to the request that was actually sent.
+    /// Proposal is bound to the request and collector actually sent.
     HealProposalAnswersRequest,
-    /// Decision is bound to the proposal that was reviewed.
+    /// Decision is bound to the proposal and authorizes any repaired output.
     ApprovalBinding,
-    /// Requested repair count remained within the recorded budget.
+    /// Repair count matches its evidence and remains within budget.
     HealRoundBudget,
     /// Repaired collector bytes match the receipt's fingerprint.
     Collect2Fingerprint,
@@ -102,10 +102,14 @@ impl CheckId {
                 "The heal proposal re-derives its recorded fingerprint"
             }
             Self::HealProposalAnswersRequest => {
-                "The proposal answers the request that was actually sent"
+                "The proposal answers the request for the collector that was actually sent"
             }
-            Self::ApprovalBinding => "The approval names the exact proposal that was reviewed",
-            Self::HealRoundBudget => "The run stayed inside its repair budget",
+            Self::ApprovalBinding => {
+                "The decision names the proposal and authorizes any repaired collection"
+            }
+            Self::HealRoundBudget => {
+                "The repair count matches its evidence and stays inside its budget"
+            }
             Self::Collect2Fingerprint => "The repaired payload matches its recorded hash",
             Self::Validation2Determinism => {
                 // Deliberately not "the recorded pass": this check replays the

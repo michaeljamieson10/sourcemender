@@ -111,7 +111,10 @@ receipt hash alone is not enough. `verify/repair.rs` proves the request →
 response → proposal → approval bindings. It also checks the request's contract,
 collector, source URL, failed fields, and issue codes against the original
 rejection, including descriptive fields deliberately omitted from the legacy
-request fingerprint. If the receipt claims an artifact but that artifact is
+request fingerprint, then confirms that the proposal names that same collector.
+The approval check refuses a repaired collection following a rejection, and the
+round-budget check requires the count to agree with the artifacts as well as
+stay under its ceiling. If the receipt claims an artifact but that artifact is
 missing or unreadable, verification fails rather than quietly skipping it.
 
 ## How to extend it without weakening it

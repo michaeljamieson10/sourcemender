@@ -191,22 +191,42 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
 }
 
 fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
-    if receipt.heal_rounds <= receipt.max_heal_rounds {
-        VerificationCheck::passed(
-            CheckId::HealRoundBudget,
-            format!(
-                "{} of {} round(s)",
-                receipt.heal_rounds, receipt.max_heal_rounds
-            ),
-        )
-    } else {
-        VerificationCheck::failed(
+    if receipt.heal_rounds > receipt.max_heal_rounds {
+        return VerificationCheck::failed(
             CheckId::HealRoundBudget,
             "more repair rounds than the budget allows",
             receipt.max_heal_rounds.to_string(),
             receipt.heal_rounds.to_string(),
-        )
+        );
     }
+    let claims_repair = receipt.heal_request_fingerprint.is_some()
+        || receipt.heal_proposal_fingerprint.is_some()
+        || receipt.approval.is_some()
+        || receipt.final_validation.is_some();
+    if receipt.heal_rounds == 0 && claims_repair {
+        return VerificationCheck::failed(
+            CheckId::HealRoundBudget,
+            "the receipt claims repair evidence but records zero repair rounds",
+            "at least 1 round",
+            "0 rounds",
+        );
+    }
+    if receipt.heal_rounds > 0 && receipt.heal_request_fingerprint.is_none() {
+        return VerificationCheck::failed(
+            CheckId::HealRoundBudget,
+            "the receipt records a repair round without its request identity",
+            "a heal request fingerprint",
+            "missing",
+        );
+    }
+
+    VerificationCheck::passed(
+        CheckId::HealRoundBudget,
+        format!(
+            "{} of {} round(s)",
+            receipt.heal_rounds, receipt.max_heal_rounds
+        ),
+    )
 }
 
 fn verify_schema_stability(receipt: &RunReceipt) -> VerificationCheck {
@@ -685,6 +705,29 @@ mod tests {
     }
 
     #[test]
+    fn repair_round_counts_must_agree_with_the_claimed_evidence() {
+        let mut zero_rounds = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&zero_rounds.receipt).unwrap();
+        receipt.heal_rounds = 0;
+        zero_rounds.receipt = receipt.to_canonical_json().unwrap();
+        let report = verify_run(&evidence(&zero_rounds), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealRoundBudget),
+            CheckStatus::Failed
+        );
+
+        let mut missing_request = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&missing_request.receipt).unwrap();
+        receipt.heal_request_fingerprint = None;
+        missing_request.receipt = receipt.to_canonical_json().unwrap();
+        let report = verify_run(&evidence(&missing_request), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealRoundBudget),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
     fn a_changed_contract_after_repair_fails_schema_stability() {
         let mut fixture = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
@@ -944,6 +987,24 @@ mod tests {
     }
 
     #[test]
+    fn a_rejected_proposal_cannot_claim_a_repaired_collection() {
+        let mut fixture = fixture();
+        let mut approval: ApprovalRecord = serde_json::from_slice(&fixture.approval).unwrap();
+        approval.decision = crate::ApprovalDecision::Reject;
+        fixture.approval = serde_json::to_vec(&approval).unwrap();
+
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.approval = Some(approval);
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ApprovalBinding),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
     fn a_proposal_answering_a_different_request_is_caught() {
         let mut fixture = fixture();
         let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
@@ -952,6 +1013,38 @@ mod tests {
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert!(!report.passed());
+        assert_eq!(
+            status_of(&report, CheckId::HealProposalAnswersRequest),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn coordinated_proposal_hashes_cannot_move_a_repair_to_another_collector() {
+        let mut fixture = fixture();
+        let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
+        proposal.collector_id = crate::CollectorId::parse("c_anothercollector01").unwrap();
+        let proposal_fingerprint = proposal.fingerprint();
+        fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
+
+        let mut approval: ApprovalRecord = serde_json::from_slice(&fixture.approval).unwrap();
+        approval.proposal_fingerprint = proposal_fingerprint;
+        fixture.approval = serde_json::to_vec(&approval).unwrap();
+
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.heal_proposal_fingerprint = Some(proposal_fingerprint);
+        receipt.approval = Some(approval);
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealProposalFingerprint),
+            CheckStatus::Passed
+        );
+        assert_eq!(
+            status_of(&report, CheckId::ApprovalBinding),
+            CheckStatus::Passed
+        );
         assert_eq!(
             status_of(&report, CheckId::HealProposalAnswersRequest),
             CheckStatus::Failed

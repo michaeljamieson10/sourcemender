@@ -26,7 +26,7 @@ pub(super) fn verify_repair_chain(
         ),
         verify_heal_proposal(&proposal, receipt.heal_proposal_fingerprint),
         verify_proposal_answers_request(&request, &proposal, receipt),
-        verify_approval_binding(&approval, &proposal, receipt.approval.as_ref()),
+        verify_approval_binding(&approval, &proposal, receipt),
     ]
 }
 
@@ -249,16 +249,30 @@ fn verify_proposal_answers_request(
     match (request, proposal) {
         (Evidence::Present(request), Evidence::Present(proposal)) => {
             let expected = request.fingerprint();
-            if proposal.request_fingerprint == expected {
-                VerificationCheck::passed(CheckId::HealProposalAnswersRequest, expected.short(16))
-            } else {
-                VerificationCheck::failed(
+            if proposal.request_fingerprint != expected {
+                return VerificationCheck::failed(
                     CheckId::HealProposalAnswersRequest,
                     "the proposal answers a different request",
                     expected.short(16),
                     proposal.request_fingerprint.short(16),
-                )
+                );
             }
+            if proposal.collector_id != request.collector_id {
+                return VerificationCheck::failed(
+                    CheckId::HealProposalAnswersRequest,
+                    "the proposal names a different collector than the request",
+                    request.collector_id.as_str(),
+                    proposal.collector_id.as_str(),
+                );
+            }
+            VerificationCheck::passed(
+                CheckId::HealProposalAnswersRequest,
+                format!(
+                    "{}; collector {}",
+                    expected.short(16),
+                    request.collector_id.as_str()
+                ),
+            )
         }
         (request, proposal) => unusable_evidence(
             CheckId::HealProposalAnswersRequest,
@@ -273,8 +287,9 @@ fn verify_proposal_answers_request(
 fn verify_approval_binding(
     approval: &Evidence<ApprovalRecord>,
     proposal: &Evidence<HealProposal>,
-    recorded: Option<&ApprovalRecord>,
+    receipt: &RunReceipt,
 ) -> VerificationCheck {
+    let recorded = receipt.approval.as_ref();
     match (approval, proposal, recorded) {
         (Evidence::Present(record), Evidence::Present(proposal), Some(recorded)) => {
             if record != recorded {
@@ -283,6 +298,19 @@ fn verify_approval_binding(
                     "the stored approval differs from the receipt's approval record",
                     approval_identity(recorded),
                     approval_identity(record),
+                );
+            }
+            if receipt.final_validation.is_some()
+                && !matches!(
+                    record.decision,
+                    crate::brightdata::ApprovalDecision::Approve
+                )
+            {
+                return VerificationCheck::failed(
+                    CheckId::ApprovalBinding,
+                    "the receipt records a repaired collection after rejecting the proposal",
+                    "approve",
+                    "reject",
                 );
             }
             let expected = proposal.fingerprint();
