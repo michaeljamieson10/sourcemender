@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn manifest(relative: &str) -> String {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -36,6 +36,39 @@ fn dependencies(manifest: &str) -> BTreeSet<String> {
             })
         })
         .collect()
+}
+
+fn local_markdown_links(document: &str) -> Vec<&str> {
+    let mut links = Vec::new();
+    let mut rest = document;
+    while let Some(start) = rest.find("](") {
+        rest = &rest[start + 2..];
+        let Some(end) = rest.find(')') else {
+            break;
+        };
+        let target = &rest[..end];
+        rest = &rest[end + 1..];
+        if target.starts_with('#') || target.contains("://") || target.starts_with("mailto:") {
+            continue;
+        }
+        let path = target.split_once('#').map_or(target, |(path, _)| path);
+        if !path.is_empty() {
+            links.push(path);
+        }
+    }
+    links
+}
+
+fn assert_local_links_exist(workspace: &Path, document_path: &str) {
+    let source = workspace.join(document_path);
+    let document = fs::read_to_string(&source).expect("reviewer document must be readable");
+    let parent = source.parent().expect("reviewer document has a parent");
+    for target in local_markdown_links(&document) {
+        assert!(
+            parent.join(target).exists(),
+            "{document_path} links to missing local target {target}"
+        );
+    }
 }
 
 #[test]
@@ -69,4 +102,18 @@ fn core_dependency_surface_stays_deterministic_only() {
         actual, expected,
         "core dependencies changed; effects belong in sourcemender-cli"
     );
+}
+
+#[test]
+fn reviewer_documentation_links_resolve_inside_the_checkout() {
+    let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace = core_dir.join("../..");
+    for document in [
+        "CONTRIBUTING.md",
+        "docs/architecture.md",
+        "docs/code-tour.md",
+        "docs/scalability.md",
+    ] {
+        assert_local_links_exist(&workspace, document);
+    }
 }

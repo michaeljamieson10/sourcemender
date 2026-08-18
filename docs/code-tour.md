@@ -18,7 +18,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 
 | Step | Question answered | Primary code | Durable evidence |
 | --- | --- | --- | --- |
-| 1. Contract | What must the collector return? | [`contract.rs`](../crates/sourcemender-core/src/contract.rs) | `config.json` |
+| 1. Contract | What must the collector return? | [`field.rs`](../crates/sourcemender-core/src/contract/field.rs), [`contract.rs`](../crates/sourcemender-core/src/contract.rs) | `config.json` |
 | 2. Create/run | How is Scraper Studio invoked safely? | [`input.rs`](../crates/sourcemender-core/src/brightdata/input.rs), [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`binary.rs`](../crates/sourcemender-core/src/brightdata/binary.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
 | 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`payload.rs`](../crates/sourcemender-core/src/validate/payload.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`field.rs`](../crates/sourcemender-core/src/validate/record/field.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
 | 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs) | `heal-request.json` |
