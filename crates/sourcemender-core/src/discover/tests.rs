@@ -85,6 +85,18 @@ fn persisted_reports_reapply_source_and_request_bounds() {
     noncanonical_query["query"] = json!("ai\nhardware");
     assert!(serde_json::from_value::<DiscoveryReport>(noncanonical_query).is_err());
 
+    let mut noncanonical_intent = baseline.clone();
+    noncanonical_intent["intent"] = json!("official\npages");
+    assert!(serde_json::from_value::<DiscoveryReport>(noncanonical_intent).is_err());
+
+    let mut noncanonical_title = baseline.clone();
+    noncanonical_title["sources"][0]["title"] = json!("Alpha\nrenamed");
+    assert!(serde_json::from_value::<DiscoveryReport>(noncanonical_title).is_err());
+
+    let mut noncanonical_snippet = baseline.clone();
+    noncanonical_snippet["sources"][0]["snippet"] = json!("Official\nrules");
+    assert!(serde_json::from_value::<DiscoveryReport>(noncanonical_snippet).is_err());
+
     let mut duplicate_origin = baseline.clone();
     duplicate_origin["sources"][1]["url"] = json!("https://example.com/a/other");
     assert!(serde_json::from_value::<DiscoveryReport>(duplicate_origin).is_err());
