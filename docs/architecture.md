@@ -55,7 +55,9 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    number of issues it will retain. Versioned documents, journals, repair
    artifacts, receipts, analyses, and verification reports use closed
    envelopes and closed nested rows, so edited metadata cannot be silently
-   discarded during replay.
+   discarded during replay. Reading an accepted document also reapplies its
+   record, field, citation, numeric-domain, cross-field, and duplicate-identity
+   rules before downstream analysis can consume it.
 3. **Repair scope comes from the rejection.** A `HealRequest` can only be built
    from a failed `ValidationReport`. Its prompt names the rejected fields and
    explicitly preserves fields that already work.
