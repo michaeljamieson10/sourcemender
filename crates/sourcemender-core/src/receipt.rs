@@ -10,6 +10,8 @@
 //! the encoded bytes before anything is written, and rejects a receipt that
 //! carries a private absolute path or credential-shaped text.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
 
@@ -21,6 +23,7 @@ use crate::issue::IssueCode;
 use crate::run::{RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS};
 use crate::validate::{ValidationReport, ValidationStatus};
 
+/// Schema identifier written into each run receipt.
 pub const RECEIPT_SCHEMA_VERSION: &str = "sourcemender.research-receipt.v1";
 
 /// Whether a run actually talked to Bright Data.
@@ -42,6 +45,7 @@ pub enum RunMode {
 }
 
 impl RunMode {
+    /// Stable execution-mode spelling persisted in JSON output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -65,9 +69,13 @@ impl RunMode {
 /// A compact, privacy-safe restatement of a validation verdict.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ValidationSummary {
+    /// Pass/fail result of the deterministic gate.
     pub status: ValidationStatus,
+    /// Extraction contract used for the verdict.
     pub contract_id: String,
+    /// Number of records observed in the payload.
     pub record_count: usize,
+    /// SHA-256 identity of the exact payload bytes.
     pub payload_fingerprint: Fingerprint,
     /// Codes only. The detail text stays in the per-run validation file.
     pub issue_codes: Vec<IssueCode>,
@@ -76,6 +84,7 @@ pub struct ValidationSummary {
 }
 
 impl ValidationSummary {
+    /// Reduce a full validation report to its privacy-safe receipt identity.
     #[must_use]
     pub fn from_report(report: &ValidationReport) -> Self {
         Self {
@@ -96,8 +105,11 @@ impl ValidationSummary {
 /// Who decided what, against which proposal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalRecord {
+    /// Operator's explicit approve or reject decision.
     pub decision: ApprovalDecision,
+    /// Exact proposal identity presented for review.
     pub proposal_fingerprint: Fingerprint,
+    /// UTC time at which the decision was made.
     pub decided_at: UtcTimestamp,
     /// True when `--auto-approve-heal` was used instead of a human decision.
     ///
@@ -109,14 +121,19 @@ pub struct ApprovalRecord {
 /// Identity of the DGX-local analysis step.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnalysisIdentity {
+    /// Local model identifier reported by the analysis service.
     pub model: String,
     /// Immutable revision, so the analysis is reproducible.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_revision: Option<String>,
+    /// SHA-256 identity of the exact prompt pair.
     pub request_fingerprint: Fingerprint,
+    /// SHA-256 identity of the exact model response bytes.
     pub response_fingerprint: Fingerprint,
+    /// Time spent waiting for local analysis capacity, when measured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue_ms: Option<u64>,
+    /// Time spent executing local analysis, when measured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub execute_ms: Option<u64>,
 }
@@ -126,7 +143,9 @@ pub struct AnalysisIdentity {
 pub struct ArtifactRef {
     /// `narration`, `render`, `document`, ...
     pub kind: String,
+    /// Portable locator relative to the project root.
     pub path: ProjectRelativePath,
+    /// Content identity when the producer recorded one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<Fingerprint>,
 }
@@ -134,20 +153,28 @@ pub struct ArtifactRef {
 /// Measured wall-clock cost of each phase, for the reliability report.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunDurations {
+    /// Initial collector execution time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collect_ms: Option<u64>,
+    /// Most recently recorded deterministic validation time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub validate_ms: Option<u64>,
+    /// Time spent obtaining the repair proposal.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal_ms: Option<u64>,
+    /// Time between proposal and operator decision.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approve_ms: Option<u64>,
+    /// Repaired collector execution time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recollect_ms: Option<u64>,
+    /// Model-analysis execution time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analysis_ms: Option<u64>,
+    /// Narration synthesis time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub narration_ms: Option<u64>,
+    /// Final presentation render time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub render_ms: Option<u64>,
 }
@@ -195,10 +222,13 @@ impl RunDurations {
 /// Something in a receipt would have leaked.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ReceiptError {
+    /// Serialized receipt contained a private absolute path.
     #[error("receipt would persist a private absolute path")]
     PrivatePath,
+    /// Serialized receipt contained credential-shaped text.
     #[error("receipt would persist credential-shaped text")]
     SecretLeak,
+    /// Receipt could not be serialized as canonical JSON.
     #[error("receipt could not be encoded: {0}")]
     Encoding(String),
 }
@@ -206,9 +236,13 @@ pub enum ReceiptError {
 /// The complete, privacy-safe evidence trail for one run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunReceipt {
+    /// Version of the persisted receipt shape.
     pub schema_version: String,
+    /// Path-safe identity of the run.
     pub run_id: RunId,
+    /// Whether the run used live Scraper Studio or offline fixtures.
     pub mode: RunMode,
+    /// Last lifecycle state recorded by the run.
     pub final_state: RunState,
 
     // --- what produced it ---------------------------------------------
@@ -218,26 +252,37 @@ pub struct RunReceipt {
     /// Bright Data CLI version, exactly as reported.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brightdata_cli_version: Option<String>,
+    /// How the Bright Data executable was resolved.
     pub brightdata_binary_source: BinarySource,
 
     // --- what it collected --------------------------------------------
+    /// Extraction contract applied throughout the run.
     pub contract_id: String,
+    /// Custom collector used by the run, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collector_id: Option<CollectorId>,
+    /// SHA-256 identity of the full source URL.
     pub source_url_fingerprint: Fingerprint,
+    /// Recognizable host/path prefix with no query string.
     pub source_origin: String,
 
     // --- the before/failure/heal/success sequence -----------------------
+    /// Deterministic verdict for the initial collection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub initial_validation: Option<ValidationSummary>,
+    /// Identity of the repair request derived from the rejection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal_request_fingerprint: Option<Fingerprint>,
+    /// Identity of the repair proposal returned for review.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal_proposal_fingerprint: Option<Fingerprint>,
+    /// Content-bound operator decision, when one occurred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<ApprovalRecord>,
+    /// Deterministic verdict for the repaired collection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub final_validation: Option<ValidationSummary>,
+    /// Number of repair requests issued during the run.
     pub heal_rounds: u32,
     /// The budget `heal_rounds` was allowed to spend.
     ///
@@ -248,14 +293,20 @@ pub struct RunReceipt {
     pub max_heal_rounds: u32,
 
     // --- what it produced ----------------------------------------------
+    /// Identity of the accepted canonical document, when produced.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub document_fingerprint: Option<Fingerprint>,
+    /// Local model provenance, when analysis completed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analysis: Option<AnalysisIdentity>,
+    /// Portable references to additional products of the run.
     pub artifacts: Vec<ArtifactRef>,
 
+    /// Measured wall-clock costs by lifecycle phase.
     pub durations: RunDurations,
+    /// UTC time at which the run journal was created.
     pub started_at: UtcTimestamp,
+    /// UTC time of the final receipt update.
     pub completed_at: UtcTimestamp,
 }
 
