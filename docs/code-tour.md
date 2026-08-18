@@ -1,7 +1,7 @@
 # SourceMender code tour
 
 This is the shortest path from “what does it do?” to “where is that proven?”
-It follows one real run instead of listing files alphabetically.
+It follows the product workflow instead of listing files alphabetically.
 For concise interview answers before opening the implementation, start with the
 [judge guide](judge-guide.md).
 
@@ -16,7 +16,7 @@ and preserves enough evidence for an independent deterministic replay.
 Bright Data is central: it creates, runs, and heals the custom collector.
 SourceMender makes that adaptive workflow safe to consume downstream.
 
-## Follow one run
+## Follow the workflow
 
 | Step | Question answered | Primary code | Durable evidence |
 | --- | --- | --- | --- |
