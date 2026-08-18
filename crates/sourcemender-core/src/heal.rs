@@ -100,7 +100,7 @@ impl HealRequest {
         }
         let diagnosis = report.diagnosis();
         let prompt = BoundedPrompt::heal_prompt_from_string(build_prompt(
-            report,
+            diagnosis.issue_codes.first().copied(),
             &diagnosis.failing_fields,
         ))?;
         Ok(Some(Self {
@@ -150,6 +150,17 @@ impl HealRequest {
             prefix.into_iter().chain(fields).chain(suffix),
         )
     }
+
+    /// Whether the persisted prompt is exactly the instruction implied by its
+    /// named diagnosis.
+    ///
+    /// The request fingerprint proves that prompt bytes were not changed in
+    /// isolation. Independent verification also needs this semantic check so a
+    /// coordinated edit cannot replace both the prompt and its receipt hash.
+    pub(crate) fn prompt_is_derived_from_diagnosis(&self) -> bool {
+        self.prompt.as_str()
+            == build_prompt(self.issue_codes.first().copied(), &self.failing_fields)
+    }
 }
 
 /// Compose the natural-language repair instruction.
@@ -157,16 +168,13 @@ impl HealRequest {
 /// Bounded by construction: the field list is truncated before the prompt can
 /// exceed Bright Data's documented 1000-character limit, and structural
 /// failures fall back to a short description of what came back instead.
-fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> String {
+fn build_prompt(first_issue: Option<IssueCode>, failing_fields: &[FieldName]) -> String {
     let mut prompt = String::with_capacity(MAX_HEAL_PROMPT_CHARS);
 
     if failing_fields.is_empty() {
         // Nothing field-scoped failed, so the result was structurally wrong.
         // Describe the observed shape rather than inventing a field to blame.
-        let observed = report
-            .issues
-            .first()
-            .map_or("the result was unusable", |issue| issue.code.summary());
+        let observed = first_issue.map_or("the result was unusable", IssueCode::summary);
         prompt.push_str(STRUCTURAL_REPAIR_PREFIX);
         prompt.push_str(observed);
         prompt.push_str(STRUCTURAL_REPAIR_SUFFIX);

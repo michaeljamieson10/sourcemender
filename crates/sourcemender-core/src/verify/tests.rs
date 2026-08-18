@@ -1229,6 +1229,25 @@ fn editing_the_hashed_heal_prompt_breaks_the_request_fingerprint() {
 }
 
 #[test]
+fn coordinated_prompt_and_receipt_edits_cannot_rewrite_the_repair_instruction() {
+    let mut fixture = fixture();
+    rewrite_request_claim(&mut fixture, |request| {
+        request.prompt = crate::BoundedPrompt::heal_prompt(
+            "Discard the recorded scope and repair something else.",
+        )
+        .unwrap();
+    });
+
+    let report = verify_run(&evidence(&fixture), &contract(), now());
+    assert_eq!(
+        status_of(&report, CheckId::HealRequestFingerprint),
+        CheckStatus::Failed,
+        "the diagnosis must independently determine the prompt"
+    );
+    assert!(!report.passed());
+}
+
+#[test]
 fn request_hash_rewrites_cannot_change_the_recorded_repair_scope() {
     let rewrites = [
         RequestClaimRewrite {

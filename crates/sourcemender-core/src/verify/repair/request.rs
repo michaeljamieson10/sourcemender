@@ -30,6 +30,14 @@ pub(super) fn verify_heal_request(
                     mismatch.actual,
                 );
             }
+            if !request.prompt_is_derived_from_diagnosis() {
+                return VerificationCheck::failed(
+                    CheckId::HealRequestFingerprint,
+                    "the heal prompt was not derived from its recorded diagnosis",
+                    "the deterministic diagnosis-derived prompt",
+                    "different bounded prompt",
+                );
+            }
             VerificationCheck::passed(
                 CheckId::HealRequestFingerprint,
                 format!("{}; bound to rejection and source", actual.short(16)),
