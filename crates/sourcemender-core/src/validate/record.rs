@@ -298,7 +298,7 @@ fn check_unknown_fields(
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchSchemaDrift,
                     index,
-                    key.clone(),
+                    key,
                     "field is not part of the contract",
                 ));
             }

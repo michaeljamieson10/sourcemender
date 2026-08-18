@@ -97,8 +97,10 @@ Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an
 editor asset route actually appears. Validation retains at most 1,024
 diagnostics, with at most 32 unknown-field examples from one record, so a small
-malformed entry cannot amplify into an unbounded report. Streaming SHA-256 uses
-a heap buffer rather than placing 64 KiB on every worker stack.
+malformed entry cannot amplify into an unbounded report. Unknown field names
+are normalized from borrowed map keys straight into their 128-character
+diagnostic cells. Streaming SHA-256 uses a heap buffer rather than placing 64
+KiB on every worker stack.
 
 Text that is kept only as a bounded prefix—record fields, discovery titles,
 validation issue details, AI request excerpts, and model-authored prose—is

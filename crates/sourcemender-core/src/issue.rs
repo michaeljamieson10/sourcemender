@@ -52,14 +52,13 @@ impl ValidationIssue {
     pub fn field(
         code: IssueCode,
         record_index: usize,
-        field: impl Into<String>,
+        field: impl AsRef<str>,
         detail: impl AsRef<str>,
     ) -> Self {
-        let field = field.into();
         Self {
             code,
             record_index: Some(record_index),
-            field: Some(bounded_field(&field)),
+            field: Some(bounded_field(field.as_ref())),
             detail: bounded_detail(detail.as_ref()),
         }
     }

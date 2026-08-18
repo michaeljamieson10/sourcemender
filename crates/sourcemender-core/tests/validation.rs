@@ -1105,6 +1105,7 @@ fn unknown_schema_keys_are_bounded_without_hiding_known_field_failures() {
     let mut record = complete_record();
     let object = record.as_object_mut().expect("fixture is a JSON object");
     object.remove("title");
+    object.insert(format!("a{}", "x".repeat(10_000)), json!(true));
     for index in 0..sourcemender_core::MAX_VALIDATION_ISSUES + 100 {
         object.insert(format!("unknown_{index:04}"), json!(index));
     }
@@ -1124,6 +1125,11 @@ fn unknown_schema_keys_are_bounded_without_hiding_known_field_failures() {
             .count(),
         32
     );
+    assert!(report
+        .issues
+        .iter()
+        .filter_map(|issue| issue.field.as_deref())
+        .all(|field| field.chars().count() <= 128));
     assert!(report
         .issues
         .iter()
