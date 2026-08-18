@@ -19,6 +19,13 @@ pub(crate) fn collapse_whitespace(value: &str) -> String {
     collapsed
 }
 
+/// Whether `value` equals one member of a closed ASCII alias list.
+pub(crate) fn equals_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
+    aliases
+        .iter()
+        .any(|alias| value.eq_ignore_ascii_case(alias))
+}
+
 /// A whitespace-normalized prefix and whether normalized text was omitted.
 pub(crate) struct CollapsedText {
     pub(crate) value: String,
@@ -99,5 +106,12 @@ mod tests {
         let empty = collapse_whitespace_bounded("word", 0);
         assert_eq!(empty.value, "");
         assert!(empty.was_truncated);
+    }
+
+    #[test]
+    fn ascii_alias_matching_is_case_insensitive_and_exact() {
+        assert!(equals_any_ascii_case("SuCcEeDeD", &["done", "succeeded"]));
+        assert!(!equals_any_ascii_case("successfully", &["success"]));
+        assert!(!equals_any_ascii_case("done", &[]));
     }
 }

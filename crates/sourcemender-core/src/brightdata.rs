@@ -17,6 +17,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::equals_any_ascii_case;
+
 #[cfg(test)]
 use crate::opportunity::SourceUrl;
 #[cfg(test)]
@@ -74,11 +76,11 @@ impl HealStatus {
     #[must_use]
     pub fn from_wire(value: &str) -> Self {
         let trimmed = value.trim();
-        if matches_any_ascii_case(trimmed, &["awaiting_approval", "awaiting-approval"]) {
+        if equals_any_ascii_case(trimmed, &["awaiting_approval", "awaiting-approval"]) {
             Self::AwaitingApproval
-        } else if matches_any_ascii_case(trimmed, &["done", "completed", "succeeded", "success"]) {
+        } else if equals_any_ascii_case(trimmed, &["done", "completed", "succeeded", "success"]) {
             Self::Done
-        } else if matches_any_ascii_case(trimmed, &["failed", "error"]) {
+        } else if equals_any_ascii_case(trimmed, &["failed", "error"]) {
             Self::Failed
         } else {
             Self::Other(trimmed.to_ascii_lowercase())
@@ -95,13 +97,6 @@ impl HealStatus {
             Self::Other(value) => value.as_str(),
         }
     }
-}
-
-/// Compare a wire token with a short closed alias list without allocating.
-fn matches_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
-    aliases
-        .iter()
-        .any(|alias| value.eq_ignore_ascii_case(alias))
 }
 
 #[cfg(test)]

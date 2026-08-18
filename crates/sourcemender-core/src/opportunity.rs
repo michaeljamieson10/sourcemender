@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::text::collapse_whitespace;
+use crate::text::{collapse_whitespace, equals_any_ascii_case};
 
 mod date;
 mod url;
@@ -114,14 +114,19 @@ impl PrizeType {
     /// Normalize common source spellings into the stable prize vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
-        let normalized = value.trim().to_ascii_lowercase();
-        match normalized.as_str() {
-            "hardware" | "device" | "gpu" => Self::Hardware,
-            "cash" | "money" | "prize_money" => Self::Cash,
-            "credits" | "credit" | "cloud_credits" => Self::Credits,
-            "mixed" | "combination" => Self::Mixed,
-            "" | "unknown" | "none" => Self::Unknown,
-            _ => Self::Other,
+        let trimmed = value.trim();
+        if equals_any_ascii_case(trimmed, &["hardware", "device", "gpu"]) {
+            Self::Hardware
+        } else if equals_any_ascii_case(trimmed, &["cash", "money", "prize_money"]) {
+            Self::Cash
+        } else if equals_any_ascii_case(trimmed, &["credits", "credit", "cloud_credits"]) {
+            Self::Credits
+        } else if equals_any_ascii_case(trimmed, &["mixed", "combination"]) {
+            Self::Mixed
+        } else if equals_any_ascii_case(trimmed, &["", "unknown", "none"]) {
+            Self::Unknown
+        } else {
+            Self::Other
         }
     }
 
@@ -451,6 +456,31 @@ mod tests {
         assert!(PrizeType::from_text("Mixed").requires_hardware_description());
         assert!(!PrizeType::from_text("cash").requires_hardware_description());
         assert_eq!(PrizeType::from_text("bragging rights"), PrizeType::Other);
+    }
+
+    #[test]
+    fn prize_type_normalizes_every_supported_source_spelling() {
+        let cases = [
+            ("hardware", PrizeType::Hardware),
+            (" DEVICE ", PrizeType::Hardware),
+            ("Gpu", PrizeType::Hardware),
+            ("cash", PrizeType::Cash),
+            ("Money", PrizeType::Cash),
+            ("PRIZE_MONEY", PrizeType::Cash),
+            ("credits", PrizeType::Credits),
+            ("Credit", PrizeType::Credits),
+            ("CLOUD_CREDITS", PrizeType::Credits),
+            ("mixed", PrizeType::Mixed),
+            ("Combination", PrizeType::Mixed),
+            ("", PrizeType::Unknown),
+            ("unknown", PrizeType::Unknown),
+            ("None", PrizeType::Unknown),
+            ("bragging rights", PrizeType::Other),
+        ];
+
+        for (source, expected) in cases {
+            assert_eq!(PrizeType::from_text(source), expected, "source: {source:?}");
+        }
     }
 
     #[test]
