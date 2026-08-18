@@ -46,9 +46,11 @@ unit proofs live beside them in an adjacent `tests.rs`, for example
 The effect boundary follows the same convention: Unix process-tree, deadline,
 pipe-failure, and shared-output-budget proofs live in
 [`process/tests.rs`](../crates/sourcemender-cli/src/process/tests.rs).
-[`process.rs`](../crates/sourcemender-cli/src/process.rs) owns spawning and
-supervision, while [`process/capture.rs`](../crates/sourcemender-cli/src/process/capture.rs)
-owns the two pipe readers and their one atomic combined-byte budget.
+[`process.rs`](../crates/sourcemender-cli/src/process.rs) owns the small spawn
+orchestrator, [`process/supervision.rs`](../crates/sourcemender-cli/src/process/supervision.rs)
+owns deadlines, signals, and whole-tree termination, while
+[`process/capture.rs`](../crates/sourcemender-cli/src/process/capture.rs) owns
+the two pipe readers and their one atomic combined-byte budget.
 Cross-feature behavior is separated by question:
 [`validation.rs`](../crates/sourcemender-core/tests/validation.rs) exercises the
 domain gate, [`evidence.rs`](../crates/sourcemender-core/tests/evidence.rs)
