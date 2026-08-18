@@ -174,10 +174,10 @@ prefix in place, so constructing a prompt does not create one short-lived
 excerpt allocation per record.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
-matching without lowercase copies. It allocates a scrubbed view only when an
-editor asset route actually appears. Filesystem-token admission checks the
+matching without lowercase copies. It allocates a scrubbed view only when a
+project-artifact route actually appears. Filesystem-token admission checks the
 second Unicode scalar directly and scans home-path separators once rather than
-recounting a long rejected token. Canonical asset routes scan percent-encoded
+recounting a long rejected token. Canonical project-artifact routes scan percent-encoded
 path syntax in one pass, and invalid UTF-8 offsets at the URL-slug exemption
 fail closed. Validation retains at most 1,024
 diagnostics, with at most 32 unknown-field examples from one record, so a small

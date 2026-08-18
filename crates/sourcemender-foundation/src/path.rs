@@ -120,10 +120,9 @@ impl<'de> Deserialize<'de> for ProjectRelativePath {
 mod tests {
     use super::*;
 
-    /// Regression: a lucide icon body tokenizes to fragments like `/></g>`,
-    /// which start with a slash and were read as an absolute path. That
-    /// rejected an entire project-state commit as "prohibited private data"
-    /// over an SVG glyph.
+    /// An inline report icon contains fragments like `/></g>`. They start with
+    /// a slash but remain markup, not host paths that should reject an evidence
+    /// artifact as private.
     #[test]
     fn svg_markup_is_not_a_private_path() {
         let body = "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\
@@ -134,36 +133,31 @@ mod tests {
         );
     }
 
-    /// Regression: a chart title reads "~$950B Announced at the Summit". The
-    /// tilde means "approximately", but it was classified as a home directory
-    /// and rejected the whole project-state commit as private data.
+    /// Approximation markers in report prose are not home-directory paths.
     #[test]
     fn tilde_as_approximately_is_not_a_home_path() {
-        assert!(!contains_private_path("~$950B Announced at the Summit"));
-        assert!(!contains_private_path("~40 members"));
-        assert!(!contains_private_path("cost ~2x"));
+        assert!(!contains_private_path("~500 records inspected"));
+        assert!(!contains_private_path("~40 public sources"));
+        assert!(!contains_private_path("latency ~2x baseline"));
         // A real home path still is one.
         assert!(contains_private_path("~/secrets/key.pem"));
-        assert!(contains_private_path("~operator/deck.md"));
+        assert!(contains_private_path("~operator/evidence.json"));
     }
 
-    /// Regression: an `annotated_callout` line of code contains `//` as a
-    /// comment marker. That token starts with a slash and was classified as an
-    /// absolute path, rejecting the whole project-state commit as private data.
+    /// Comment markers and prose separators are not absolute paths.
     #[test]
     fn comment_markers_and_bare_separators_are_not_paths() {
         assert!(!contains_private_path(
-            "alliance.signatories = 40   // missing: OpenAI, Anthropic, Google"
+            "records.accepted = 40   // bounded by the selected contract"
         ));
         assert!(!contains_private_path("a / b"));
         assert!(!contains_private_path("///"));
         assert!(!contains_private_path("rate = total // count"));
     }
 
-    /// Regression: an authored JSX code slide ends elements with bare closing
-    /// tags. Splitting `…</svg>;` on `;` yields the token `</svg>`, and the
-    /// old order trimmed the angle brackets first, so the markup exemption saw
-    /// `/svg` and rejected the whole deck-source commit as a private path.
+    /// Inline JSX in a self-contained report may end with bare closing tags.
+    /// Splitting `…</svg>;` on `;` yields `</svg>`, whose leading slash still
+    /// belongs to markup rather than an absolute host path.
     #[test]
     fn jsx_closing_tags_are_not_private_paths() {
         for value in [
@@ -184,13 +178,13 @@ mod tests {
     fn real_paths_are_still_rejected_alongside_markup() {
         assert!(contains_private_path("/etc/passwd"));
         assert!(contains_private_path("~/secrets/key.pem"));
-        assert!(contains_private_path("file:///home/operator/deck.md"));
-        assert!(contains_private_path("C:\\Users\\me\\deck.md"));
+        assert!(contains_private_path("file:///home/operator/evidence.json"));
+        assert!(contains_private_path("C:\\Users\\me\\evidence.json"));
         // A path smuggled next to markup is still caught: only the bracketed
         // token is exempt, not the whole string.
         assert!(contains_private_path("<svg/> /home/operator/private.key"));
         // UNC paths still carry a location and must stay rejected.
-        assert!(contains_private_path("//server/share/deck.md"));
+        assert!(contains_private_path("//server/share/evidence.json"));
     }
 
     #[test]
@@ -322,13 +316,13 @@ mod tests {
     }
 
     #[test]
-    fn canonical_project_asset_routes_are_not_private_paths() {
-        // The exact shape an editor-authored hook reel stores, both whole and
-        // as the caller's `=`-split token, plus the deck line it appears on.
+    fn canonical_project_artifact_routes_are_not_private_paths() {
+        // The exact shape the report viewer stores, both whole and as the
+        // caller's `=`-split token, plus an indented manifest entry.
         for value in [
-            "/api/projects/2026_08_05_0222__sourcemender_bright_data_alert/file?path=media/h3/line-runs-clean.mp4",
-            "/api/projects/demo/file?path=media/h3/a.mp4",
-            "          - /api/projects/2026_08_05_0222__sourcemender_bright_data_alert/file?path=media/h3/gear-rots.mp4",
+            "/api/projects/2026_08_17__sourcemender_demo/file?path=evidence/live/verification.json",
+            "/api/projects/demo/file?path=evidence/run/receipt.json",
+            "          - /api/projects/2026_08_17__sourcemender_demo/file?path=evidence/live/report.html",
             "/api/projects/demo-project.v2/file",
         ] {
             assert!(!contains_private_path(value), "refused {value}");
@@ -345,18 +339,18 @@ mod tests {
             "/api/projects/demo/file?path=../../etc/passwd",
             "/api/projects/demo/file?path=%2e%2e%2fetc%2fpasswd",
             "/api/projects/demo/file?path=%2E%2E/etc/passwd",
-            "/api/projects/demo/file?path=media%2Fh3%2F..%2F..%2Fetc",
+            "/api/projects/demo/file?path=evidence%2Frun%2F..%2F..%2Fetc",
             // absolute or home-relative values
             "/api/projects/demo/file?path=/etc/passwd",
             "/api/projects/demo/file?path=~/.ssh/id_rsa",
             // a second query, and a backslash
-            "/api/projects/demo/file?path=media/a.mp4?path=/etc/passwd",
-            "/api/projects/demo/file?path=media\\h3\\a.mp4",
+            "/api/projects/demo/file?path=evidence/run/receipt.json?path=/etc/passwd",
+            "/api/projects/demo/file?path=evidence\\run\\receipt.json",
             // scheme smuggled through the route
             "/api/projects/demo/file?path=file:///etc/shadow",
             // wrong endpoint, and an unsafe project id
             "/api/projects/demo/../../etc/passwd",
-            "/api/projects//file?path=media/a.mp4",
+            "/api/projects//file?path=evidence/run/receipt.json",
             // ordinary host locations are unaffected by the exception
             "/etc/passwd",
             "/home/operator/private.json",

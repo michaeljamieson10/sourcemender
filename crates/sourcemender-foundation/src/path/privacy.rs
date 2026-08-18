@@ -34,12 +34,12 @@ pub fn secret_prefix_is_inside_url(value: &str, start: usize) -> bool {
     !path_before_match.contains(['?', '#'])
 }
 
-/// Blank every complete, valid canonical asset route so the classifier never
-/// sees it. Routes that fail validation are left in place and are classified
-/// like any other text, so an attempt to smuggle a location through the route
-/// shape is refused rather than skipped. Text with no route is borrowed so a
-/// large ordinary payload pays no copy merely for passing this scan.
-fn scrub_canonical_asset_routes(value: &str) -> Cow<'_, str> {
+/// Blank every complete, valid project-artifact route before path scanning.
+///
+/// Routes that fail validation stay in place, so an attempt to smuggle a host
+/// location through the route shape is refused rather than skipped. Text with
+/// no route is borrowed, avoiding a copy for ordinary payloads.
+fn scrub_project_artifact_routes(value: &str) -> Cow<'_, str> {
     const PREFIX: &str = "/api/projects/";
     if !value.contains(PREFIX) {
         return Cow::Borrowed(value);
@@ -73,7 +73,7 @@ fn scrub_canonical_asset_routes(value: &str) -> Cow<'_, str> {
             })
             .unwrap_or(tail.len());
         let (route, remainder) = tail.split_at(end);
-        if is_canonical_project_asset_route(route) {
+        if is_canonical_project_artifact_route(route) {
             out.push(' ');
         } else {
             out.push_str(route);
@@ -84,7 +84,7 @@ fn scrub_canonical_asset_routes(value: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-/// Is this the editor's canonical project asset route?
+/// Is this a canonical report-viewer route to a project artifact?
 ///
 /// The shape is `/api/projects/<project-id>/file?path=<project-relative>`. It
 /// names a checked-in project and an endpoint, never a host location: there is
@@ -103,7 +103,7 @@ fn scrub_canonical_asset_routes(value: &str) -> Cow<'_, str> {
 /// Always called on a whole route, never on a fragment: the scrubber above
 /// isolates the complete run before validating, so the query value is examined
 /// here rather than escaping as a separate token.
-fn is_canonical_project_asset_route(candidate: &str) -> bool {
+fn is_canonical_project_artifact_route(candidate: &str) -> bool {
     let Some(rest) = candidate.strip_prefix("/api/projects/") else {
         return false;
     };
@@ -166,7 +166,7 @@ pub fn contains_private_path(value: &str) -> bool {
     if has_unambiguous_private_path_marker(value) {
         return true;
     }
-    // Remove complete, fully validated editor asset routes before tokenizing.
+    // Remove complete, fully validated project-artifact routes before tokenizing.
     // Doing it here rather than per token is what makes the exception safe: the
     // tokenizer splits on `=`, so a route's query value would otherwise arrive
     // as a separate token that no longer starts with a separator and would be
@@ -174,7 +174,7 @@ pub fn contains_private_path(value: &str) -> bool {
     // would pass unseen. Validating the whole route in one piece, and blanking
     // only what validated, means anything that fails validation stays in the
     // text and is classified by the ordinary rules below.
-    let scrubbed = scrub_canonical_asset_routes(value);
+    let scrubbed = scrub_project_artifact_routes(value);
     scrubbed
         .split(is_path_token_delimiter)
         .filter(|candidate| !candidate.is_empty())
@@ -206,7 +206,7 @@ fn is_path_token_delimiter(character: char) -> bool {
 
 /// Classify one whitespace/punctuation-bounded token.
 fn is_private_path_candidate(candidate: &str) -> bool {
-    // Markup is not a filesystem path. An SVG icon body tokenizes to
+    // Markup is not a filesystem path. An inline report icon tokenizes to
     // fragments like `/></g>`, which begin with a slash and would otherwise
     // read as an absolute path. This runs before punctuation trimming so a
     // closing tag such as `</svg>` cannot become `/svg`.

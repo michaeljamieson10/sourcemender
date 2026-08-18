@@ -28,7 +28,8 @@ pub const SCHEMA_VERSION: &str = "sourcemender.research-opportunity.v1";
 ///
 /// `file:`, `data:`, and `javascript:` are the interesting exclusions: a
 /// collector that starts emitting them is either misconfigured or being fed
-/// hostile markup, and either way the record must not reach a renderer.
+/// hostile markup, and either way the record must not reach a downstream
+/// consumer.
 pub const ALLOWED_URL_SCHEMES: [&str; 2] = ["https", "http"];
 
 /// Maximum Unicode scalar values accepted in an opportunity title.
