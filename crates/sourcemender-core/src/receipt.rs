@@ -403,6 +403,9 @@ impl RunReceipt {
         if self.started_at > self.completed_at {
             return Some("receipt completion time predates the start of the run");
         }
+        if !crate::opportunity::source_origin_is_canonical(&self.source_origin) {
+            return Some("receipt source origin is not the canonical public projection");
+        }
         if let Some(problem) = self
             .initial_validation
             .as_ref()
@@ -574,14 +577,14 @@ impl RunReceipt {
     /// error if the encoded receipt contains a secret-shaped token or private
     /// filesystem path.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
-        if let Some(problem) = self.shape_problem() {
-            return Err(ReceiptError::InvalidShape(problem.to_owned()));
-        }
         let bytes = serde_json::to_vec_pretty(self)
             .map_err(|error| ReceiptError::Encoding(error.to_string()))?;
         serde_json::from_slice::<Self>(&bytes)
             .map_err(|error| ReceiptError::InvalidShape(error.to_string()))?;
         Self::verify_privacy(&bytes)?;
+        if let Some(problem) = self.shape_problem() {
+            return Err(ReceiptError::InvalidShape(problem.to_owned()));
+        }
         Ok(bytes)
     }
 
@@ -1051,6 +1054,13 @@ mod tests {
         impossible_state.final_state = RunState::ValidationFailed;
         assert!(matches!(
             impossible_state.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut noncanonical_origin = healed_receipt();
+        noncanonical_origin.source_origin = "example.com/one/two".to_owned();
+        assert!(matches!(
+            noncanonical_origin.to_canonical_json().unwrap_err(),
             ReceiptError::InvalidShape(_)
         ));
 

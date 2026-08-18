@@ -104,6 +104,13 @@ fn verify_request_lineage(
             request.verify_url.fingerprint().short(16),
         ));
     }
+    if request.verify_url.display_origin() != receipt.source_origin {
+        return Err(RequestMismatch::new(
+            "the heal request source does not match the receipt's displayed origin",
+            receipt.source_origin.clone(),
+            request.verify_url.display_origin(),
+        ));
+    }
     if !request
         .failing_fields
         .iter()

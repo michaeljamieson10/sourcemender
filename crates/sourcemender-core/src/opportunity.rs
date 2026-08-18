@@ -16,7 +16,7 @@ mod persistence;
 mod url;
 
 pub use date::{CalendarDate, DateParseError};
-pub(crate) use url::deserialize_source_origin;
+pub(crate) use url::{deserialize_source_origin, source_origin_is_canonical};
 pub use url::{SourceUrl, UrlProblem};
 
 pub(crate) use date::parse_timestamp;

@@ -1288,6 +1288,25 @@ mod tests {
     }
 
     #[test]
+    fn the_displayed_source_origin_must_match_the_bound_request_url() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.source_origin = "example.com/a-different-source".to_owned();
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ReceiptSchema),
+            CheckStatus::Passed
+        );
+        assert_eq!(
+            status_of(&report, CheckId::HealRequestFingerprint),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
     fn coordinated_receipt_and_request_edits_cannot_rewrite_the_rejection() {
         let mut fixture = fixture();
         let mut request: HealRequest = serde_json::from_slice(&fixture.heal_request).unwrap();
