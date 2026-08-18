@@ -335,6 +335,10 @@ mod tests {
         empty["sources"] = json!([]);
         assert!(serde_json::from_value::<DiscoveryReport>(empty).is_err());
 
+        let mut future_schema = baseline.clone();
+        future_schema["schema_version"] = json!("sourcemender.research-discovery.v2");
+        assert!(serde_json::from_value::<DiscoveryReport>(future_schema).is_err());
+
         let mut oversized = baseline.clone();
         let source = baseline["sources"][0].clone();
         let mut sources = Vec::new();

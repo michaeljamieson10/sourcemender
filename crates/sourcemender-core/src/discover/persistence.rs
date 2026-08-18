@@ -9,8 +9,8 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 
 use super::{
-    bounded_text, compare_sources, DiscoveredSource, DiscoveryReport, MAX_DISCOVERED_SOURCES,
-    MAX_SNIPPET_CHARS,
+    bounded_text, compare_sources, DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION,
+    MAX_DISCOVERED_SOURCES, MAX_SNIPPET_CHARS,
 };
 use crate::opportunity::MAX_TITLE_CHARS;
 
@@ -37,6 +37,12 @@ impl<'de> Deserialize<'de> for DiscoveryReport {
         use serde::de::Error as _;
 
         let unchecked = UncheckedDiscoveryReport::deserialize(deserializer)?;
+        if unchecked.schema_version != DISCOVERY_SCHEMA_VERSION {
+            return Err(D::Error::custom(format_args!(
+                "unsupported discovery schema {:?}",
+                unchecked.schema_version
+            )));
+        }
         if !has_unique_origins(&unchecked.sources) {
             return Err(D::Error::custom(
                 "persisted discovery sources contain a duplicate origin",

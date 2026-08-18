@@ -505,6 +505,10 @@ mod tests {
         outer["unverified_extra"] = json!(true);
         assert!(serde_json::from_value::<ResearchAnalysis>(outer).is_err());
 
+        let mut future_schema = serde_json::to_value(&analysis).unwrap();
+        future_schema["schema_version"] = json!("sourcemender.research-analysis.v2");
+        assert!(serde_json::from_value::<ResearchAnalysis>(future_schema).is_err());
+
         let mut nested = serde_json::to_value(&analysis).unwrap();
         nested["ranked"][0]["unverified_extra"] = json!(true);
         assert!(serde_json::from_value::<ResearchAnalysis>(nested).is_err());

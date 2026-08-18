@@ -7,8 +7,8 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use super::{
     admit_metadata, admit_prose_text, admit_ranked_title, RankedOpportunity, ResearchAnalysis,
-    MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS, MAX_NARRATION_CHARS,
-    MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
+    ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
+    MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
 
 #[derive(Deserialize)]
@@ -38,6 +38,12 @@ impl<'de> Deserialize<'de> for ResearchAnalysis {
         use serde::de::Error as _;
 
         let unchecked = UncheckedAnalysis::deserialize(deserializer)?;
+        if unchecked.schema_version != ANALYSIS_SCHEMA_VERSION {
+            return Err(D::Error::custom(format_args!(
+                "unsupported analysis schema {:?}",
+                unchecked.schema_version
+            )));
+        }
         if !is_canonically_ranked(&unchecked.ranked) {
             return Err(D::Error::custom(
                 "analysis ranking is not in canonical score/title order",

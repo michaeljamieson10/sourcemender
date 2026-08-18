@@ -48,9 +48,11 @@ contains its hostile-input admission, while the parent module owns domain
 behavior. Shared identities—contract ids, public source origins, and model
 provenance—are admitted by one domain rule and reused by journals, repair
 requests, analyses, and receipts instead of being reinterpreted at each file.
-Accepted-document and receipt encoding perform read-back admission before
-writing, so values constructed through the public API cannot create artifacts
-that replay would later refuse.
+Every versioned reader names the exact schema it understands; a closed envelope
+does not silently reinterpret a future version.
+Receipt encoding performs read-back admission before writing, so a value
+constructed through the public API cannot create an artifact that replay would
+later refuse.
 
 The Bright Data boundary is intentionally readable as four small policies:
 `input.rs` admits values that are safe to place in argv, `operation.rs`
