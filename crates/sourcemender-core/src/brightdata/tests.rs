@@ -519,6 +519,15 @@ fn heal_status_recognises_the_documented_approval_gate() {
         HealStatus::from_wire("  QuEuEd  "),
         HealStatus::Other("queued".to_owned())
     );
+
+    for (status, canonical) in [
+        (HealStatus::AwaitingApproval, "awaiting_approval"),
+        (HealStatus::Done, "done"),
+        (HealStatus::Failed, "failed"),
+        (HealStatus::Other("queued".to_owned()), "queued"),
+    ] {
+        assert_eq!(status.as_str(), canonical);
+    }
 }
 
 fn sample_operations() -> Vec<ScraperOperation> {
