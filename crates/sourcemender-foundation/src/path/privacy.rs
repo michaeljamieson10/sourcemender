@@ -204,15 +204,15 @@ fn is_private_path_candidate(candidate: &str) -> bool {
     }
     let candidate =
         candidate.trim_matches(|character: char| matches!(character, '.' | ':' | '!' | '?'));
+    let second_character = candidate.chars().nth(1);
 
     // A standalone slash/tilde can be ordinary prose. A tilde is a home path
     // here only when a separator follows somewhere in the token; the username
     // form without a separator is handled immediately below.
-    let tilde_is_home =
-        !candidate.starts_with('~') || candidate.contains('/') || candidate.contains('\\');
+    let tilde_is_home = !candidate.starts_with('~') || candidate.contains(['/', '\\']);
     if (candidate.starts_with('/') || candidate.starts_with('~'))
         && tilde_is_home
-        && candidate.chars().count() > 1
+        && second_character.is_some()
         // A run of separators alone names nothing. `//` is a source-code
         // comment marker; a real location has an alphanumeric character after
         // the leading separator, so `/etc/passwd` and `//server/share` remain.
@@ -225,12 +225,10 @@ fn is_private_path_candidate(candidate: &str) -> bool {
     }
 
     // Editorial prose like "~$250B" or "~40%" is an approximation tilde.
-    if candidate.starts_with('~') && candidate.chars().count() > 1 {
-        let next = candidate.chars().nth(1);
-        if matches!(next, Some(next) if next == '/' || next == '\\' || next.is_ascii_alphabetic() || next == '_' || next == '-')
-        {
-            return true;
-        }
+    if candidate.starts_with('~')
+        && matches!(second_character, Some(next) if next == '/' || next == '\\' || next.is_ascii_alphabetic() || next == '_' || next == '-')
+    {
+        return true;
     }
 
     let bytes = candidate.as_bytes();

@@ -95,7 +95,9 @@ and no second JSON tree is parsed.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an
-editor asset route actually appears. Validation retains at most 1,024
+editor asset route actually appears. Filesystem-token admission checks the
+second Unicode scalar directly and scans home-path separators once rather than
+recounting a long rejected token. Validation retains at most 1,024
 diagnostics, with at most 32 unknown-field examples from one record, so a small
 malformed entry cannot amplify into an unbounded report. Unknown field names
 are normalized from borrowed map keys straight into their 128-character
