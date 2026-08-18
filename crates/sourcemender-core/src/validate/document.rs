@@ -7,6 +7,26 @@ use super::{payload, validate_records, PayloadIdentity, ValidationOutcome, Valid
 use super::{ValidationStatus, MAX_PAYLOAD_BYTES, REPORT_SCHEMA_VERSION};
 use crate::contract::ExtractionContract;
 use crate::issue::{IssueCode, ValidationIssue};
+use crate::text::strings_are_unique;
+
+/// Closed field vocabulary for the persisted research-document envelope.
+///
+/// Keeping these names together makes the durable schema reviewable in one
+/// place. Individual admission steps reuse the same constants, so adding a
+/// field requires an explicit envelope-policy change rather than only a new
+/// lookup elsewhere in the function.
+const SCHEMA_VERSION_FIELD: &str = "schema_version";
+const CONTRACT_ID_FIELD: &str = "contract_id";
+const COLLECTED_AT_FIELD: &str = "collected_at";
+const RECORDS_FIELD: &str = "records";
+const DOCUMENT_ENVELOPE_FIELDS: [&str; 4] = [
+    SCHEMA_VERSION_FIELD,
+    CONTRACT_ID_FIELD,
+    COLLECTED_AT_FIELD,
+    RECORDS_FIELD,
+];
+
+const _: () = assert!(strings_are_unique(&DOCUMENT_ENVELOPE_FIELDS));
 
 /// Re-validate an already-persisted document.
 ///
@@ -109,19 +129,17 @@ fn admit_document_envelope(
         ));
         return None;
     };
-    if object.keys().any(|key| {
-        !matches!(
-            key.as_str(),
-            "schema_version" | "contract_id" | "collected_at" | "records"
-        )
-    }) {
+    if object
+        .keys()
+        .any(|key| !DOCUMENT_ENVELOPE_FIELDS.contains(&key.as_str()))
+    {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "document has unknown top-level members",
         ));
         return None;
     }
-    match object.get("schema_version").and_then(Value::as_str) {
+    match object.get(SCHEMA_VERSION_FIELD).and_then(Value::as_str) {
         None => {
             issues.push(ValidationIssue::new(
                 IssueCode::ResearchSchemaVersionMissing,
@@ -141,7 +159,7 @@ fn admit_document_envelope(
         }
         Some(_) => {}
     }
-    match object.get("contract_id").and_then(Value::as_str) {
+    match object.get(CONTRACT_ID_FIELD).and_then(Value::as_str) {
         Some(contract_id) if contract_id == contract.contract_id => {}
         Some(contract_id) => {
             issues.push(ValidationIssue::new(
@@ -161,7 +179,7 @@ fn admit_document_envelope(
             return None;
         }
     }
-    let Some(collected_at) = object.get("collected_at").and_then(Value::as_str) else {
+    let Some(collected_at) = object.get(COLLECTED_AT_FIELD).and_then(Value::as_str) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "document has no collected_at timestamp",
@@ -176,7 +194,7 @@ fn admit_document_envelope(
         return None;
     };
     Some(AdmittedDocumentEnvelope {
-        records: object.remove("records").unwrap_or(Value::Null),
+        records: object.remove(RECORDS_FIELD).unwrap_or(Value::Null),
         collected_at,
     })
 }
