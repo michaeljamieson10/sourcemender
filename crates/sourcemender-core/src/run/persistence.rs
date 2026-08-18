@@ -22,6 +22,7 @@ use super::{
 struct UncheckedRunJournal {
     schema_version: String,
     run_id: RunId,
+    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     contract_id: String,
     collector_id: Option<CollectorId>,
     source_url_fingerprint: Fingerprint,

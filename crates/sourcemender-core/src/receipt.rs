@@ -72,7 +72,7 @@ pub struct ValidationSummary {
     /// Pass/fail result of the deterministic gate.
     pub status: ValidationStatus,
     /// Extraction contract used for the verdict.
-    #[serde(deserialize_with = "persistence::deserialize_contract_id")]
+    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     pub contract_id: String,
     /// Number of records observed in the payload.
     pub record_count: usize,

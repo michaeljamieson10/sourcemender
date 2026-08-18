@@ -9,13 +9,17 @@
 use serde::{Deserialize, Serialize};
 
 mod field;
+mod persistence;
 
 pub use field::FieldName;
+pub(crate) use persistence::deserialize_contract_id;
 
 /// What a collector must deliver for a run to be accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ExtractionContract {
     /// Stable id recorded in receipts, e.g. `opportunity-baseline`.
+    #[serde(deserialize_with = "persistence::deserialize_contract_id")]
     pub contract_id: String,
     /// Human label for the demo view.
     pub label: String,
@@ -153,6 +157,23 @@ mod tests {
         assert!(ExtractionContract::by_id("opportunity-baseline").is_some());
         assert!(ExtractionContract::by_id("opportunity-hardware-grade").is_some());
         assert!(ExtractionContract::by_id("whatever-i-typed").is_none());
+    }
+
+    #[test]
+    fn persisted_contracts_use_the_shared_bounded_identity_rule() {
+        let baseline = serde_json::to_value(ExtractionContract::baseline()).unwrap();
+
+        let mut blank = baseline.clone();
+        blank["contract_id"] = serde_json::json!("   ");
+        assert!(serde_json::from_value::<ExtractionContract>(blank).is_err());
+
+        let mut oversized = baseline.clone();
+        oversized["contract_id"] = serde_json::json!("x".repeat(129));
+        assert!(serde_json::from_value::<ExtractionContract>(oversized).is_err());
+
+        let mut unknown_member = baseline;
+        unknown_member["future_policy"] = serde_json::json!(true);
+        assert!(serde_json::from_value::<ExtractionContract>(unknown_member).is_err());
     }
 
     #[test]

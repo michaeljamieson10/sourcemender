@@ -7,14 +7,11 @@ use serde::Deserialize;
 use sourcemender_foundation::UtcTimestamp;
 
 use crate::brightdata::{BoundedPrompt, CollectorId};
-use crate::contract::FieldName;
+use crate::contract::{deserialize_contract_id, FieldName};
 use crate::issue::IssueCode;
 use crate::opportunity::SourceUrl;
-use crate::text::bounded_single_line;
 
 use super::HealRequest;
-
-const MAX_CONTRACT_ID_CHARS: usize = 128;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,23 +44,6 @@ impl<'de> Deserialize<'de> for HealRequest {
             requested_at: unchecked.requested_at,
         })
     }
-}
-
-fn deserialize_contract_id<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use serde::de::Error as _;
-
-    let contract_id = String::deserialize(deserializer)?;
-    if contract_id.trim().is_empty()
-        || bounded_single_line(&contract_id, MAX_CONTRACT_ID_CHARS, "") != contract_id
-    {
-        return Err(D::Error::custom(
-            "heal request contract id must be one bounded printable line",
-        ));
-    }
-    Ok(contract_id)
 }
 
 fn deserialize_failing_fields<'de, D>(deserializer: D) -> Result<Vec<FieldName>, D::Error>

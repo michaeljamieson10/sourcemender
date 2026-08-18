@@ -20,25 +20,6 @@ use super::ArtifactRef;
 pub(super) const MAX_RECEIPT_ARTIFACTS: usize = 64;
 const MAX_ARTIFACT_KIND_CHARS: usize = 64;
 const MAX_ARTIFACT_PATH_CHARS: usize = 512;
-const MAX_CONTRACT_ID_CHARS: usize = 128;
-
-pub(super) fn deserialize_contract_id<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use serde::de::Error as _;
-
-    let contract_id = String::deserialize(deserializer)?;
-    if contract_id.trim().is_empty()
-        || bounded_single_line(&contract_id, MAX_CONTRACT_ID_CHARS, "") != contract_id
-    {
-        return Err(D::Error::custom(
-            "validation-summary contract id must be one bounded printable line",
-        ));
-    }
-    Ok(contract_id)
-}
-
 pub(super) fn deserialize_issue_codes<'de, D>(deserializer: D) -> Result<Vec<IssueCode>, D::Error>
 where
     D: serde::Deserializer<'de>,
