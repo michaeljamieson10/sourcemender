@@ -176,53 +176,11 @@ impl RunJournal {
 
     /// Replay the append-only portion through the lifecycle graph.
     fn replay_history(&self) -> Result<ReplayedHistory, RunError> {
-        let mut previous_state = RunState::Prepared;
-        let mut previous_at = self.created_at;
-        let mut previous_fingerprint = None;
-        let mut requested_rounds = 0_u32;
-        let mut collector_ran = false;
+        let mut replay = ReplayCursor::prepared(self.created_at);
         for (index, event) in self.events.iter().enumerate() {
-            if usize::try_from(event.sequence).ok() != Some(index) {
-                return Err(Self::invalid_journal(
-                    "event sequence numbers are not contiguous",
-                ));
-            }
-            if !previous_state.allows(event.state) {
-                return Err(Self::invalid_journal(
-                    "event history contains an illegal state transition",
-                ));
-            }
-            if event.at < previous_at {
-                return Err(Self::invalid_journal("event timestamps move backward"));
-            }
-            if event.state.requires_event_identity() && event.fingerprint.is_none() {
-                return Err(Self::invalid_journal(
-                    "a content-bearing event is missing its content identity",
-                ));
-            }
-            if event.state.continues_previous_identity()
-                && event.fingerprint != previous_fingerprint
-            {
-                return Err(Self::invalid_journal(
-                    "an event changes the content identity it is meant to continue",
-                ));
-            }
-            if event.state == RunState::HealRequested {
-                requested_rounds = requested_rounds
-                    .checked_add(1)
-                    .ok_or_else(|| Self::invalid_journal("repair-round count overflowed"))?;
-            }
-            collector_ran |= matches!(event.state, RunState::Collected | RunState::Recollected);
-            previous_state = event.state;
-            previous_at = event.at;
-            previous_fingerprint = event.fingerprint;
+            replay.admit(index, event)?;
         }
-        Ok(ReplayedHistory {
-            final_state: previous_state,
-            updated_at: previous_at,
-            heal_rounds: requested_rounds,
-            collector_ran,
-        })
+        Ok(replay.finish())
     }
 
     /// Check the content-bound state that exists only at the approval pause.
@@ -281,6 +239,78 @@ impl RunJournal {
 
     const fn invalid_journal(detail: &'static str) -> RunError {
         RunError::InvalidJournal { detail }
+    }
+}
+
+/// Mutable frontier reconstructed while admitting one journal event at a time.
+///
+/// Keeping the predecessor state, time, and identity together makes adjacency
+/// checks hard to separate when replay evolves with new lifecycle states.
+struct ReplayCursor {
+    state: RunState,
+    updated_at: UtcTimestamp,
+    fingerprint: Option<Fingerprint>,
+    heal_rounds: u32,
+    collector_ran: bool,
+}
+
+impl ReplayCursor {
+    const fn prepared(created_at: UtcTimestamp) -> Self {
+        Self {
+            state: RunState::Prepared,
+            updated_at: created_at,
+            fingerprint: None,
+            heal_rounds: 0,
+            collector_ran: false,
+        }
+    }
+
+    fn admit(&mut self, index: usize, event: &RunEvent) -> Result<(), RunError> {
+        if usize::try_from(event.sequence).ok() != Some(index) {
+            return Err(RunJournal::invalid_journal(
+                "event sequence numbers are not contiguous",
+            ));
+        }
+        if !self.state.allows(event.state) {
+            return Err(RunJournal::invalid_journal(
+                "event history contains an illegal state transition",
+            ));
+        }
+        if event.at < self.updated_at {
+            return Err(RunJournal::invalid_journal(
+                "event timestamps move backward",
+            ));
+        }
+        if event.state.requires_event_identity() && event.fingerprint.is_none() {
+            return Err(RunJournal::invalid_journal(
+                "a content-bearing event is missing its content identity",
+            ));
+        }
+        if event.state.continues_previous_identity() && event.fingerprint != self.fingerprint {
+            return Err(RunJournal::invalid_journal(
+                "an event changes the content identity it is meant to continue",
+            ));
+        }
+        if event.state == RunState::HealRequested {
+            self.heal_rounds = self
+                .heal_rounds
+                .checked_add(1)
+                .ok_or_else(|| RunJournal::invalid_journal("repair-round count overflowed"))?;
+        }
+        self.collector_ran |= matches!(event.state, RunState::Collected | RunState::Recollected);
+        self.state = event.state;
+        self.updated_at = event.at;
+        self.fingerprint = event.fingerprint;
+        Ok(())
+    }
+
+    const fn finish(self) -> ReplayedHistory {
+        ReplayedHistory {
+            final_state: self.state,
+            updated_at: self.updated_at,
+            heal_rounds: self.heal_rounds,
+            collector_ran: self.collector_ran,
+        }
     }
 }
 
