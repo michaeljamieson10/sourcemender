@@ -63,6 +63,22 @@ fn issue_fields_are_bounded_and_terminal_safe() {
 }
 
 #[test]
+fn issue_text_redacts_recognized_secrets_and_private_paths() {
+    let credential = format!("schema sk-live{} is unsupported", "X".repeat(20));
+    let issue = ValidationIssue::new(IssueCode::ResearchSchemaVersionInvalid, &credential);
+    assert!(!issue.detail.contains(&credential));
+    assert!(issue.detail.contains(REDACTION_PLACEHOLDER));
+
+    let issue = ValidationIssue::field(
+        IssueCode::ResearchSchemaDrift,
+        0,
+        "/home/operator/private-token",
+        "field is not part of the contract",
+    );
+    assert_eq!(issue.field.as_deref(), Some(REDACTION_PLACEHOLDER));
+}
+
+#[test]
 fn persisted_issues_reject_noncanonical_operator_text() {
     let issue = ValidationIssue::field(
         IssueCode::ResearchFieldMissing,
@@ -78,6 +94,20 @@ fn persisted_issues_reject_noncanonical_operator_text() {
     let mut multiline_detail = serde_json::to_value(issue).unwrap();
     multiline_detail["detail"] = serde_json::json!("forged\nsecond line");
     assert!(serde_json::from_value::<ValidationIssue>(multiline_detail).is_err());
+
+    let private_detail = serde_json::json!({
+        "code": "RESEARCH_NOT_JSON",
+        "detail": "worker used /home/operator/private-input.json"
+    });
+    assert!(serde_json::from_value::<ValidationIssue>(private_detail).is_err());
+
+    let secret_field = serde_json::json!({
+        "code": "RESEARCH_SCHEMA_DRIFT",
+        "record_index": 0,
+        "field": format!("sk-live{}", "X".repeat(20)),
+        "detail": "field is not part of the contract"
+    });
+    assert!(serde_json::from_value::<ValidationIssue>(secret_field).is_err());
 }
 
 #[test]

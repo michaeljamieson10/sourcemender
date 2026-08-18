@@ -5,7 +5,9 @@
 //! invalidates existing receipts, so treat them as append-only.
 
 use serde::{Deserialize, Serialize};
+use sourcemender_foundation::contains_private_path;
 
+use crate::brightdata::{secret_prefix_outside_url, REDACTION_PLACEHOLDER};
 use crate::text::{bounded_single_line, is_canonical_single_line};
 
 mod code;
@@ -30,7 +32,10 @@ pub struct ValidationIssue {
         deserialize_with = "deserialize_issue_field"
     )]
     pub field: Option<String>,
-    /// Redacted, bounded human detail. Never contains payload secrets.
+    /// Bounded, single-line human detail.
+    ///
+    /// Recognized credential shapes and private filesystem paths are redacted
+    /// before the text can enter a persisted report.
     #[serde(deserialize_with = "deserialize_issue_detail")]
     pub detail: String,
 }
@@ -99,13 +104,28 @@ impl ValidationIssue {
 const MAX_DETAIL_CHARS: usize = 240;
 const MAX_FIELD_CHARS: usize = 128;
 
-/// Bound the detail text so a hostile payload cannot inflate a report.
+/// Make diagnostic text safe and bounded before it can enter a report.
+///
+/// Validation details are usually fixed vocabulary, but envelope identifiers
+/// and unknown field names originate in hostile JSON. Keeping privacy handling
+/// here makes every constructor share the same persistence boundary.
+fn bounded_diagnostic(value: &str, max_chars: usize, fallback: &str) -> String {
+    if diagnostic_is_private(value) {
+        return REDACTION_PLACEHOLDER.to_owned();
+    }
+    bounded_single_line(value, max_chars, fallback)
+}
+
+fn diagnostic_is_private(value: &str) -> bool {
+    contains_private_path(value) || secret_prefix_outside_url(value).is_some()
+}
+
 fn bounded_detail(detail: &str) -> String {
-    bounded_single_line(detail, MAX_DETAIL_CHARS, "(no diagnostic detail)")
+    bounded_diagnostic(detail, MAX_DETAIL_CHARS, "(no diagnostic detail)")
 }
 
 fn bounded_field(field: &str) -> String {
-    bounded_single_line(field, MAX_FIELD_CHARS, "(unprintable field)")
+    bounded_diagnostic(field, MAX_FIELD_CHARS, "(unprintable field)")
 }
 
 fn deserialize_issue_field<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
@@ -115,10 +135,9 @@ where
     use serde::de::Error as _;
 
     let field = Option::<String>::deserialize(deserializer)?;
-    if field
-        .as_deref()
-        .is_some_and(|value| !is_canonical_single_line(value, MAX_FIELD_CHARS))
-    {
+    if field.as_deref().is_some_and(|value| {
+        !is_canonical_single_line(value, MAX_FIELD_CHARS) || diagnostic_is_private(value)
+    }) {
         return Err(D::Error::custom("validation issue field is not canonical"));
     }
     Ok(field)
@@ -131,7 +150,7 @@ where
     use serde::de::Error as _;
 
     let detail = String::deserialize(deserializer)?;
-    if !is_canonical_single_line(&detail, MAX_DETAIL_CHARS) {
+    if !is_canonical_single_line(&detail, MAX_DETAIL_CHARS) || diagnostic_is_private(&detail) {
         return Err(D::Error::custom("validation issue detail is not canonical"));
     }
     Ok(detail)

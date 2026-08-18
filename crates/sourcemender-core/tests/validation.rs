@@ -325,6 +325,36 @@ fn credential_detection_keeps_precedence_over_private_path_detection() {
     );
 }
 
+#[test]
+fn rejected_reports_do_not_echo_private_diagnostic_inputs() {
+    let credential = format!("sk-live{}", "X".repeat(20));
+    let mut record = complete_record();
+    record
+        .as_object_mut()
+        .unwrap()
+        .insert(credential.clone(), json!(true));
+    let mut contract = strict();
+    contract.allow_unknown_fields = false;
+
+    let report = validate_payload(&payload(&[record]), &contract, now()).report;
+    let encoded = serde_json::to_string(&report).unwrap();
+    assert!(!encoded.contains(&credential));
+
+    let mut document = serde_json::to_value(
+        validate_payload(&payload(&[complete_record()]), &strict(), now())
+            .document
+            .unwrap(),
+    )
+    .unwrap();
+    let private_path = "/home/operator/private/schema.json";
+    document["schema_version"] = json!(private_path);
+
+    let report =
+        validate_document_bytes(&serde_json::to_vec(&document).unwrap(), &strict(), now()).report;
+    let encoded = serde_json::to_string(&report).unwrap();
+    assert!(!encoded.contains(private_path));
+}
+
 // --- required fields -------------------------------------------------------
 
 #[test]

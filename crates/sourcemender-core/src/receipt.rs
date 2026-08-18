@@ -1,4 +1,4 @@
-//! The one signed summary that binds a whole run together.
+//! The one content-bound summary that ties a whole run together.
 //!
 //! A receipt is what makes "Bright Data healed the scraper and the data came
 //! back clean" checkable rather than merely claimed. It records the identities
@@ -98,7 +98,7 @@ pub struct AnalysisIdentity {
     /// Local model identifier reported by the analysis service.
     #[serde(deserialize_with = "crate::analysis::deserialize_model")]
     pub model: String,
-    /// Immutable revision, so the analysis is reproducible.
+    /// Model revision reported by the local service, when supplied.
     #[serde(
         skip_serializing_if = "Option::is_none",
         default,

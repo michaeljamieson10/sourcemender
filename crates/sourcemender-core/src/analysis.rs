@@ -64,7 +64,7 @@ pub struct ResearchAnalysis {
     pub schema_version: String,
     /// Model identifier reported by the local service.
     pub model: String,
-    /// Immutable model revision when the service supplied one.
+    /// Model revision reported by the local service, when supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_revision: Option<String>,
     /// Admitted entries ordered by descending score and then title.

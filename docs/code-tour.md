@@ -63,7 +63,10 @@ The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,
 `record/field.rs` parses each typed value, while `issue/code.rs` registers every
 stable machine-readable rejection identity and `issue.rs` attaches record and
-field context. `validate.rs` orchestrates that live-payload path and decides
+field context. That issue boundary also bounds operator text and redacts
+recognized credential or private-path shapes before a diagnostic can be
+persisted; deserialization applies the same rule during replay. `validate.rs`
+orchestrates that live-payload path and decides
 whether a canonical document may exist; `validate/document.rs` separately
 admits and re-validates a persisted document envelope.
 

@@ -27,7 +27,7 @@ impl ValidationStatus {
     }
 }
 
-/// The deterministic verdict, safe to persist verbatim.
+/// The bounded deterministic verdict emitted by the validation boundary.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ValidationReport {
     /// Version of the persisted validation-report shape.

@@ -16,7 +16,7 @@ not claim distributed production throughput.
 | Admitted discovery sources | 25 | `discover::MAX_DISCOVERED_SOURCES` | Admit the first 25 unique public origins, then canonicalize rank order |
 | Resumable source origin | Public URL ceiling, first path segment only | `run::persistence`, `opportunity::SourceUrl` | Refuse malformed or over-specific journals on resume |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |
-| Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Normalize and truncate before persistence |
+| Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Redact private shapes, normalize, and truncate before persistence |
 | Receipt diagnosis | 26 codes / 18 fields | `receipt::persistence` | Refuse unknown or duplicate vocabulary during replay |
 | Receipt metadata | 128-character schema/CLI version, 64-character commit, 2,048-character source origin | `receipt::persistence` | Refuse unbounded or noncanonical text on encode and replay |
 | Complete encoded receipt | 4 MiB | `receipt::persistence` bounded writer | Abort encoding before an invalid in-memory receipt can grow without limit |
