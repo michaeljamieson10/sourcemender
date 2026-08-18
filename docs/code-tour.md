@@ -90,7 +90,7 @@ quietly skipping it.
 
 | Change | Start here | Add before considering it complete |
 | --- | --- | --- |
-| New required field | `FieldName`, `ExtractionContract`, `validate_record` | Missing, wrong-type, bounds, and round-trip tests |
+| New required field | `FieldName`, `ExtractionContract`, `validate/record.rs`, `validate/record/field.rs` | Missing, wrong-type, bounds, and round-trip tests |
 | New contract profile | `ExtractionContract::catalog()` | Superset/compatibility test and bounded collector brief test |
 | New Bright Data operation | `ScraperOperation` | Mutation classification, timeout, exact argv, JSON-output, and injection tests |
 | New run phase | `RunState::allowed_next()` | Happy path, forbidden bypass, resume, and terminal-state tests |
