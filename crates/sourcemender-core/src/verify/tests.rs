@@ -470,6 +470,19 @@ fn persisted_reports_cannot_exceed_the_registered_check_budget() {
 }
 
 #[test]
+fn a_report_with_no_known_execution_mode_never_passes() {
+    let fixture = fixture();
+    let mut report = verify_run(&evidence(&fixture), &contract(), now());
+    assert!(report.passed());
+
+    report.mode = RunMode::Unknown;
+
+    assert!(!report.passed());
+    assert_eq!(report.counts().1, 1);
+    assert!(report.headline().contains("FAILED"));
+}
+
+#[test]
 fn a_receipt_with_the_wrong_schema_fails_its_named_check() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();

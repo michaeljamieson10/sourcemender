@@ -27,7 +27,8 @@ pub struct VerificationReport {
 }
 
 impl VerificationReport {
-    /// True when the complete current registry is present and nothing failed.
+    /// True when the report names a run and mode, carries the complete current
+    /// registry, and nothing failed.
     ///
     /// A persisted report can be truncated or edited independently of the
     /// evidence it summarizes. Requiring the schema and every registered check
@@ -77,6 +78,7 @@ impl VerificationReport {
 
     fn has_complete_registry(&self) -> bool {
         self.schema_version == VERIFICATION_SCHEMA_VERSION
+            && !matches!(self.mode, RunMode::Unknown)
             && crate::run::RunId::text_is_admissible(&self.run_id)
             && self
                 .checks
