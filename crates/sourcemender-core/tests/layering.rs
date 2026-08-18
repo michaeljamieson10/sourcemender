@@ -239,6 +239,24 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
 }
 
 #[test]
+fn persisted_replay_does_not_depend_on_live_response_parsers() {
+    let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+
+    for path in rust_sources_under(&core_dir.join("src")) {
+        if path.file_name().and_then(|name| name.to_str()) != Some("persistence.rs") {
+            continue;
+        }
+        let source = fs::read_to_string(&path).expect("persistence source must be readable");
+        let compact_source = compact_rust_source(&source);
+        assert!(
+            !compact_source.contains("::response"),
+            "{} makes persisted replay depend on a live response parser; move shared rules to the neutral domain module",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn reviewer_documentation_links_resolve_inside_the_checkout() {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = core_dir.join("../..");

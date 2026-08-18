@@ -46,6 +46,12 @@ the core source tree, including qualified `now` constructors reached through a
 type alias. Adding an effect-capable dependency or primitive
 therefore requires a visible trust-boundary review.
 
+Live response admission and persisted replay are also independent gates. They
+share neutral domain rules for canonical order, bounded identity, and other
+meaning, but a `persistence.rs` module may not call a live `response` parser.
+The layering tests enforce that direction so replay cannot quietly inherit the
+assumptions of the remote envelope that first produced an artifact.
+
 One ambient read is deliberately narrower than a product decision:
 `Redactor::from_env` may read the single documented Bright Data credential so
 it can mask that exact value in output. The value cannot authorize an operation
