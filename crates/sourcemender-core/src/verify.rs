@@ -266,7 +266,7 @@ fn verify_document(
         );
     }
 
-    let Some((payload, stored_validation, summary)) = document_source(evidence, receipt) else {
+    let Some(source) = document_source(evidence, receipt) else {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
             "the receipt records a document without the passing collection that produced it",
@@ -274,7 +274,7 @@ fn verify_document(
             "missing",
         );
     };
-    if summary.status != ValidationStatus::Passed {
+    if source.summary.status != ValidationStatus::Passed {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
             "the receipt records a document for a rejected collection",
@@ -282,15 +282,16 @@ fn verify_document(
             "failed",
         );
     }
-    if stored_validation.len() > MAX_VERIFICATION_METADATA_BYTES {
+    if source.stored_validation.len() > MAX_VERIFICATION_METADATA_BYTES {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
             "the document's stored validation report exceeds the bounded metadata limit",
             format!("at most {MAX_VERIFICATION_METADATA_BYTES} bytes"),
-            format!("{} bytes", stored_validation.len()),
+            format!("{} bytes", source.stored_validation.len()),
         );
     }
-    let Ok(recorded_validation) = serde_json::from_slice::<ValidationReport>(stored_validation)
+    let Ok(recorded_validation) =
+        serde_json::from_slice::<ValidationReport>(source.stored_validation)
     else {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
@@ -300,7 +301,7 @@ fn verify_document(
         );
     };
     let Some(reconstructed) =
-        validate_payload(payload, contract, recorded_validation.validated_at).document
+        validate_payload(source.payload, contract, recorded_validation.validated_at).document
     else {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
@@ -388,6 +389,13 @@ impl std::io::Write for CanonicalJsonComparator<'_> {
     }
 }
 
+/// The three same-round inputs needed to reconstruct an accepted document.
+struct DocumentSource<'a> {
+    payload: &'a [u8],
+    stored_validation: &'a [u8],
+    summary: &'a ValidationSummary,
+}
+
 /// Choose the collection that can legitimately produce the accepted document.
 ///
 /// A repaired run uses its final collection. A happy-path run has no final
@@ -396,15 +404,19 @@ impl std::io::Write for CanonicalJsonComparator<'_> {
 fn document_source<'a>(
     evidence: &'a RunEvidence<'a>,
     receipt: &'a RunReceipt,
-) -> Option<(&'a [u8], &'a [u8], &'a ValidationSummary)> {
+) -> Option<DocumentSource<'a>> {
     if let Some(summary) = receipt.final_validation.as_ref() {
-        return Some((evidence.collect_2?, evidence.validation_2?, summary));
+        return Some(DocumentSource {
+            payload: evidence.collect_2?,
+            stored_validation: evidence.validation_2?,
+            summary,
+        });
     }
-    Some((
-        evidence.collect_1?,
-        evidence.validation_1?,
-        receipt.initial_validation.as_ref()?,
-    ))
+    Some(DocumentSource {
+        payload: evidence.collect_1?,
+        stored_validation: evidence.validation_1?,
+        summary: receipt.initial_validation.as_ref()?,
+    })
 }
 
 #[cfg(test)]
