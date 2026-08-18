@@ -120,22 +120,21 @@ impl ExtractionContract {
     /// a limit the prose has to be written to fit, and a test can hold it to.
     #[must_use]
     pub fn collector_brief(&self) -> String {
-        let mut fields = String::new();
+        let mut brief = String::with_capacity(crate::brightdata::MAX_DESCRIPTION_CHARS);
+        brief.push_str("For each hackathon or developer competition listed on the page, extract: ");
         for (index, field) in self.required_fields.iter().enumerate() {
             if index > 0 {
-                fields.push_str("; ");
+                brief.push_str("; ");
             }
-            fields.push_str(field.as_str());
+            brief.push_str(field.as_str());
             if let Some(hint) = field.brief_hint() {
-                fields.push_str(" (");
-                fields.push_str(hint);
-                fields.push(')');
+                brief.push_str(" (");
+                brief.push_str(hint);
+                brief.push(')');
             }
         }
-        format!(
-            "For each hackathon or developer competition listed on the page, extract: {fields}. \
-             Return one object per event."
-        )
+        brief.push_str(". Return one object per event.");
+        brief
     }
 
     /// Fields this contract requires that another one does not.
