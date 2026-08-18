@@ -71,6 +71,32 @@ pub(super) fn extract_records(
     records_from_value(value, issues)
 }
 
+/// Admit a value whose exact serialized bytes have already crossed the outer
+/// document boundary.
+///
+/// Persisted-document validation needs the encoded form for the established
+/// byte-count, fingerprint, and privacy protocol, but it already owns the
+/// parsed `Value`. Reusing that value avoids building a second JSON tree while
+/// retaining the same checks the ordinary payload path applies after parsing.
+pub(super) fn extract_records_from_serialized_value(
+    value: Value,
+    encoded: &str,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<Vec<Map<String, Value>>> {
+    if encoded.len() > MAX_PAYLOAD_BYTES {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            format!(
+                "payload is {} bytes; the bounded limit is {MAX_PAYLOAD_BYTES}",
+                encoded.len()
+            ),
+        ));
+        return None;
+    }
+    scan_for_leaks(encoded, issues);
+    records_from_value(value, issues)
+}
+
 /// Interpret one parsed JSON value as collector records.
 fn records_from_value(
     value: Value,

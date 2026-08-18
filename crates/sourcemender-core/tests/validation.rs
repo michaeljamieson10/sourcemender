@@ -795,6 +795,24 @@ fn a_well_formed_persisted_document_revalidates() {
     assert_eq!(outcome.report.status, ValidationStatus::Passed);
 }
 
+#[test]
+fn document_revalidation_preserves_the_direct_records_protocol() {
+    let records = json!([complete_record()]);
+    let records_bytes = serde_json::to_vec(&records).unwrap();
+    let direct = validate_payload(&records_bytes, &strict(), now());
+    let document_bytes = serde_json::to_vec(&json!({
+        "schema_version": "sourcemender.research-opportunity.v1",
+        "contract_id": strict().contract_id,
+        "collected_at": "2026-08-17T12:00:00Z",
+        "records": records,
+    }))
+    .unwrap();
+    let persisted = validate_document_bytes(&document_bytes, &strict(), now());
+
+    assert_eq!(persisted.report, direct.report);
+    assert_eq!(persisted.document, direct.document);
+}
+
 // --- determinism -----------------------------------------------------------
 
 #[test]

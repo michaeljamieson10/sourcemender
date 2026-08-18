@@ -164,6 +164,18 @@ pub fn validate_payload(
     let fingerprint = Fingerprint::sha256(raw);
 
     let records = extract_records(raw, &mut issues);
+    validate_records(records, raw.len(), fingerprint, issues, contract, now)
+}
+
+/// Finish validation after the outer byte/value admission boundary.
+fn validate_records(
+    records: Option<Vec<serde_json::Map<String, Value>>>,
+    payload_bytes: usize,
+    payload_fingerprint: Fingerprint,
+    mut issues: Vec<ValidationIssue>,
+    contract: &ExtractionContract,
+    now: UtcTimestamp,
+) -> ValidationOutcome {
     let record_count = records.as_ref().map_or(0, Vec::len);
 
     // Carry each record's index in the *payload* alongside its normalized form.
@@ -204,8 +216,8 @@ pub fn validate_payload(
         contract_id: contract.contract_id.clone(),
         status,
         record_count,
-        payload_bytes: raw.len(),
-        payload_fingerprint: fingerprint,
+        payload_bytes,
+        payload_fingerprint,
         issues,
         validated_at: now,
     };
@@ -245,14 +257,14 @@ pub fn validate_document_bytes(
         document: None,
     };
 
-    let Ok(value) = serde_json::from_slice::<Value>(raw) else {
+    let Ok(mut value) = serde_json::from_slice::<Value>(raw) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchNotJson,
             "persisted document is not valid JSON",
         ));
         return failed(issues);
     };
-    let Some(object) = value.as_object() else {
+    let Some(object) = value.as_object_mut() else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "persisted document must be a JSON object",
@@ -279,15 +291,27 @@ pub fn validate_document_bytes(
         }
         Some(_) => {}
     }
-    let records = object.get("records").unwrap_or(&Value::Null);
-    let Ok(payload) = serde_json::to_vec(records) else {
+    let records_value = object.remove("records").unwrap_or(Value::Null);
+    let Ok(payload) = serde_json::to_string(&records_value) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "persisted records could not be normalized as JSON",
         ));
         return failed(issues);
     };
-    validate_payload(&payload, contract, now)
+    let payload_fingerprint = Fingerprint::sha256(payload.as_bytes());
+    let payload_bytes = payload.len();
+    let records =
+        payload::extract_records_from_serialized_value(records_value, &payload, &mut issues);
+    drop(payload);
+    validate_records(
+        records,
+        payload_bytes,
+        payload_fingerprint,
+        issues,
+        contract,
+        now,
+    )
 }
 
 fn check_record_count(
