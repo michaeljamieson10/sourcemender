@@ -8,6 +8,8 @@
 //! An LLM may rank, summarize, or explain records *after* this returns
 //! [`ValidationStatus::Passed`]. It may never decide whether extraction worked.
 
+#![deny(missing_docs)]
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -39,14 +41,18 @@ const CLOCK_SKEW_TOLERANCE_SECONDS: i64 = 300;
 /// on the controller.
 pub const MAX_PAYLOAD_BYTES: usize = 16 * 1024 * 1024;
 
+/// Binary admission result for one payload against one contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ValidationStatus {
+    /// No deterministic validation issue was found.
     Passed,
+    /// At least one deterministic validation issue was found.
     Failed,
 }
 
 impl ValidationStatus {
+    /// Whether this status admits the normalized document downstream.
     #[must_use]
     pub const fn passed(self) -> bool {
         matches!(self, Self::Passed)
@@ -56,13 +62,21 @@ impl ValidationStatus {
 /// The deterministic verdict, safe to persist verbatim.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ValidationReport {
+    /// Version of the persisted validation-report shape.
     pub schema_version: String,
+    /// Extraction contract used to judge the payload.
     pub contract_id: String,
+    /// Binary admission result derived from `issues`.
     pub status: ValidationStatus,
+    /// Number of records observed before per-record admission.
     pub record_count: usize,
+    /// Size of the exact raw payload in bytes.
     pub payload_bytes: usize,
+    /// SHA-256 identity of the exact raw payload.
     pub payload_fingerprint: Fingerprint,
+    /// Bounded deterministic reasons the payload was rejected.
     pub issues: Vec<ValidationIssue>,
+    /// Injected UTC instant used for freshness and date checks.
     pub validated_at: UtcTimestamp,
 }
 
@@ -122,6 +136,7 @@ impl ValidationReport {
 /// A verdict plus, when it passed, the normalized document.
 #[derive(Clone, Debug)]
 pub struct ValidationOutcome {
+    /// Persistable verdict for both passing and failing payloads.
     pub report: ValidationReport,
     /// Present only when `report.status` is [`ValidationStatus::Passed`].
     pub document: Option<ResearchDocument>,
