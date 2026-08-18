@@ -16,6 +16,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
+use crate::opportunity::MAX_TITLE_CHARS;
 use crate::text::{
     collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded, collapsed_char_count,
 };
@@ -227,11 +228,19 @@ fn parse_ranked_entry(
         .get("title")
         .and_then(serde_json::Value::as_str)
         .unwrap_or_default()
-        .trim()
-        .to_owned();
+        .trim();
     if title.is_empty() {
         return Err(AnalysisError::Blank { field: "title" });
     }
+    let actual = title.chars().count();
+    if actual > MAX_TITLE_CHARS {
+        return Err(AnalysisError::TooLong {
+            field: "title",
+            max: MAX_TITLE_CHARS,
+            actual,
+        });
+    }
+    let title = title.to_owned();
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
     if !normalized_titles.contains(&normalize_title(&title)) {
@@ -505,6 +514,26 @@ mod tests {
         assert_eq!(
             parse_analysis(&blank_why, &request(), "m", None, at()).unwrap_err(),
             AnalysisError::Blank { field: "why" }
+        );
+    }
+
+    #[test]
+    fn a_model_authored_title_cannot_exceed_the_record_schema_bound() {
+        let overlong = "x".repeat(MAX_TITLE_CHARS + 1);
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": overlong, "score": 50, "why": "x"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+
+        assert_eq!(
+            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::TooLong {
+                field: "title",
+                max: MAX_TITLE_CHARS,
+                actual: MAX_TITLE_CHARS + 1,
+            }
         );
     }
 

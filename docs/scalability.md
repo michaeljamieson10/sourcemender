@@ -22,9 +22,9 @@ not claim distributed production throughput.
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
 
 Strings, URLs, prompts, team sizes, prize values, discovery results, ranking
-entries, report cells, and evidence excerpts have separate field-level bounds.
-Those limits are domain controls rather than substitutes for the outer payload
-and process-output ceilings.
+entries and titles, report cells, and evidence excerpts have separate
+field-level bounds. Those limits are domain controls rather than substitutes
+for the outer payload and process-output ceilings.
 
 ## Cost of one validation
 
