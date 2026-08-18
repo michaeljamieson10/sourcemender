@@ -27,13 +27,15 @@ the selected contract.
 
 Bright Data is the adaptive effect layer, not a decorative API call:
 
-1. Scraper Studio creates the custom `c_*` collector.
-2. Bright Data runs it against the public source.
-3. When the deterministic contract rejects the result, SourceMender derives a
+1. Bright Data discovery ranks official public-page candidates against the
+   versioned research intent.
+2. Scraper Studio creates the custom `c_*` collector for the selected source.
+3. Bright Data runs it against that public source.
+4. When the deterministic contract rejects the result, SourceMender derives a
    bounded repair prompt from the failed field names and stable issue diagnosis
    and sends that prompt to Scraper Studio's heal flow.
-4. Bright Data returns a repair proposal.
-5. After explicit approval, Bright Data applies the repair and runs the same
+5. Bright Data returns a repair proposal.
+6. After explicit approval, Bright Data applies the repair and runs the same
    `c_*` Collector ID again; the downstream contract does not change.
 
 SourceMender supplies the trust boundary Bright Data deliberately cannot
