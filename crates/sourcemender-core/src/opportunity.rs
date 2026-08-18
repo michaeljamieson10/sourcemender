@@ -537,6 +537,10 @@ mod tests {
             date
         );
         assert_eq!(
+            serde_json::from_str::<CalendarDate>(r#""\u0032026-08-17""#).unwrap(),
+            date
+        );
+        assert_eq!(
             CalendarDate::parse("2026-02-30").unwrap_err().to_string(),
             "expected a valid YYYY-MM-DD calendar date"
         );

@@ -2,7 +2,7 @@
 
 use std::{fmt, str::FromStr};
 
-use serde::{Deserialize, Serialize};
+use serde::{de::Visitor, Deserialize, Serialize};
 use sourcemender_foundation::UtcTimestamp;
 use time::{format_description::well_known::Rfc3339, Date, Month, OffsetDateTime};
 
@@ -110,9 +110,25 @@ impl<'de> Deserialize<'de> for CalendarDate {
     where
         D: serde::Deserializer<'de>,
     {
-        use serde::de::Error as _;
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(|DateParseError| D::Error::custom("expected YYYY-MM-DD"))
+        deserializer.deserialize_str(CalendarDateVisitor)
+    }
+}
+
+/// Parse a date from borrowed canonical JSON when the decoder permits it.
+struct CalendarDateVisitor;
+
+impl Visitor<'_> for CalendarDateVisitor {
+    type Value = CalendarDate;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a string")
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        CalendarDate::parse(value).map_err(|DateParseError| E::custom("expected YYYY-MM-DD"))
     }
 }
 

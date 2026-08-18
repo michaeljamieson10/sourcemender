@@ -1,6 +1,6 @@
 use std::{fmt, str::FromStr};
 
-use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{de::Visitor, Deserialize, Deserializer, Serialize, Serializer};
 use time::{format_description::well_known::Rfc3339, OffsetDateTime, UtcOffset};
 
 use crate::FoundationError;
@@ -132,8 +132,25 @@ impl<'de> Deserialize<'de> for UtcTimestamp {
     where
         D: Deserializer<'de>,
     {
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(D::Error::custom)
+        deserializer.deserialize_str(UtcTimestampVisitor)
+    }
+}
+
+/// Parse a timestamp from borrowed canonical JSON when the decoder permits it.
+struct UtcTimestampVisitor;
+
+impl Visitor<'_> for UtcTimestampVisitor {
+    type Value = UtcTimestamp;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a string")
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        UtcTimestamp::parse(value).map_err(E::custom)
     }
 }
 
@@ -196,10 +213,13 @@ mod tests {
         let timestamp: UtcTimestamp = "2026-08-17T12:30:00.125Z".parse().unwrap();
         let encoded = serde_json::to_string(&timestamp).unwrap();
         let decoded: UtcTimestamp = serde_json::from_str(&encoded).unwrap();
+        let escaped: UtcTimestamp =
+            serde_json::from_str(r#""\u0032026-08-17T12:30:00.125Z""#).unwrap();
 
         assert_eq!(timestamp.to_string(), "2026-08-17T12:30:00.125Z");
         assert_eq!(encoded, r#""2026-08-17T12:30:00.125Z""#);
         assert_eq!(decoded, timestamp);
+        assert_eq!(escaped, timestamp);
         assert!(serde_json::from_str::<UtcTimestamp>(r#""2026-08-17""#).is_err());
     }
 

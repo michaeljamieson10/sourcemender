@@ -206,7 +206,9 @@ Canonical fingerprint display and Serde encoding write the 64 lowercase hex
 digits directly. Receipt and verifier JSON therefore do not allocate a
 stand-alone digest string for every fingerprint field they serialize.
 Canonical fingerprint replay likewise parses the decoder's borrowed string
-directly into its fixed 32-byte value.
+directly into its fixed 32-byte value. Typed UTC timestamps and calendar dates
+use the same borrowed replay path, so their fixed values do not require a
+temporary owned string either.
 
 Those choices keep transient memory proportional to the admitted payload and
 its bounded normalized result. A future streaming parser could lower the
