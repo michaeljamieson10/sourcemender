@@ -161,7 +161,7 @@ impl ScraperOperation {
     /// of the threat model.
     #[must_use]
     pub fn argv(&self) -> Vec<String> {
-        let mut args: Vec<String> = Vec::new();
+        let mut args = Vec::with_capacity(self.argv_len());
         match self {
             Self::Version => {
                 args.push("--version".to_owned());
@@ -245,6 +245,20 @@ impl ScraperOperation {
         // Machine-readable output is mandatory: Rust parses this, a human does
         // not read it.
         args.push("--json".to_owned());
+        debug_assert_eq!(args.len(), self.argv_len());
         args
+    }
+
+    /// Exact number of entries in this operation's closed argv shape.
+    const fn argv_len(&self) -> usize {
+        match self {
+            Self::Version => 1,
+            Self::Run { sync: false, .. } => 7,
+            Self::Run { sync: true, .. } => 8,
+            Self::Create { .. }
+            | Self::Heal { .. }
+            | Self::Approve { .. }
+            | Self::Discover { .. } => 9,
+        }
     }
 }
