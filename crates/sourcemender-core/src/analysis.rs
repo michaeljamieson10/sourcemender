@@ -420,6 +420,53 @@ mod tests {
     }
 
     #[test]
+    fn an_oversized_ranking_is_refused_before_entry_admission() {
+        let entry = json!({
+            "title": "Into the Scrape-Verse",
+            "score": 50,
+            "why": "x"
+        });
+        let raw = serde_json::to_vec(&json!({
+            "ranked": vec![entry; MAX_RANKED_ENTRIES + 1],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+
+        assert_eq!(
+            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::TooManyRanked {
+                actual: MAX_RANKED_ENTRIES + 1
+            }
+        );
+    }
+
+    #[test]
+    fn blank_model_authored_text_is_refused_at_its_field_boundary() {
+        let blank_title = serde_json::to_vec(&json!({
+            "ranked": [{"title": "  ", "score": 50, "why": "x"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+        assert_eq!(
+            parse_analysis(&blank_title, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::Blank { field: "title" }
+        );
+
+        let blank_why = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 50, "why": "\n\t"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+        assert_eq!(
+            parse_analysis(&blank_why, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::Blank { field: "why" }
+        );
+    }
+
+    #[test]
     fn an_out_of_range_score_is_refused() {
         let raw = serde_json::to_vec(&json!({
             "ranked": [{"title": "Into the Scrape-Verse", "score": 900, "why": "x"}],

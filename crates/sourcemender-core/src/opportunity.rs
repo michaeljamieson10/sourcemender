@@ -304,6 +304,13 @@ mod tests {
             SourceUrl::parse("not a url").unwrap_err(),
             UrlProblem::Malformed
         );
+        for value in ["ht*tp://example.com", "https:///event"] {
+            assert_eq!(
+                SourceUrl::parse(value).unwrap_err(),
+                UrlProblem::Malformed,
+                "admitted {value:?}"
+            );
+        }
     }
 
     #[test]
@@ -382,14 +389,21 @@ mod tests {
         let url = SourceUrl::parse("https://example.com/hackathons/x?token=abc123").unwrap();
         assert_eq!(url.display_origin(), "example.com/hackathons");
         assert!(!url.display_origin().contains("abc123"));
+
+        let origin_only = SourceUrl::parse("https://example.com?token=abc123").unwrap();
+        assert_eq!(origin_only.display_origin(), "example.com");
     }
 
     #[test]
     fn calendar_dates_round_trip() {
         let date = CalendarDate::parse("2026-08-17").unwrap();
         assert_eq!(date.to_iso(), "2026-08-17");
+        assert_eq!(date.as_date(), date.at_utc_midnight().date());
         assert!(CalendarDate::parse("17/08/2026").is_err());
         assert!(CalendarDate::parse("2026-13-01").is_err());
+        for value in ["202a-08-17", "2026-0x-17", "2026-08-xy"] {
+            assert!(CalendarDate::parse(value).is_err(), "admitted {value:?}");
+        }
     }
 
     #[test]
