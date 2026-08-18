@@ -1,6 +1,6 @@
 use std::{fmt, io::Read, io::Write, str::FromStr};
 
-use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{de::Visitor, Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 
 use crate::FoundationError;
@@ -212,8 +212,25 @@ impl<'de> Deserialize<'de> for Fingerprint {
     where
         D: Deserializer<'de>,
     {
-        let value = String::deserialize(deserializer)?;
-        Self::from_str(&value).map_err(D::Error::custom)
+        deserializer.deserialize_str(FingerprintVisitor)
+    }
+}
+
+/// Parse a digest from borrowed canonical JSON when the decoder permits it.
+struct FingerprintVisitor;
+
+impl Visitor<'_> for FingerprintVisitor {
+    type Value = Fingerprint;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a string")
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Fingerprint::from_str(value).map_err(E::custom)
     }
 }
 
@@ -348,8 +365,14 @@ mod tests {
         let fingerprint = Fingerprint::sha256(b"submission evidence");
         let encoded = serde_json::to_string(&fingerprint).unwrap();
         let decoded: Fingerprint = serde_json::from_str(&encoded).unwrap();
+        let canonical = fingerprint.to_string();
+        let escaped = format!("\"\\u{:04x}{}\"", canonical.as_bytes()[0], &canonical[1..]);
 
         assert_eq!(decoded, fingerprint);
+        assert_eq!(
+            serde_json::from_str::<Fingerprint>(&escaped).unwrap(),
+            fingerprint
+        );
         assert_eq!(encoded, format!(r#""{fingerprint}""#));
         assert!(serde_json::from_str::<Fingerprint>(r#""not-a-digest""#).is_err());
     }
