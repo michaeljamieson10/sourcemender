@@ -74,7 +74,11 @@ impl AnalysisRequest {
         })
     }
 
-    /// Stable identity of the request, for the receipt.
+    /// Stable identity of the exact prompt pair sent to the model.
+    ///
+    /// The local title allowlist and source-document fingerprint remain typed
+    /// validation context; they are not model input and do not enter this
+    /// established prompt protocol.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let prompt_parts: [&[u8]; 3] = [
