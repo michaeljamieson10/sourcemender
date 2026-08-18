@@ -155,6 +155,12 @@ fn validate_records(
 /// collector payload has no envelope identity to check, but a persisted
 /// `SourceMender` document must carry both the schema version this build
 /// understands and the contract the caller asked it to revalidate.
+///
+/// Before the envelope is readable, the rejection report identifies the exact
+/// document bytes it refused. After envelope admission, the report identifies
+/// the canonical `records` subtree, matching the payload identity used by live
+/// collection validation; `collected_at` remains document provenance rather
+/// than part of the collector payload.
 #[must_use]
 pub fn validate_document_bytes(
     raw: &[u8],
