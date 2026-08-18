@@ -494,6 +494,7 @@ fn every_typed_reader_rejects_the_wrong_json_kind() {
     record["announcement_date"] = json!([]);
     record["submission_deadline"] = json!(42);
     record["team_minimum"] = json!("one");
+    record["prize_type"] = json!({"kind": "hardware"});
     record["estimated_prize_value_usd"] = json!("5000");
     record["requirements_summary"] = json!({"text": "not a string"});
 
@@ -507,6 +508,7 @@ fn every_typed_reader_rejects_the_wrong_json_kind() {
             FieldName::EstimatedPrizeValueUsd,
             IssueCode::ResearchPrizeValueInvalid,
         ),
+        (FieldName::PrizeType, IssueCode::ResearchFieldType),
         (FieldName::RequirementsSummary, IssueCode::ResearchFieldType),
     ] {
         assert!(
@@ -517,6 +519,41 @@ fn every_typed_reader_rejects_the_wrong_json_kind() {
             "missing {code} for {field}"
         );
     }
+}
+
+#[test]
+fn a_required_prize_type_names_why_its_value_is_unusable() {
+    for (value, expected) in [
+        (json!("   "), IssueCode::ResearchFieldEmpty),
+        (json!("unknown"), IssueCode::ResearchFieldMissing),
+        (json!("bragging rights"), IssueCode::ResearchFieldType),
+        (json!(false), IssueCode::ResearchFieldType),
+    ] {
+        let mut record = complete_record();
+        record[FieldName::PrizeType.as_str()] = value;
+
+        let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+        assert!(
+            report.issues.iter().any(|issue| {
+                issue.code == expected
+                    && issue.field.as_deref() == Some(FieldName::PrizeType.as_str())
+            }),
+            "unusable prize_type was not reported as {expected}"
+        );
+    }
+
+    let mut optional_wrong_type = complete_record();
+    optional_wrong_type[FieldName::PrizeType.as_str()] = json!(false);
+    let baseline_report = validate_payload(
+        &payload(&[optional_wrong_type]),
+        &ExtractionContract::baseline(),
+        now(),
+    )
+    .report;
+    assert!(baseline_report.issues.iter().any(|issue| {
+        issue.code == IssueCode::ResearchFieldType
+            && issue.field.as_deref() == Some(FieldName::PrizeType.as_str())
+    }));
 }
 
 #[test]

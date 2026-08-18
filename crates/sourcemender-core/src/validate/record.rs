@@ -411,31 +411,61 @@ fn prize_type_field(
     issues: &mut Vec<ValidationIssue>,
 ) -> PrizeType {
     let field = FieldName::PrizeType;
-    let prize_type = record
-        .get(field.as_str())
-        .and_then(Value::as_str)
-        .map_or(PrizeType::Unknown, PrizeType::from_text);
-    if contract.requires(field) {
-        match prize_type {
-            PrizeType::Unknown => issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldMissing,
-                index,
-                field.as_str(),
-                "contract requires a recognised prize type",
-            )),
-            // `Other` means "a non-empty string we do not recognise". Letting it
-            // through would satisfy the required-field check and quietly switch
-            // off the hardware-description rule. The vocabulary is closed.
-            PrizeType::Other => issues.push(ValidationIssue::field(
+    let required = contract.requires(field);
+    match record.get(field.as_str()) {
+        None | Some(Value::Null) => {
+            if required {
+                issues.push(ValidationIssue::field(
+                    IssueCode::ResearchFieldMissing,
+                    index,
+                    field.as_str(),
+                    "contract requires a recognised prize type",
+                ));
+            }
+            PrizeType::Unknown
+        }
+        Some(Value::String(value)) => {
+            let prize_type = PrizeType::from_text(value);
+            if required {
+                match prize_type {
+                    PrizeType::Unknown if value.trim().is_empty() => {
+                        issues.push(ValidationIssue::field(
+                            IssueCode::ResearchFieldEmpty,
+                            index,
+                            field.as_str(),
+                            "field is present but blank",
+                        ));
+                    }
+                    PrizeType::Unknown => issues.push(ValidationIssue::field(
+                        IssueCode::ResearchFieldMissing,
+                        index,
+                        field.as_str(),
+                        "contract requires a recognised prize type",
+                    )),
+                    // `Other` means "a non-empty string we do not recognise".
+                    // Letting it through would satisfy the required-field check
+                    // and quietly switch off the hardware-description rule.
+                    PrizeType::Other => issues.push(ValidationIssue::field(
+                        IssueCode::ResearchFieldType,
+                        index,
+                        field.as_str(),
+                        "prize_type must be one of hardware, cash, credits, or mixed",
+                    )),
+                    _ => {}
+                }
+            }
+            prize_type
+        }
+        Some(other) => {
+            issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
                 index,
                 field.as_str(),
-                "prize_type must be one of hardware, cash, credits, or mixed",
-            )),
-            _ => {}
+                format!("expected a string, found {}", json_kind(other)),
+            ));
+            PrizeType::Unknown
         }
     }
-    prize_type
 }
 
 fn prize_value_field(
