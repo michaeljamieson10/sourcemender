@@ -109,22 +109,17 @@ fn stop_child(
     reason: StopReason,
 ) -> Result<std::process::ExitStatus, WorkerProcessError> {
     terminate_tree(child, TERMINATION_GRACE);
+    // Reap exactly once after every supervised stop. Error-producing paths
+    // intentionally keep their more specific primary diagnosis; an operator
+    // termination still reports the wait result as its process outcome.
+    let status = child.wait();
     match reason {
-        StopReason::CaptureFailed => {
-            let _ = child.wait();
-            Err(WorkerProcessError::Capture(std::io::Error::other(
-                "output capture stopped before the process exited",
-            )))
-        }
-        StopReason::OutputTooLarge(limit) => {
-            let _ = child.wait();
-            Err(WorkerProcessError::OutputTooLarge(limit))
-        }
-        StopReason::TimedOut(timeout) => {
-            let _ = child.wait();
-            Err(WorkerProcessError::TimedOut(timeout))
-        }
-        StopReason::TerminationRequested => child.wait().map_err(WorkerProcessError::Wait),
+        StopReason::CaptureFailed => Err(WorkerProcessError::Capture(std::io::Error::other(
+            "output capture stopped before the process exited",
+        ))),
+        StopReason::OutputTooLarge(limit) => Err(WorkerProcessError::OutputTooLarge(limit)),
+        StopReason::TimedOut(timeout) => Err(WorkerProcessError::TimedOut(timeout)),
+        StopReason::TerminationRequested => status.map_err(WorkerProcessError::Wait),
     }
 }
 
