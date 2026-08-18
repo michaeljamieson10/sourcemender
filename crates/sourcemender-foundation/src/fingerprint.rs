@@ -5,6 +5,9 @@ use sha2::{Digest, Sha256};
 
 use crate::FoundationError;
 
+/// Heap buffer used while hashing streams.
+const READER_BUFFER_BYTES: usize = 64 * 1024;
+
 /// An exact SHA-256 digest with deterministic lowercase hexadecimal encoding.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fingerprint([u8; 32]);
@@ -61,7 +64,7 @@ impl Fingerprint {
     /// Returns the reader's I/O error if any input chunk cannot be read.
     pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<Self> {
         let mut hasher = Sha256::new();
-        let mut buffer = vec![0_u8; 64 * 1024].into_boxed_slice();
+        let mut buffer = vec![0_u8; READER_BUFFER_BYTES].into_boxed_slice();
         loop {
             let read = reader.read(&mut buffer)?;
             if read == 0 {
@@ -198,7 +201,7 @@ mod tests {
 
     #[test]
     fn reader_hash_matches_in_memory_hash_across_buffer_boundaries() {
-        let bytes = vec![0x5a; 64 * 1024 + 17];
+        let bytes = vec![0x5a; READER_BUFFER_BYTES + 17];
 
         assert_eq!(
             Fingerprint::sha256_reader(Cursor::new(&bytes)).unwrap(),
