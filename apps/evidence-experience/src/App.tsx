@@ -40,6 +40,7 @@ import {
   type RunStageId,
   type SourceExcerpt,
 } from './data/run'
+import { DemoRun } from './demo'
 
 const PLAY_INTERVAL_MS = 4_600
 
@@ -92,6 +93,7 @@ function LiveBadge() {
 }
 
 const NAV_SECTIONS = [
+  { id: 'live-demo', label: 'Demo' },
   { id: 'repair-story', label: 'Story' },
   { id: 'field-diff', label: 'Fields' },
   { id: 'roles', label: 'Roles' },
@@ -202,7 +204,7 @@ function Hero({ onExplore }: { onExplore: () => void }) {
           </p>
           <div className="hero-actions">
             <button className="button button-primary" type="button" onClick={onExplore}>
-              Explore the repair <ArrowRight size={18} aria-hidden="true" />
+              Watch it repair <ArrowRight size={18} aria-hidden="true" />
             </button>
             <a className="button button-ghost" href="#field-diff">
               See exactly what changed
@@ -806,14 +808,15 @@ function EvidenceDrawer({
 
 const fieldLabel = (key: string) => fields.find((field) => field.key === key)?.label ?? key
 
-function FieldExplorer() {
+function FieldExplorer({
+  onEvidence,
+  onBrowseAll,
+}: {
+  onEvidence: (evidence: SourceExcerpt) => void
+  onBrowseAll: () => void
+}) {
   const [filter, setFilter] = useState<'repaired' | 'all'>('repaired')
-  const [excerptIndex, setExcerptIndex] = useState<number | null>(null)
   const shownFields = filter === 'repaired' ? fields.filter((field) => field.state === 'repaired') : fields
-  const openEvidence = useCallback((evidence: SourceExcerpt) => {
-    const index = evidenceRun.sourceEvidence.findIndex((item) => item.field === evidence.field)
-    setExcerptIndex(index === -1 ? 0 : index)
-  }, [])
   return (
     <section className="section section-tinted" id="field-diff" aria-labelledby="diff-title">
       <div className="wrap">
@@ -830,17 +833,16 @@ function FieldExplorer() {
         </div>
         <div className="field-table" aria-live="polite">
           <div className="field-table-head"><span>Field</span><span>Before</span><span /><span>Accepted result</span></div>
-          {shownFields.map((field) => <FieldRow key={field.key} field={field} onEvidence={openEvidence} />)}
+          {shownFields.map((field) => <FieldRow key={field.key} field={field} onEvidence={onEvidence} />)}
         </div>
         <div className="diff-summary">
           <span><CheckCircle2 /> Same contract before and after</span>
           <span><ShieldCheck /> 5 previously valid fields preserved</span>
-          <button type="button" className="diff-summary-link" onClick={() => setExcerptIndex(0)}>
+          <button type="button" className="diff-summary-link" onClick={onBrowseAll}>
             <Quote /> Browse all 6 source excerpts
           </button>
         </div>
       </div>
-      <EvidenceDrawer index={excerptIndex} onIndex={setExcerptIndex} onClose={() => setExcerptIndex(null)} />
     </section>
   )
 }
@@ -1029,8 +1031,17 @@ function Footer() {
 }
 
 export default function App() {
+  const [excerptIndex, setExcerptIndex] = useState<number | null>(null)
+  const openEvidence = useCallback((evidence: SourceExcerpt) => {
+    const index = evidenceRun.sourceEvidence.findIndex((item) => item.field === evidence.field)
+    setExcerptIndex(index === -1 ? 0 : index)
+  }, [])
+  const openExcerptByField = useCallback((fieldKey: string) => {
+    const index = evidenceRun.sourceEvidence.findIndex((item) => item.field === fieldKey)
+    setExcerptIndex(index === -1 ? 0 : index)
+  }, [])
   const explore = () => {
-    document.getElementById('repair-story')?.scrollIntoView({ behavior: motionBehavior(), block: 'start' })
+    document.getElementById('live-demo')?.scrollIntoView({ behavior: motionBehavior(), block: 'start' })
   }
   // A #stage-… deep link should land on the story, not the page top.
   useEffect(() => {
@@ -1040,15 +1051,17 @@ export default function App() {
   }, [])
   return (
     <>
-      <a className="skip-link" href="#repair-story">Skip to repair story</a>
+      <a className="skip-link" href="#live-demo">Skip to the live-run replay</a>
       <Header />
       <Hero onExplore={explore} />
+      <DemoRun onOpenExcerpt={openExcerptByField} />
       <RunStory />
-      <FieldExplorer />
+      <FieldExplorer onEvidence={openEvidence} onBrowseAll={() => setExcerptIndex(0)} />
       <Roles />
       <Verification />
       <ClaimLimits />
       <Footer />
+      <EvidenceDrawer index={excerptIndex} onIndex={setExcerptIndex} onClose={() => setExcerptIndex(null)} />
     </>
   )
 }
