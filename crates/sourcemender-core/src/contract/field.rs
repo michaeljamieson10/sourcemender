@@ -58,7 +58,11 @@ struct FieldSpec {
     brief_hint: Option<&'static str>,
 }
 
-const FIELD_SPECS: [FieldSpec; 18] = [
+// `ExtractedAt` remains the final declaration so an omitted metadata row is a
+// compile-time array-length failure rather than a mislabelled field at runtime.
+const FIELD_COUNT: usize = FieldName::ExtractedAt as usize + 1;
+
+const FIELD_SPECS: [FieldSpec; FIELD_COUNT] = [
     FieldSpec {
         field: FieldName::Title,
         wire_name: "title",
@@ -171,6 +175,16 @@ const FIELD_SPECS: [FieldSpec; 18] = [
         brief_hint: Some("RFC 3339 UTC"),
     },
 ];
+
+// `FieldName::spec` uses direct indexing on the validation hot path. Prove the
+// enum/registry relationship while compiling the crate.
+const _: () = {
+    let mut index = 0;
+    while index < FIELD_SPECS.len() {
+        assert!(FIELD_SPECS[index].field as usize == index);
+        index += 1;
+    }
+};
 
 const ALL_FIELDS: [FieldName; FIELD_SPECS.len()] = fields_from_specs();
 

@@ -76,7 +76,11 @@ struct IssueSpec {
 /// Rows follow the enum declaration order so the hot-path lookups stay a
 /// direct array access. The registry test protects both that order and the
 /// exact Serde spelling persisted in v1 receipts.
-const ISSUE_SPECS: [IssueSpec; 26] = [
+// `ResearchPrivatePath` remains the final declaration so an omitted diagnosis
+// row is a compile-time array-length failure rather than a wrong persisted code.
+const ISSUE_CODE_COUNT: usize = IssueCode::ResearchPrivatePath as usize + 1;
+
+const ISSUE_SPECS: [IssueSpec; ISSUE_CODE_COUNT] = [
     IssueSpec {
         code: IssueCode::ResearchEmptyResult,
         wire_name: "RESEARCH_EMPTY_RESULT",
@@ -208,6 +212,16 @@ const ISSUE_SPECS: [IssueSpec; 26] = [
         summary: "the payload contains a private filesystem path",
     },
 ];
+
+// `IssueCode::spec` is a direct lookup used throughout validation and
+// presentation. Keep its discriminants and registry rows identical by proof.
+const _: () = {
+    let mut index = 0;
+    while index < ISSUE_SPECS.len() {
+        assert!(ISSUE_SPECS[index].code as usize == index);
+        index += 1;
+    }
+};
 
 impl IssueCode {
     const fn spec(self) -> &'static IssueSpec {
