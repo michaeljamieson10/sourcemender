@@ -16,6 +16,8 @@ pub(crate) use persistence::{deserialize_contract_id, deserialize_field_names};
 
 const MIN_CONTRACT_RECORDS: usize = 1;
 pub(crate) const MAX_CONTRACT_RECORDS: usize = 500;
+const BASELINE_CONTRACT_ID: &str = "opportunity-baseline";
+const HARDWARE_GRADE_CONTRACT_ID: &str = "opportunity-hardware-grade";
 
 /// What a collector must deliver for a run to be accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -47,7 +49,7 @@ impl ExtractionContract {
     #[must_use]
     pub fn baseline() -> Self {
         Self {
-            contract_id: "opportunity-baseline".to_owned(),
+            contract_id: BASELINE_CONTRACT_ID.to_owned(),
             label: "Baseline — identity and provenance".to_owned(),
             required_fields: vec![
                 FieldName::Title,
@@ -71,7 +73,7 @@ impl ExtractionContract {
     #[must_use]
     pub fn hardware_grade() -> Self {
         Self {
-            contract_id: "opportunity-hardware-grade".to_owned(),
+            contract_id: HARDWARE_GRADE_CONTRACT_ID.to_owned(),
             label: "Hardware grade — prize, deadline, and source evidence required".to_owned(),
             required_fields: vec![
                 FieldName::Title,
@@ -94,9 +96,11 @@ impl ExtractionContract {
     /// Look up a contract by id. Unknown ids fail closed.
     #[must_use]
     pub fn by_id(contract_id: &str) -> Option<Self> {
-        Self::catalog()
-            .into_iter()
-            .find(|contract| contract.contract_id == contract_id)
+        match contract_id {
+            BASELINE_CONTRACT_ID => Some(Self::baseline()),
+            HARDWARE_GRADE_CONTRACT_ID => Some(Self::hardware_grade()),
+            _ => None,
+        }
     }
 
     /// Every contract profile shipped by this build.
@@ -157,8 +161,12 @@ mod tests {
 
     #[test]
     fn unknown_contract_ids_fail_closed() {
-        assert!(ExtractionContract::by_id("opportunity-baseline").is_some());
-        assert!(ExtractionContract::by_id("opportunity-hardware-grade").is_some());
+        for contract in ExtractionContract::catalog() {
+            assert_eq!(
+                ExtractionContract::by_id(&contract.contract_id),
+                Some(contract)
+            );
+        }
         assert!(ExtractionContract::by_id("whatever-i-typed").is_none());
     }
 
