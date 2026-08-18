@@ -157,7 +157,7 @@ receipt hash alone is not enough. `verify/repair.rs` proves the request →
 response → proposal → approval bindings. It also checks the request's contract,
 collector, source URL, failed fields, and issue codes against the original
 rejection, including the privacy-safe displayed origin and descriptive fields
-deliberately omitted from the legacy request fingerprint. Its timestamp must
+deliberately omitted from the v1 request fingerprint. Its timestamp must
 fall inside the recorded run, and the
 proposal must name that same collector and follow the request in time. The
 approval must then follow that proposal inside the same recorded run. The

@@ -162,7 +162,7 @@ where
         return Ok(value);
     }
 
-    // Keep the established field-specific diagnostics for malformed legacy
+    // Keep the established field-specific diagnostics for malformed persisted
     // text. Only the overwhelmingly common canonical replay skips allocating
     // a normalized duplicate.
     let admitted =

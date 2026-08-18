@@ -104,7 +104,7 @@ impl HealRequest {
     /// the prompt actually sent to Bright Data. Editing any of those in a stored
     /// request breaks this identity.
     ///
-    /// Three fields sit outside it for historical compatibility. `requested_at`
+    /// Three fields sit outside the v1 wire identity. `requested_at`
     /// stays situational, so retrying the same repair for the same failure keeps
     /// one identity across a resume. `issue_codes` restate the diagnosis carried
     /// by `failing_fields`. `verify_url` travels separately as `--url` context
@@ -351,21 +351,21 @@ mod tests {
         let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
             .unwrap()
             .unwrap();
-        let mut legacy_payload = format!(
+        let mut reference_payload = format!(
             "{}\n{}\n",
             request.collector_id.as_str(),
             request.contract_id
         );
         for field in &request.failing_fields {
-            legacy_payload.push_str(field.as_str());
-            legacy_payload.push(',');
+            reference_payload.push_str(field.as_str());
+            reference_payload.push(',');
         }
-        legacy_payload.push('\n');
-        legacy_payload.push_str(request.prompt.as_str());
+        reference_payload.push('\n');
+        reference_payload.push_str(request.prompt.as_str());
 
         assert_eq!(
             request.fingerprint(),
-            Fingerprint::sha256_namespaced("research-heal-request", legacy_payload)
+            Fingerprint::sha256_namespaced("research-heal-request", reference_payload)
         );
     }
 
@@ -442,7 +442,7 @@ mod tests {
             request_fingerprint: Fingerprint::sha256(b"request"),
             proposed_at: now(),
         };
-        let legacy_payload = format!(
+        let reference_payload = format!(
             "{}\n{}\n{}\n{}",
             proposal.collector_id.as_str(),
             proposal.status,
@@ -452,7 +452,7 @@ mod tests {
 
         assert_eq!(
             proposal.fingerprint(),
-            Fingerprint::sha256_namespaced("research-heal-proposal", legacy_payload)
+            Fingerprint::sha256_namespaced("research-heal-proposal", reference_payload)
         );
     }
 

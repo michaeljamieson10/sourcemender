@@ -68,7 +68,7 @@ impl HealProposal {
     /// must not silently apply to a different one produced later.
     ///
     /// Scope, stated exactly: the digest covers collector, status, request
-    /// fingerprint, and response fingerprint. Historical receipts leave the
+    /// fingerprint, and response fingerprint. The v1 receipt protocol leaves the
     /// operator hint and admission time outside this identity. Independent
     /// verification therefore re-derives `next_step` from the hashed response
     /// and checks `proposed_at` against the request, approval, and run clocks.

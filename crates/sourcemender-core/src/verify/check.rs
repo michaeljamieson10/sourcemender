@@ -8,7 +8,7 @@ use crate::text::{bounded_single_line, is_canonical_single_line};
 
 /// Maximum operator-facing explanation retained in one verification row.
 const MAX_CHECK_DETAIL_CHARS: usize = 512;
-/// Maximum historical or current title retained in one verification row.
+/// Maximum admitted title retained in one verification row.
 const MAX_CHECK_TITLE_CHARS: usize = 160;
 /// Maximum recorded or re-derived comparison value retained in one row.
 const MAX_CHECK_VALUE_CHARS: usize = 512;

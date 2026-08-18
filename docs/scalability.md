@@ -125,7 +125,7 @@ share the established normalizer for untrusted input. Its single-line policy
 checks the character ceiling, collapsed whitespace, and terminal-control safety
 in one pass.
 Canonical persisted prompts and ranked titles also retain their JSON-owned
-buffers; legacy whitespace-tolerant prompt and title admission remains
+buffers; the established whitespace-tolerant prompt and title admission remains
 unchanged for callers that need normalization.
 Persisted source excerpts check content and length together and stop scanning
 as soon as the 500-character citation ceiling has been exceeded. Newly
@@ -227,7 +227,7 @@ at the evidence boundary, so a report cannot persist request context that the
 operation adapter itself would have refused. Accepted query and intent buffers
 then move directly into the durable report, and candidate storage reserves no
 more than the 25-source review ceiling. Canonical query and intent replay is
-checked in place; malformed legacy text still takes the normalizing path so its
+checked in place; malformed persisted text still takes the normalizing path so its
 established field-specific diagnostic stays intact. ASCII-only run ids, scraper
 names, collector ids, and public URLs use their byte or character ceilings as
 scan limits rather than walking an arbitrarily long rejected value more than
@@ -268,7 +268,7 @@ both parts of the diagnosis.
 Canonical fingerprint display and Serde encoding write the 64 lowercase hex
 digits directly. Receipt and verifier JSON therefore do not allocate a
 stand-alone digest string for every fingerprint field they serialize. Proposal
-identities stream the request and response digests in that exact historical hex
+identities stream the request and response digests in that exact v1 hex
 protocol from one fixed 64-byte stack buffer instead of materializing either
 label or issuing one digest update per hex digit.
 Canonical fingerprint replay likewise parses the decoder's borrowed string

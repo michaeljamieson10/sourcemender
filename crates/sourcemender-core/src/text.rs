@@ -253,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn lowercase_collapse_matches_the_composed_legacy_operations() {
+    fn lowercase_collapse_matches_the_composed_operations() {
         for value in [
             "",
             "Already Normalized",

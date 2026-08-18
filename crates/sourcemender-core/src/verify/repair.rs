@@ -66,10 +66,10 @@ fn verify_heal_request(request: &Evidence<HealRequest>, receipt: &RunReceipt) ->
     }
 }
 
-/// Prove that fields outside the legacy request fingerprint still describe the
+/// Prove that fields outside the v1 request fingerprint still describe the
 /// rejection and source this receipt records.
 ///
-/// Widening the stable fingerprint would invalidate historical evidence. This
+/// Widening the stable fingerprint would invalidate v1 evidence. This
 /// explicit lineage check closes the same gap without changing that persisted
 /// identity format.
 fn verify_request_lineage(
@@ -230,9 +230,9 @@ fn verify_heal_response(
     }
 }
 
-/// Bind proposal text outside the legacy fingerprint to its hashed response.
+/// Bind proposal text outside the v1 fingerprint to its hashed response.
 ///
-/// Preserve the live adapter's historical projection exactly: any JSON root is
+/// Preserve the live adapter's established projection exactly: any JSON root is
 /// readable, a missing or non-string status becomes `"unknown"`, and a missing
 /// or non-string next step becomes `None`. This leniency grants no authority—the
 /// proposal must reproduce that projection and the response bytes must already

@@ -640,11 +640,11 @@ mod tests {
     }
 
     #[test]
-    fn proposal_hints_outside_the_legacy_fingerprint_still_bind_to_the_response() {
+    fn proposal_hints_outside_the_v1_fingerprint_still_bind_to_the_response() {
         let mut fixture = fixture();
         let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
         proposal.next_step = Some("apply a different change".to_owned());
-        // Historical compatibility keeps next_step outside proposal.fingerprint().
+        // The v1 wire identity keeps next_step outside proposal.fingerprint().
         // The response check must therefore bind it to the hashed envelope.
         fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
 
@@ -1382,7 +1382,7 @@ mod tests {
     }
 
     #[test]
-    fn request_fields_outside_the_legacy_fingerprint_still_verify() {
+    fn request_fields_outside_the_v1_fingerprint_still_verify() {
         let mut url_fixture = fixture();
         let mut request: HealRequest = serde_json::from_slice(&url_fixture.heal_request).unwrap();
         let stable_identity = request.fingerprint();

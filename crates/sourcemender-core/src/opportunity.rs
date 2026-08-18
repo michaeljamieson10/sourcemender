@@ -668,11 +668,11 @@ mod tests {
             .as_str()
             .trim_end_matches('/')
             .to_ascii_lowercase();
-        let legacy_payload = format!("{normalized_title}\n{url}");
+        let reference_payload = format!("{normalized_title}\n{url}");
 
         assert_eq!(
             opportunity.identity(),
-            Fingerprint::sha256_namespaced("research-opportunity", legacy_payload)
+            Fingerprint::sha256_namespaced("research-opportunity", reference_payload)
         );
     }
 

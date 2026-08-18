@@ -86,7 +86,7 @@ construction remain CLI responsibilities.
    The decision then names that proposal fingerprint; the proposal names both
    the request and Bright Data response fingerprints. Independent replay also
    re-derives the displayed proposal status and next-step hint from that exact
-   hashed response, covering presentation text outside the historical
+   hashed response, covering presentation text outside the v1
    fingerprint protocol.
 6. **Verification distrusts the receipt.** It re-hashes stored artifacts and
    replays both validator verdicts. Missing or unreadable evidence fails when

@@ -1101,7 +1101,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_receipts_receive_the_original_heal_budget() {
+    fn receipts_without_a_heal_budget_receive_the_v1_default() {
         let mut value = serde_json::to_value(healed_receipt()).unwrap();
         value.as_object_mut().unwrap().remove("max_heal_rounds");
 

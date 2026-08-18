@@ -75,7 +75,7 @@ struct IssueSpec {
 ///
 /// Rows follow the enum declaration order so the hot-path lookups stay a
 /// direct array access. The registry test protects both that order and the
-/// exact serde spelling persisted in historical receipts.
+/// exact Serde spelling persisted in v1 receipts.
 const ISSUE_SPECS: [IssueSpec; 26] = [
     IssueSpec {
         code: IssueCode::ResearchEmptyResult,

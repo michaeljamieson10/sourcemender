@@ -239,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn prompts_reuse_canonical_json_and_retain_legacy_normalization() {
+    fn prompts_reuse_canonical_json_and_retain_established_normalization() {
         let canonical: BoundedPrompt =
             serde_json::from_str(r#""recover the prize field""#).unwrap();
         let normalized: BoundedPrompt =

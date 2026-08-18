@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn request_fingerprints_retain_the_established_prompt_protocol() {
         let request = request();
-        let legacy_payload = format!("{}\n{}", request.system_prompt, request.user_prompt);
+        let reference_payload = format!("{}\n{}", request.system_prompt, request.user_prompt);
 
         assert_eq!(
             request.fingerprint().to_string(),
@@ -857,7 +857,7 @@ mod tests {
         );
         assert_eq!(
             request.fingerprint(),
-            Fingerprint::sha256_namespaced("research-analysis-request", legacy_payload)
+            Fingerprint::sha256_namespaced("research-analysis-request", reference_payload)
         );
     }
 }

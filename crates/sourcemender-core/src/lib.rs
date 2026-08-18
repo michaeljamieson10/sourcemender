@@ -100,9 +100,9 @@ mod heal;
 mod issue;
 mod opportunity;
 mod receipt;
-// The presentation surface predates the documented-API gate. Keep this legacy
-// exemption narrow so every other current and future public API is enforced at
-// the crate boundary while the report module is migrated independently.
+// The presentation-only surface has one focused documentation exemption. Keep
+// it narrow so every decision-bearing public API remains enforced at the crate
+// boundary.
 #[allow(missing_docs)]
 mod report;
 mod run;

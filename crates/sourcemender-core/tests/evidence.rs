@@ -1,4 +1,4 @@
-//! Compatibility checks over the immutable evidence shipped for review.
+//! Protocol checks over the immutable evidence shipped for review.
 
 use std::fs;
 use std::path::{Path, PathBuf};
