@@ -106,6 +106,11 @@ are normalized from borrowed map keys straight into their 128-character
 diagnostic cells. Streaming SHA-256 uses a heap buffer rather than placing 64
 KiB on every worker stack.
 
+Worker-output redaction also borrows the captured response until an exact
+registered secret actually matches. Clean output therefore enters the generic
+shape redactor without an otherwise redundant response-sized copy, and
+registering the same secret twice cannot multiply later scans.
+
 Text that is kept only as a bounded prefix—record fields, discovery titles,
 validation issue details, AI request excerpts, and model-authored prose—is
 whitespace-normalized directly into that bounded destination. Rejected record

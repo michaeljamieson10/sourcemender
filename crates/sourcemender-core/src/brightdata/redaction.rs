@@ -4,6 +4,8 @@
 //! matching catches common tokens that arrived inside third-party output and
 //! were never present in the local environment.
 
+use std::borrow::Cow;
+
 use sourcemender_foundation::secret_prefix_is_inside_url;
 
 use super::API_KEY_ENV;
@@ -34,7 +36,7 @@ impl Redactor {
     /// shred unrelated text without protecting anything.
     pub fn add_secret(&mut self, value: &str) {
         let trimmed = value.trim();
-        if trimmed.chars().count() >= 8 {
+        if trimmed.chars().count() >= 8 && !self.secrets.iter().any(|secret| secret == trimmed) {
             self.secrets.push(trimmed.to_owned());
         }
     }
@@ -42,13 +44,13 @@ impl Redactor {
     /// Redact registered values and recognized credential shapes from text.
     #[must_use]
     pub fn redact(&self, text: &str) -> String {
-        let mut output = text.to_owned();
+        let mut exact = Cow::Borrowed(text);
         for secret in &self.secrets {
-            if output.contains(secret.as_str()) {
-                output = output.replace(secret.as_str(), REDACTION_PLACEHOLDER);
+            if exact.contains(secret.as_str()) {
+                exact = Cow::Owned(exact.replace(secret.as_str(), REDACTION_PLACEHOLDER));
             }
         }
-        redact_generic_secrets(&output)
+        redact_generic_secrets(&exact)
     }
 
     /// Decode arbitrary worker bytes lossily, then apply the text redactor.
@@ -149,4 +151,19 @@ pub(crate) fn secret_prefix_outside_url(text: &str) -> Option<&'static str> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_secret_registration_is_idempotent() {
+        let mut redactor = Redactor::default();
+        redactor.add_secret("abcdefgh");
+        redactor.add_secret("  abcdefgh  ");
+
+        assert_eq!(redactor.secrets, ["abcdefgh"]);
+        assert_eq!(redactor.redact("value=abcdefgh"), "value=[redacted]");
+    }
 }
