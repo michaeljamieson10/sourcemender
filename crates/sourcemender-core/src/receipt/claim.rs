@@ -28,7 +28,9 @@ impl RunReceipt {
             && self.collector_id.is_some()
             && self.started_at <= self.completed_at
             && self.heal_rounds > 0
+            && self.heal_rounds <= super::MAX_RECEIPT_HEAL_ROUNDS
             && self.heal_rounds <= self.max_heal_rounds
+            && self.max_heal_rounds <= super::MAX_RECEIPT_HEAL_ROUNDS
             && self.heal_request_fingerprint.is_some()
             && self.has_consistent_approval()
             && self.validation_chain_proves_recovery()

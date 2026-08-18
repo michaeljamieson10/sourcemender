@@ -42,6 +42,7 @@ network, queue, or model decisions inside the deterministic core.
 | Journal event detail | 4,096 characters | `run::MAX_JOURNAL_EVENT_DETAIL_CHARS` | Refuse the transition or persisted event |
 | Receipt artifact references | 64 unique paths, 512 characters each | `receipt::persistence` | Refuse excess, overlong, or duplicate paths during replay |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
+| Repair chains represented per v1 receipt | 1 | `receipt::MAX_RECEIPT_HEAL_ROUNDS` | Refuse a larger recorded budget until a versioned sequence can prove every round |
 | Repair request lineage | Same contract, source, collector, and run-time window | `run::RunJournal::request_heal` | Refuse atomically before spending a round or starting remote work |
 | Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
@@ -344,7 +345,10 @@ transition, so missing or stale operator decisions are cheap, atomic refusals.
    proposal fingerprint.
 5. Re-run the same deterministic verifier after artifacts are fetched from
    remote storage.
-6. Add load tests around the existing payload, output, event, timeout, and heal
+6. Before raising the repair budget, version the receipt and evidence input
+   from singleton repair fields to a bounded ordered sequence, then replay every
+   request → proposal → decision → result chain.
+7. Add load tests around the existing payload, output, event, timeout, and heal
    budgets before raising any bound.
 
 Nothing in that path gives a queue, database, model, or scraper permission to

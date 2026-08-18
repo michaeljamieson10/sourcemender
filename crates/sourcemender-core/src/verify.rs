@@ -200,6 +200,14 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
 }
 
 fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
+    if receipt.max_heal_rounds > crate::receipt::MAX_RECEIPT_HEAL_ROUNDS {
+        return VerificationCheck::failed(
+            CheckId::HealRoundBudget,
+            "the receipt budget exceeds the repair lineage its schema can represent",
+            format!("at most {} round", crate::receipt::MAX_RECEIPT_HEAL_ROUNDS),
+            format!("{} rounds", receipt.max_heal_rounds),
+        );
+    }
     if receipt.heal_rounds > receipt.max_heal_rounds {
         return VerificationCheck::failed(
             CheckId::HealRoundBudget,

@@ -7,7 +7,9 @@
 
 use crate::brightdata::ApprovalDecision;
 
-use super::{RunMode, RunReceipt, ValidationSummary, RECEIPT_SCHEMA_VERSION};
+use super::{
+    RunMode, RunReceipt, ValidationSummary, MAX_RECEIPT_HEAL_ROUNDS, RECEIPT_SCHEMA_VERSION,
+};
 
 /// Explain the first contradiction in one receipt.
 pub(super) fn problem(receipt: &RunReceipt) -> Option<&'static str> {
@@ -65,6 +67,9 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
     let has_result = receipt.final_validation.is_some();
     let claims_repair = has_request || has_proposal || has_approval || has_result;
 
+    if receipt.max_heal_rounds > MAX_RECEIPT_HEAL_ROUNDS {
+        return Some("receipt v1 cannot represent more than one repair chain");
+    }
     if receipt.heal_rounds > receipt.max_heal_rounds {
         return Some("receipt repair count exceeds its recorded budget");
     }

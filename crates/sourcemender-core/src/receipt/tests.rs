@@ -198,6 +198,12 @@ fn a_receipt_only_claims_a_live_heal_for_a_complete_consistent_chain() {
     over_budget.heal_rounds = over_budget.max_heal_rounds + 1;
     assert!(!over_budget.proves_live_self_heal());
 
+    // V1 has one complete request/proposal/decision/result proof slot. A
+    // larger integer cannot stand in for evidence from an unrepresented round.
+    let mut unrepresented_round = receipt.clone();
+    unrepresented_round.max_heal_rounds = MAX_RECEIPT_HEAL_ROUNDS + 1;
+    assert!(!unrepresented_round.proves_live_self_heal());
+
     let mut not_accepted = receipt.clone();
     not_accepted.final_state = RunState::Validated;
     assert!(!not_accepted.proves_live_self_heal());
@@ -582,6 +588,17 @@ fn receipt_shape_admission_names_envelope_and_verdict_contradictions() {
 #[test]
 fn receipt_shape_admission_names_repair_chain_contradictions() {
     let baseline = healed_receipt();
+
+    let mut unrepresented_round = baseline.clone();
+    unrepresented_round.max_heal_rounds = MAX_RECEIPT_HEAL_ROUNDS + 1;
+    assert_shape_problem(
+        &unrepresented_round,
+        "receipt v1 cannot represent more than one repair chain",
+    );
+    assert!(matches!(
+        unrepresented_round.to_canonical_json(),
+        Err(ReceiptError::InvalidShape(_))
+    ));
 
     let mut over_budget = baseline.clone();
     over_budget.max_heal_rounds = 0;

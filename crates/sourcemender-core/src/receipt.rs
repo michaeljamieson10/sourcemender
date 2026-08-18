@@ -34,6 +34,18 @@ use crate::text::{is_lowercase_registry_key, strings_equal};
 pub const RECEIPT_SCHEMA_VERSION: &str = "sourcemender.research-receipt.v1";
 /// Absolute ceiling for one encoded receipt before it reaches disk.
 pub const MAX_RECEIPT_BYTES: usize = 4 * 1024 * 1024;
+/// Repair chains the v1 receipt can represent with complete artifact lineage.
+///
+/// The run journal can model a deliberately raised operating budget, but this
+/// receipt schema has one request/proposal/decision/result slot. A future
+/// multi-round receipt must version those singleton fields into a bounded
+/// ordered sequence before a larger value can become independently provable.
+pub const MAX_RECEIPT_HEAL_ROUNDS: u32 = 1;
+
+const _: () = assert!(
+    DEFAULT_MAX_HEAL_ROUNDS == MAX_RECEIPT_HEAL_ROUNDS,
+    "the default run budget must fit the current receipt proof shape"
+);
 
 /// Whether a run actually talked to Bright Data.
 ///

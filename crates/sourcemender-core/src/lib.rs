@@ -217,7 +217,7 @@ pub use analysis::{
 };
 pub use receipt::{
     AnalysisIdentity, ApprovalRecord, ArtifactRef, ReceiptError, RunDurations, RunMode, RunReceipt,
-    ValidationSummary, MAX_RECEIPT_BYTES, RECEIPT_SCHEMA_VERSION,
+    ValidationSummary, MAX_RECEIPT_BYTES, MAX_RECEIPT_HEAL_ROUNDS, RECEIPT_SCHEMA_VERSION,
 };
 pub use verify::{
     verify_run, CheckId, CheckStatus, RunEvidence, VerificationCheck, VerificationReport,
