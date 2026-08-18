@@ -14,7 +14,7 @@ pub enum CheckId {
     Collect1Fingerprint,
     /// Replaying initial validation reproduces the stored verdict.
     Validation1Determinism,
-    /// Repair request re-derives its recorded identity.
+    /// Repair request re-derives its identity and matches the rejection.
     HealRequestFingerprint,
     /// Stored Bright Data response matches the proposal's recorded identity.
     HealResponseFingerprint,
@@ -92,7 +92,9 @@ impl CheckId {
             Self::Validation1Determinism => {
                 "Re-validating the first payload reproduces the recorded rejection exactly"
             }
-            Self::HealRequestFingerprint => "The heal request re-derives its recorded fingerprint",
+            Self::HealRequestFingerprint => {
+                "The heal request matches the recorded rejection, collector, and source"
+            }
             Self::HealResponseFingerprint => {
                 "The proposal is anchored to the bytes Bright Data actually returned"
             }

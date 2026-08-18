@@ -104,12 +104,15 @@ receipt
 protocol at each verdict's recorded validation instant. That preserves the
 original freshness decision even when evidence is reviewed years later, while
 still requiring the complete deterministic report—schema, contract, counts,
-payload identity, and ordered diagnostics—to match. The document check then
-reconstructs the canonical document from that admitted payload; matching a
+payload identity, and ordered diagnostics—to match. Each receipt-sized verdict
+summary must also re-derive exactly from that full report. The document check
+then reconstructs the canonical document from the admitted payload; matching a
 receipt hash alone is not enough. `verify/repair.rs` proves the request →
-response → proposal → approval bindings. If the receipt claims an artifact but
-that artifact is missing or unreadable, verification fails rather than quietly
-skipping it.
+response → proposal → approval bindings. It also checks the request's contract,
+collector, source URL, failed fields, and issue codes against the original
+rejection, including descriptive fields deliberately omitted from the legacy
+request fingerprint. If the receipt claims an artifact but that artifact is
+missing or unreadable, verification fails rather than quietly skipping it.
 
 ## How to extend it without weakening it
 

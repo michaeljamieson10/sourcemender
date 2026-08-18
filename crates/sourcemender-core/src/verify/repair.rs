@@ -18,7 +18,7 @@ pub(super) fn verify_repair_chain(
     let approval: Evidence<ApprovalRecord> = Evidence::parse(evidence.approval);
 
     [
-        verify_heal_request(&request, receipt.heal_request_fingerprint),
+        verify_heal_request(&request, receipt),
         verify_heal_response(
             &proposal,
             evidence.heal_response,
@@ -30,23 +30,31 @@ pub(super) fn verify_repair_chain(
     ]
 }
 
-fn verify_heal_request(
-    request: &Evidence<HealRequest>,
-    recorded: Option<Fingerprint>,
-) -> VerificationCheck {
+fn verify_heal_request(request: &Evidence<HealRequest>, receipt: &RunReceipt) -> VerificationCheck {
+    let recorded = receipt.heal_request_fingerprint;
     match (request, recorded) {
         (Evidence::Present(request), Some(recorded)) => {
             let actual = request.fingerprint();
-            if actual == recorded {
-                VerificationCheck::passed(CheckId::HealRequestFingerprint, actual.short(16))
-            } else {
-                VerificationCheck::failed(
+            if actual != recorded {
+                return VerificationCheck::failed(
                     CheckId::HealRequestFingerprint,
                     "the stored heal request does not re-derive its recorded fingerprint",
                     recorded.short(16),
                     actual.short(16),
-                )
+                );
             }
+            if let Err(mismatch) = verify_request_lineage(request, receipt) {
+                return VerificationCheck::failed(
+                    CheckId::HealRequestFingerprint,
+                    mismatch.detail,
+                    mismatch.expected,
+                    mismatch.actual,
+                );
+            }
+            VerificationCheck::passed(
+                CheckId::HealRequestFingerprint,
+                format!("{}; bound to rejection and source", actual.short(16)),
+            )
         }
         (parsed, recorded) => parsed.unusable(
             CheckId::HealRequestFingerprint,
@@ -54,6 +62,105 @@ fn verify_heal_request(
             "this run requested no repair",
         ),
     }
+}
+
+/// Prove that fields outside the legacy request fingerprint still describe the
+/// rejection and source this receipt records.
+///
+/// Widening the stable fingerprint would invalidate historical evidence. This
+/// explicit lineage check closes the same gap without changing that persisted
+/// identity format.
+fn verify_request_lineage(
+    request: &HealRequest,
+    receipt: &RunReceipt,
+) -> Result<(), RequestMismatch> {
+    let summary = receipt
+        .initial_validation
+        .as_ref()
+        .filter(|summary| !summary.status.passed())
+        .ok_or_else(|| RequestMismatch::missing("a failed initial validation"))?;
+    if request.contract_id != receipt.contract_id {
+        return Err(RequestMismatch::new(
+            "the heal request names a different extraction contract",
+            receipt.contract_id.clone(),
+            request.contract_id.clone(),
+        ));
+    }
+    let Some(collector) = receipt.collector_id.as_ref() else {
+        return Err(RequestMismatch::missing("the receipt's collector identity"));
+    };
+    if request.collector_id != *collector {
+        return Err(RequestMismatch::new(
+            "the heal request names a different collector",
+            collector.as_str(),
+            request.collector_id.as_str(),
+        ));
+    }
+    if request.verify_url.fingerprint() != receipt.source_url_fingerprint {
+        return Err(RequestMismatch::new(
+            "the heal request verifies against a different source URL",
+            receipt.source_url_fingerprint.short(16),
+            request.verify_url.fingerprint().short(16),
+        ));
+    }
+    if !request
+        .failing_fields
+        .iter()
+        .map(|field| field.as_str())
+        .eq(summary.failing_fields.iter().map(String::as_str))
+    {
+        return Err(RequestMismatch::new(
+            "the heal request does not name the fields in the recorded rejection",
+            summary.failing_fields.join(", "),
+            request
+                .failing_fields
+                .iter()
+                .map(|field| field.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+        ));
+    }
+    if request.issue_codes != summary.issue_codes {
+        return Err(RequestMismatch::new(
+            "the heal request does not carry the recorded rejection codes",
+            issue_codes(&summary.issue_codes),
+            issue_codes(&request.issue_codes),
+        ));
+    }
+
+    Ok(())
+}
+
+struct RequestMismatch {
+    detail: &'static str,
+    expected: String,
+    actual: String,
+}
+
+impl RequestMismatch {
+    fn new(detail: &'static str, expected: impl Into<String>, actual: impl Into<String>) -> Self {
+        Self {
+            detail,
+            expected: expected.into(),
+            actual: actual.into(),
+        }
+    }
+
+    fn missing(expected: &'static str) -> Self {
+        Self::new(
+            "the receipt cannot establish what triggered the heal request",
+            expected,
+            "missing",
+        )
+    }
+}
+
+fn issue_codes(codes: &[crate::issue::IssueCode]) -> String {
+    codes
+        .iter()
+        .map(|code| code.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Anchor a parsed proposal to the exact envelope Bright Data returned.

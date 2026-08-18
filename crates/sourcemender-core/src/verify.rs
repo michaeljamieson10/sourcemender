@@ -448,7 +448,7 @@ mod tests {
                 .unwrap();
         let response = b"{\"status\":\"awaiting_approval\"}";
         let proposal = HealProposal {
-            collector_id: collector,
+            collector_id: collector.clone(),
             status: "awaiting_approval".to_owned(),
             next_step: None,
             response_fingerprint: Fingerprint::sha256(response),
@@ -471,6 +471,7 @@ mod tests {
         );
         journal.state = final_state;
         journal.heal_rounds = 1;
+        journal.collector_id = Some(collector);
         let mut receipt = RunReceipt::from_journal(&journal, RunMode::Fixture, BinarySource::Npx);
         receipt.initial_validation = Some(ValidationSummary::from_report(&report_1));
         receipt.final_validation = Some(ValidationSummary::from_report(&report_2));
@@ -954,6 +955,64 @@ mod tests {
         assert_eq!(
             status_of(&report, CheckId::HealProposalAnswersRequest),
             CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn request_fields_outside_the_legacy_fingerprint_still_verify() {
+        let mut url_fixture = fixture();
+        let mut request: HealRequest = serde_json::from_slice(&url_fixture.heal_request).unwrap();
+        let stable_identity = request.fingerprint();
+        request.verify_url = SourceUrl::parse("https://example.com/a-different-source").unwrap();
+        assert_eq!(request.fingerprint(), stable_identity);
+        url_fixture.heal_request = serde_json::to_vec(&request).unwrap();
+
+        let url_report = verify_run(&evidence(&url_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&url_report, CheckId::HealRequestFingerprint),
+            CheckStatus::Failed
+        );
+
+        let mut codes_fixture = fixture();
+        let mut request: HealRequest = serde_json::from_slice(&codes_fixture.heal_request).unwrap();
+        let stable_identity = request.fingerprint();
+        request.issue_codes.clear();
+        assert_eq!(request.fingerprint(), stable_identity);
+        codes_fixture.heal_request = serde_json::to_vec(&request).unwrap();
+
+        let codes_report = verify_run(&evidence(&codes_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&codes_report, CheckId::HealRequestFingerprint),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn coordinated_receipt_and_request_edits_cannot_rewrite_the_rejection() {
+        let mut fixture = fixture();
+        let mut request: HealRequest = serde_json::from_slice(&fixture.heal_request).unwrap();
+        request.issue_codes.clear();
+        fixture.heal_request = serde_json::to_vec(&request).unwrap();
+
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt
+            .initial_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .clear();
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealRequestFingerprint),
+            CheckStatus::Passed,
+            "the edited request and edited summary agree with each other"
+        );
+        assert_eq!(
+            status_of(&report, CheckId::Validation1Determinism),
+            CheckStatus::Failed,
+            "the full deterministic verdict remains the authority"
         );
     }
 

@@ -101,7 +101,7 @@ fn verify_collection(
         spec.determinism_id,
         payload.unwrap_or_default(),
         stored_validation,
-        true,
+        summary,
         contract,
     );
 
@@ -117,20 +117,16 @@ fn determinism_check(
     id: CheckId,
     payload: &[u8],
     stored: Option<&[u8]>,
-    claimed: bool,
+    summary: &ValidationSummary,
     contract: &ExtractionContract,
 ) -> VerificationCheck {
     let Some(stored) = stored else {
-        return if claimed {
-            VerificationCheck::failed(
-                id,
-                "the receipt records a verdict but the stored one is missing",
-                "a validation report",
-                "missing",
-            )
-        } else {
-            VerificationCheck::skipped(id, "no stored verdict to compare against")
-        };
+        return VerificationCheck::failed(
+            id,
+            "the receipt records a verdict but the stored one is missing",
+            "a validation report",
+            "missing",
+        );
     };
     let Ok(recorded) = serde_json::from_slice::<ValidationReport>(stored) else {
         return VerificationCheck::failed(
@@ -140,6 +136,15 @@ fn determinism_check(
             "unreadable",
         );
     };
+    let recorded_summary = ValidationSummary::from_report(&recorded);
+    if recorded_summary != *summary {
+        return VerificationCheck::failed(
+            id,
+            "the receipt's verdict summary differs from the stored validation report",
+            summary_identity(summary),
+            summary_identity(&recorded_summary),
+        );
+    }
     // Reproduce the original decision, not the wall clock at which somebody
     // happens to verify it. Freshness rules are time-sensitive, so using the
     // later verification instant would make honest evidence decay.
@@ -248,6 +253,14 @@ fn issue_identity(report: &ValidationReport) -> String {
 /// Compact identity for the complete deterministic report.
 fn report_identity(report: &ValidationReport) -> String {
     serde_json::to_vec(report).map_or_else(
+        |_| "not serializable".to_owned(),
+        |bytes| format!("sha256 {}", Fingerprint::sha256(bytes).short(16)),
+    )
+}
+
+/// Compact identity for the receipt-sized projection of a verdict.
+fn summary_identity(summary: &ValidationSummary) -> String {
+    serde_json::to_vec(summary).map_or_else(
         |_| "not serializable".to_owned(),
         |bytes| format!("sha256 {}", Fingerprint::sha256(bytes).short(16)),
     )
