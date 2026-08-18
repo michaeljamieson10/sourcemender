@@ -10,6 +10,7 @@
         clippy::unwrap_used
     )
 )]
+#![deny(missing_docs)]
 
 mod error;
 mod fingerprint;

@@ -10,13 +10,17 @@ use crate::FoundationError;
 pub struct Fingerprint([u8; 32]);
 
 impl Fingerprint {
+    /// Length of a SHA-256 digest in bytes.
     pub const BYTE_LEN: usize = 32;
+    /// Length of the canonical hexadecimal representation.
     pub const HEX_LEN: usize = 64;
 
+    /// Wrap an already computed 32-byte SHA-256 digest.
     pub const fn from_digest(digest: [u8; Self::BYTE_LEN]) -> Self {
         Self(digest)
     }
 
+    /// Hash an in-memory byte sequence with SHA-256.
     pub fn sha256(bytes: impl AsRef<[u8]>) -> Self {
         let digest: [u8; Self::BYTE_LEN] = Sha256::digest(bytes.as_ref()).into();
         Self(digest)
@@ -31,6 +35,7 @@ impl Fingerprint {
         Self(hasher.finalize().into())
     }
 
+    /// Hash all bytes from a reader without loading the whole input at once.
     pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<Self> {
         let mut hasher = Sha256::new();
         let mut buffer = [0_u8; 64 * 1024];
@@ -44,10 +49,12 @@ impl Fingerprint {
         Ok(Self(hasher.finalize().into()))
     }
 
+    /// Borrow the raw 32-byte digest.
     pub const fn as_bytes(&self) -> &[u8; Self::BYTE_LEN] {
         &self.0
     }
 
+    /// Encode the complete digest as lowercase hexadecimal.
     pub fn to_hex(self) -> String {
         const HEX: &[u8; 16] = b"0123456789abcdef";
         let mut output = String::with_capacity(Self::HEX_LEN);
@@ -58,6 +65,7 @@ impl Fingerprint {
         output
     }
 
+    /// Return at most `characters` leading characters of the canonical digest.
     pub fn short(self, characters: usize) -> String {
         let hex = self.to_hex();
         hex[..characters.min(Self::HEX_LEN)].to_owned()

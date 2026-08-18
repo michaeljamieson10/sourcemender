@@ -10,6 +10,7 @@ use crate::FoundationError;
 pub struct UtcTimestamp(OffsetDateTime);
 
 impl UtcTimestamp {
+    /// Parse an RFC 3339 timestamp whose offset is exactly UTC.
     pub fn parse(value: &str) -> Result<Self, FoundationError> {
         let parsed = OffsetDateTime::parse(value, &Rfc3339).map_err(|_| {
             FoundationError::InvalidTimestamp {
@@ -24,15 +25,18 @@ impl UtcTimestamp {
         Ok(Self(parsed))
     }
 
+    /// Read the current UTC time, normally truncated to whole seconds.
     pub fn now() -> Self {
         let now = OffsetDateTime::now_utc();
         Self(now.replace_nanosecond(0).unwrap_or(now))
     }
 
+    /// Expose the validated timestamp to callers using the `time` crate.
     pub const fn as_datetime(self) -> OffsetDateTime {
         self.0
     }
 
+    /// Format the timestamp in canonical RFC 3339 UTC form.
     pub fn to_rfc3339(self) -> String {
         let mut value = format!(
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
