@@ -11,6 +11,8 @@
 //! produce candidates, Rust verifies" boundary intact all the way to the end of
 //! the pipeline.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -199,9 +201,16 @@ fn parse_ranking(
         });
     }
 
+    // Normalize the validated allowlist once. Re-normalizing all collected
+    // titles for every model-authored row makes admission O(rankings × records)
+    // and repeats the same allocations on every comparison.
+    let normalized_titles = permitted_titles
+        .iter()
+        .map(|title| normalize_title(title))
+        .collect::<BTreeSet<_>>();
     let mut ranked = Vec::with_capacity(ranked_value.len());
     for entry in ranked_value {
-        ranked.push(parse_ranked_entry(entry, permitted_titles)?);
+        ranked.push(parse_ranked_entry(entry, &normalized_titles)?);
     }
     ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
     Ok(ranked)
@@ -210,7 +219,7 @@ fn parse_ranking(
 /// Validate one model-authored ranking against the collected title allowlist.
 fn parse_ranked_entry(
     entry: &serde_json::Value,
-    permitted_titles: &[String],
+    normalized_titles: &BTreeSet<String>,
 ) -> Result<RankedOpportunity, AnalysisError> {
     let title = entry
         .get("title")
@@ -223,10 +232,7 @@ fn parse_ranked_entry(
     }
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
-    if !permitted_titles
-        .iter()
-        .any(|permitted| normalize_title(permitted) == normalize_title(&title))
-    {
+    if !normalized_titles.contains(&normalize_title(&title)) {
         return Err(AnalysisError::HallucinatedTitle { title });
     }
 

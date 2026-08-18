@@ -39,6 +39,10 @@ and verification are pure local work. They need no model, network, credential,
 or Bright Data credit. That separation lets controller capacity grow without
 replicating the expensive remote operation for every check or report view.
 
+The local-model response gate builds one ordered index of normalized validated
+titles, then checks each ranked entry against it. It does not re-normalize the
+whole document for every model-authored row.
+
 ## Peak-memory behavior
 
 The validator materializes one bounded `serde_json` tree; it is not a streaming
