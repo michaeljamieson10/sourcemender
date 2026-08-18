@@ -161,7 +161,10 @@ receipt
 -> accepted document
 ```
 
-`CheckId::all()` in `verify/check.rs` is the stable 14-check registry.
+`CheckId::all()` in [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs)
+is the stable 14-check registry, and
+[`verify/check/persistence.rs`](../crates/sourcemender-core/src/verify/check/persistence.rs)
+owns bounded hostile-input admission for the rows stored under those identities.
 Its declaration-order alignment is checked at compile time, as are the field,
 diagnosis, and lifecycle registries; direct lookup cannot silently attach one
 row's explanation or policy to another identity.
