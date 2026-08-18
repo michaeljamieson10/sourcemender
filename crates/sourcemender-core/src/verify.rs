@@ -18,7 +18,7 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::contract::ExtractionContract;
 use crate::heal::{HealProposal, HealRequest};
-use crate::receipt::{ApprovalRecord, RunMode, RunReceipt};
+use crate::receipt::{ApprovalRecord, RunMode, RunReceipt, ValidationSummary};
 use crate::validate::{validate_payload, ValidationReport};
 
 pub const VERIFICATION_SCHEMA_VERSION: &str = "sourcemender.research-verification.v1";
@@ -44,6 +44,30 @@ pub enum CheckId {
 }
 
 impl CheckId {
+    /// Every verification check in the order it appears in a report.
+    ///
+    /// Keeping the order here makes the complete proof surface easy to audit
+    /// and gives future checks one obvious place to register.
+    #[must_use]
+    pub const fn all() -> &'static [Self] {
+        &[
+            Self::ReceiptSchema,
+            Self::ReceiptPrivacy,
+            Self::Collect1Fingerprint,
+            Self::Validation1Determinism,
+            Self::HealRequestFingerprint,
+            Self::HealResponseFingerprint,
+            Self::HealProposalFingerprint,
+            Self::HealProposalAnswersRequest,
+            Self::ApprovalBinding,
+            Self::HealRoundBudget,
+            Self::Collect2Fingerprint,
+            Self::Validation2Determinism,
+            Self::SchemaStability,
+            Self::DocumentFingerprint,
+        ]
+    }
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -234,230 +258,312 @@ impl VerificationReport {
 /// `contract` must be the contract the run declared; the caller resolves it
 /// from the receipt so a mismatched contract cannot silently "verify".
 #[must_use]
-#[allow(clippy::too_many_lines)]
 pub fn verify_run(
     evidence: &RunEvidence<'_>,
     contract: &ExtractionContract,
     now: UtcTimestamp,
 ) -> VerificationReport {
-    let mut checks = Vec::new();
+    let Some(receipt) = serde_json::from_slice::<RunReceipt>(evidence.receipt_bytes).ok() else {
+        return unreadable_receipt_report(now);
+    };
 
-    let receipt: Option<RunReceipt> = serde_json::from_slice(evidence.receipt_bytes).ok();
-    let Some(receipt) = receipt else {
-        checks.push(VerificationCheck::failed(
+    let mut checks = Vec::with_capacity(CheckId::all().len());
+    checks.extend(verify_receipt(&receipt, evidence.receipt_bytes));
+    checks.extend(verify_collection(
+        CollectionCheckSpec::INITIAL,
+        evidence.collect_1,
+        evidence.validation_1,
+        receipt.initial_validation.as_ref(),
+        contract,
+        now,
+    ));
+    checks.extend(verify_repair_chain(evidence, &receipt));
+    checks.push(verify_heal_round_budget(&receipt));
+    checks.extend(verify_collection(
+        CollectionCheckSpec::REPAIRED,
+        evidence.collect_2,
+        evidence.validation_2,
+        receipt.final_validation.as_ref(),
+        contract,
+        now,
+    ));
+    checks.push(verify_schema_stability(&receipt));
+    checks.push(verify_document(evidence.document, &receipt));
+
+    VerificationReport {
+        schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
+        run_id: receipt.run_id.as_str().to_owned(),
+        mode: receipt.mode,
+        checks,
+        verified_at: now,
+    }
+}
+
+fn unreadable_receipt_report(now: UtcTimestamp) -> VerificationReport {
+    VerificationReport {
+        schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
+        run_id: String::new(),
+        mode: RunMode::Unknown,
+        checks: vec![VerificationCheck::failed(
             CheckId::ReceiptSchema,
             "the receipt could not be parsed",
             crate::receipt::RECEIPT_SCHEMA_VERSION,
             "unreadable",
-        ));
-        return VerificationReport {
-            schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
-            run_id: String::new(),
-            mode: RunMode::Unknown,
-            checks,
-            verified_at: now,
-        };
-    };
+        )],
+        verified_at: now,
+    }
+}
 
-    // --- the receipt itself -------------------------------------------
-    if receipt.schema_version == crate::receipt::RECEIPT_SCHEMA_VERSION {
-        checks.push(VerificationCheck::passed(
-            CheckId::ReceiptSchema,
-            receipt.schema_version.clone(),
-        ));
+fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCheck; 2] {
+    let schema = if receipt.schema_version == crate::receipt::RECEIPT_SCHEMA_VERSION {
+        VerificationCheck::passed(CheckId::ReceiptSchema, receipt.schema_version.clone())
     } else {
-        checks.push(VerificationCheck::failed(
+        VerificationCheck::failed(
             CheckId::ReceiptSchema,
             "schema version is not the one this build reads",
             crate::receipt::RECEIPT_SCHEMA_VERSION,
             receipt.schema_version.clone(),
-        ));
-    }
-    match RunReceipt::verify_privacy(evidence.receipt_bytes) {
-        Ok(()) => checks.push(VerificationCheck::passed(
+        )
+    };
+
+    let privacy = match RunReceipt::verify_privacy(receipt_bytes) {
+        Ok(()) => VerificationCheck::passed(
             CheckId::ReceiptPrivacy,
             "no credential-shaped text and no private absolute path",
-        )),
-        Err(error) => checks.push(VerificationCheck::failed(
+        ),
+        Err(error) => VerificationCheck::failed(
             CheckId::ReceiptPrivacy,
             error.to_string(),
             "clean",
             "leaked",
-        )),
-    }
+        ),
+    };
 
-    // --- the first collection -----------------------------------------
-    match (evidence.collect_1, receipt.initial_validation.as_ref()) {
+    [schema, privacy]
+}
+
+#[derive(Clone, Copy)]
+struct CollectionCheckSpec {
+    fingerprint_id: CheckId,
+    determinism_id: CheckId,
+    missing_detail: &'static str,
+    mismatch_detail: &'static str,
+}
+
+impl CollectionCheckSpec {
+    const INITIAL: Self = Self {
+        fingerprint_id: CheckId::Collect1Fingerprint,
+        determinism_id: CheckId::Validation1Determinism,
+        missing_detail: "no first collection recorded",
+        mismatch_detail: "the stored payload does not hash to the recorded value",
+    };
+
+    const REPAIRED: Self = Self {
+        fingerprint_id: CheckId::Collect2Fingerprint,
+        determinism_id: CheckId::Validation2Determinism,
+        missing_detail: "this run never re-collected",
+        mismatch_detail: "the stored repaired payload does not hash to the recorded value",
+    };
+}
+
+/// Verify one collector payload and replay the verdict recorded for it.
+///
+/// Both collection rounds follow the same proof protocol. Representing the
+/// varying names as data prevents the initial and repaired paths from drifting
+/// as the verifier grows.
+fn verify_collection(
+    spec: CollectionCheckSpec,
+    payload: Option<&[u8]>,
+    stored_validation: Option<&[u8]>,
+    summary: Option<&ValidationSummary>,
+    contract: &ExtractionContract,
+    now: UtcTimestamp,
+) -> [VerificationCheck; 2] {
+    let claimed = summary.is_some();
+    let fingerprint = match (payload, summary) {
         (Some(bytes), Some(summary)) => {
             let actual = Fingerprint::sha256(bytes);
             if actual == summary.payload_fingerprint {
-                checks.push(VerificationCheck::passed(
-                    CheckId::Collect1Fingerprint,
-                    actual.short(16),
-                ));
+                VerificationCheck::passed(spec.fingerprint_id, actual.short(16))
             } else {
-                checks.push(VerificationCheck::failed(
-                    CheckId::Collect1Fingerprint,
-                    "the stored payload does not hash to the recorded value",
+                VerificationCheck::failed(
+                    spec.fingerprint_id,
+                    spec.mismatch_detail,
                     summary.payload_fingerprint.short(16),
                     actual.short(16),
-                ));
+                )
             }
-            checks.push(determinism_check(
-                CheckId::Validation1Determinism,
-                bytes,
-                evidence.validation_1,
-                true,
-                contract,
-                now,
-            ));
         }
-        (bytes, summary) => {
-            // A recorded verdict is a claim that the payload existed.
-            let claimed = summary.is_some();
-            checks.push(missing_bytes(
-                CheckId::Collect1Fingerprint,
-                bytes.is_some(),
-                claimed,
-                "no first collection recorded",
-            ));
-            checks.push(determinism_check(
-                CheckId::Validation1Determinism,
-                bytes.unwrap_or_default(),
-                evidence.validation_1,
-                claimed,
-                contract,
-                now,
-            ));
-        }
-    }
+        _ => missing_bytes(
+            spec.fingerprint_id,
+            payload.is_some(),
+            claimed,
+            spec.missing_detail,
+        ),
+    };
+    let determinism = determinism_check(
+        spec.determinism_id,
+        payload.unwrap_or_default(),
+        stored_validation,
+        claimed,
+        contract,
+        now,
+    );
 
-    // --- the repair chain ---------------------------------------------
-    let heal_request: Evidence<HealRequest> = Evidence::parse(evidence.heal_request);
-    let heal_proposal: Evidence<HealProposal> = Evidence::parse(evidence.heal_proposal);
+    [fingerprint, determinism]
+}
+
+fn verify_repair_chain(evidence: &RunEvidence<'_>, receipt: &RunReceipt) -> [VerificationCheck; 5] {
+    let request: Evidence<HealRequest> = Evidence::parse(evidence.heal_request);
+    let proposal: Evidence<HealProposal> = Evidence::parse(evidence.heal_proposal);
     let approval: Evidence<ApprovalRecord> = Evidence::parse(evidence.approval);
 
-    match (&heal_request, receipt.heal_request_fingerprint) {
+    [
+        verify_heal_request(&request, receipt.heal_request_fingerprint),
+        verify_heal_response(
+            &proposal,
+            evidence.heal_response,
+            receipt.heal_proposal_fingerprint.is_some(),
+        ),
+        verify_heal_proposal(&proposal, receipt.heal_proposal_fingerprint),
+        verify_proposal_answers_request(&request, &proposal, receipt),
+        verify_approval_binding(&approval, &proposal, receipt.approval.is_some()),
+    ]
+}
+
+fn verify_heal_request(
+    request: &Evidence<HealRequest>,
+    recorded: Option<Fingerprint>,
+) -> VerificationCheck {
+    match (request, recorded) {
         (Evidence::Present(request), Some(recorded)) => {
             let actual = request.fingerprint();
             if actual == recorded {
-                checks.push(VerificationCheck::passed(
-                    CheckId::HealRequestFingerprint,
-                    actual.short(16),
-                ));
+                VerificationCheck::passed(CheckId::HealRequestFingerprint, actual.short(16))
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::HealRequestFingerprint,
                     "the stored heal request does not re-derive its recorded fingerprint",
                     recorded.short(16),
                     actual.short(16),
-                ));
+                )
             }
         }
-        (parsed, recorded) => checks.push(parsed.unusable(
+        (parsed, recorded) => parsed.unusable(
             CheckId::HealRequestFingerprint,
             recorded.is_some(),
             "this run requested no repair",
-        )),
+        ),
     }
+}
 
-    // The proposal's own fingerprint re-derives from fields the proposal itself
-    // carries, so on its own it proves internal consistency and nothing more.
-    // This is the link back to the third party: the stored response must be the
-    // bytes the proposal says it summarised.
-    match (&heal_proposal, evidence.heal_response) {
+/// Anchor a parsed proposal to the exact envelope Bright Data returned.
+///
+/// Re-deriving only the proposal's own fingerprint would prove internal
+/// consistency, not that it describes the third-party response on disk.
+fn verify_heal_response(
+    proposal: &Evidence<HealProposal>,
+    response: Option<&[u8]>,
+    claimed: bool,
+) -> VerificationCheck {
+    match (proposal, response) {
         (Evidence::Present(proposal), Some(bytes)) => {
             let actual = Fingerprint::sha256(bytes);
             if actual == proposal.response_fingerprint {
-                checks.push(VerificationCheck::passed(
-                    CheckId::HealResponseFingerprint,
-                    actual.short(16),
-                ));
+                VerificationCheck::passed(CheckId::HealResponseFingerprint, actual.short(16))
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::HealResponseFingerprint,
                     "the stored Bright Data response is not the one the proposal summarises",
                     proposal.response_fingerprint.short(16),
                     actual.short(16),
-                ));
+                )
             }
         }
-        // A proposal on disk is itself the claim that a response existed, so the
-        // response is required whenever the proposal parses.
-        (Evidence::Present(_), None) => checks.push(VerificationCheck::failed(
+        (Evidence::Present(_), None) => VerificationCheck::failed(
             CheckId::HealResponseFingerprint,
             "a proposal was recorded but the response it summarises is missing",
             "heal-response.json",
             "missing",
-        )),
-        (parsed, _) => checks.push(parsed.unusable(
+        ),
+        (parsed, _) => parsed.unusable(
             CheckId::HealResponseFingerprint,
-            receipt.heal_proposal_fingerprint.is_some(),
+            claimed,
             "this run received no proposal",
-        )),
+        ),
     }
+}
 
-    match (&heal_proposal, receipt.heal_proposal_fingerprint) {
+fn verify_heal_proposal(
+    proposal: &Evidence<HealProposal>,
+    recorded: Option<Fingerprint>,
+) -> VerificationCheck {
+    match (proposal, recorded) {
         (Evidence::Present(proposal), Some(recorded)) => {
             let actual = proposal.fingerprint();
             if actual == recorded {
-                checks.push(VerificationCheck::passed(
-                    CheckId::HealProposalFingerprint,
-                    actual.short(16),
-                ));
+                VerificationCheck::passed(CheckId::HealProposalFingerprint, actual.short(16))
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::HealProposalFingerprint,
                     "the stored proposal does not re-derive its recorded fingerprint",
                     recorded.short(16),
                     actual.short(16),
-                ));
+                )
             }
         }
-        (parsed, recorded) => checks.push(parsed.unusable(
+        (parsed, recorded) => parsed.unusable(
             CheckId::HealProposalFingerprint,
             recorded.is_some(),
             "this run received no proposal",
-        )),
+        ),
     }
+}
 
-    // The proposal must answer the request that was actually sent — otherwise
-    // an approval could be bound to a proposal for some other repair.
-    match (&heal_request, &heal_proposal) {
+/// Prove that the proposed repair answers the request that was actually sent.
+fn verify_proposal_answers_request(
+    request: &Evidence<HealRequest>,
+    proposal: &Evidence<HealProposal>,
+    receipt: &RunReceipt,
+) -> VerificationCheck {
+    match (request, proposal) {
         (Evidence::Present(request), Evidence::Present(proposal)) => {
             let expected = request.fingerprint();
             if proposal.request_fingerprint == expected {
-                checks.push(VerificationCheck::passed(
-                    CheckId::HealProposalAnswersRequest,
-                    expected.short(16),
-                ));
+                VerificationCheck::passed(CheckId::HealProposalAnswersRequest, expected.short(16))
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::HealProposalAnswersRequest,
                     "the proposal answers a different request",
                     expected.short(16),
                     proposal.request_fingerprint.short(16),
-                ));
+                )
             }
         }
         (request, proposal) => {
-            // Either half missing is only benign when neither exists.
             let claimed = receipt.heal_request_fingerprint.is_some()
                 || receipt.heal_proposal_fingerprint.is_some();
-            checks.push(unusable_evidence(
+            unusable_evidence(
                 CheckId::HealProposalAnswersRequest,
                 weaker(request.state(), proposal.state()),
                 claimed,
                 "this run has no request/proposal pair",
-            ));
+            )
         }
     }
+}
 
-    match (&approval, &heal_proposal) {
+/// Prove that approval names the exact proposal present in this evidence set.
+fn verify_approval_binding(
+    approval: &Evidence<ApprovalRecord>,
+    proposal: &Evidence<HealProposal>,
+    claimed: bool,
+) -> VerificationCheck {
+    match (approval, proposal) {
         (Evidence::Present(record), Evidence::Present(proposal)) => {
             let expected = proposal.fingerprint();
             if record.proposal_fingerprint == expected {
-                checks.push(VerificationCheck::passed(
+                VerificationCheck::passed(
                     CheckId::ApprovalBinding,
                     format!(
                         "{} at {}{}",
@@ -469,147 +575,89 @@ pub fn verify_run(
                             ""
                         }
                     ),
-                ));
+                )
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::ApprovalBinding,
                     "the approval names a proposal that is not the one on record",
                     expected.short(16),
                     record.proposal_fingerprint.short(16),
-                ));
+                )
             }
         }
-        (record, proposal) => {
-            let claimed = receipt.approval.is_some();
-            checks.push(unusable_evidence(
-                CheckId::ApprovalBinding,
-                weaker(record.state(), proposal.state()),
-                claimed,
-                "this run approved nothing",
-            ));
-        }
+        (approval, proposal) => unusable_evidence(
+            CheckId::ApprovalBinding,
+            weaker(approval.state(), proposal.state()),
+            claimed,
+            "this run approved nothing",
+        ),
     }
+}
 
-    // The budget comes from the receipt, not from the value being checked.
+fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
     if receipt.heal_rounds <= receipt.max_heal_rounds {
-        checks.push(VerificationCheck::passed(
+        VerificationCheck::passed(
             CheckId::HealRoundBudget,
             format!(
                 "{} of {} round(s)",
                 receipt.heal_rounds, receipt.max_heal_rounds
             ),
-        ));
+        )
     } else {
-        checks.push(VerificationCheck::failed(
+        VerificationCheck::failed(
             CheckId::HealRoundBudget,
             "more repair rounds than the budget allows",
             receipt.max_heal_rounds.to_string(),
             receipt.heal_rounds.to_string(),
-        ));
+        )
     }
+}
 
-    // --- the repaired collection --------------------------------------
-    match (evidence.collect_2, receipt.final_validation.as_ref()) {
-        (Some(bytes), Some(summary)) => {
-            let actual = Fingerprint::sha256(bytes);
-            if actual == summary.payload_fingerprint {
-                checks.push(VerificationCheck::passed(
-                    CheckId::Collect2Fingerprint,
-                    actual.short(16),
-                ));
-            } else {
-                checks.push(VerificationCheck::failed(
-                    CheckId::Collect2Fingerprint,
-                    "the stored repaired payload does not hash to the recorded value",
-                    summary.payload_fingerprint.short(16),
-                    actual.short(16),
-                ));
-            }
-            checks.push(determinism_check(
-                CheckId::Validation2Determinism,
-                bytes,
-                evidence.validation_2,
-                true,
-                contract,
-                now,
-            ));
-        }
-        (bytes, summary) => {
-            let claimed = summary.is_some();
-            checks.push(missing_bytes(
-                CheckId::Collect2Fingerprint,
-                bytes.is_some(),
-                claimed,
-                "this run never re-collected",
-            ));
-            checks.push(determinism_check(
-                CheckId::Validation2Determinism,
-                bytes.unwrap_or_default(),
-                evidence.validation_2,
-                claimed,
-                contract,
-                now,
-            ));
-        }
-    }
-
-    // --- the promise downstream depends on ------------------------------
+fn verify_schema_stability(receipt: &RunReceipt) -> VerificationCheck {
     match (
         receipt.initial_validation.as_ref(),
         receipt.final_validation.as_ref(),
     ) {
         (Some(initial), Some(final_validation)) => {
             if initial.contract_id == final_validation.contract_id {
-                checks.push(VerificationCheck::passed(
-                    CheckId::SchemaStability,
-                    initial.contract_id.clone(),
-                ));
+                VerificationCheck::passed(CheckId::SchemaStability, initial.contract_id.clone())
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::SchemaStability,
                     "the repaired result was judged against a different contract",
                     initial.contract_id.clone(),
                     final_validation.contract_id.clone(),
-                ));
+                )
             }
         }
-        _ => checks.push(VerificationCheck::skipped(
+        _ => VerificationCheck::skipped(
             CheckId::SchemaStability,
             "this run has no before/after pair",
-        )),
+        ),
     }
+}
 
-    match (evidence.document, receipt.document_fingerprint) {
+fn verify_document(document: Option<&[u8]>, receipt: &RunReceipt) -> VerificationCheck {
+    match (document, receipt.document_fingerprint) {
         (Some(bytes), Some(recorded)) => {
             let actual = Fingerprint::sha256(bytes);
             if actual == recorded {
-                checks.push(VerificationCheck::passed(
-                    CheckId::DocumentFingerprint,
-                    actual.short(16),
-                ));
+                VerificationCheck::passed(CheckId::DocumentFingerprint, actual.short(16))
             } else {
-                checks.push(VerificationCheck::failed(
+                VerificationCheck::failed(
                     CheckId::DocumentFingerprint,
                     "the accepted document does not hash to the recorded value",
                     recorded.short(16),
                     actual.short(16),
-                ));
+                )
             }
         }
-        (bytes, recorded) => checks.push(missing_bytes(
+        (bytes, recorded) => missing_bytes(
             CheckId::DocumentFingerprint,
             bytes.is_some(),
             recorded.is_some(),
             "no document fingerprint was recorded",
-        )),
-    }
-
-    VerificationReport {
-        schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
-        run_id: receipt.run_id.as_str().to_owned(),
-        mode: receipt.mode,
-        checks,
-        verified_at: now,
+        ),
     }
 }
 
@@ -1168,6 +1216,12 @@ mod tests {
     fn every_check_carries_a_stable_id_and_a_plain_title() {
         let fixture = fixture();
         let report = verify_run(&evidence(&fixture), &contract(), now());
+        let emitted_ids = report
+            .checks
+            .iter()
+            .map(|check| check.id)
+            .collect::<Vec<_>>();
+        assert_eq!(emitted_ids, CheckId::all());
         for check in &report.checks {
             assert!(!check.id.as_str().is_empty());
             assert!(!check.title.is_empty());

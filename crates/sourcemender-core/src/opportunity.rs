@@ -40,7 +40,7 @@ pub enum UrlProblem {
     Malformed,
     /// Well formed but the scheme is outside [`ALLOWED_URL_SCHEMES`].
     SchemeDisallowed,
-    /// Longer than [`MAX_URL_CHARS`].
+    /// Longer than the 2,048-character safety limit.
     TooLong,
 }
 
