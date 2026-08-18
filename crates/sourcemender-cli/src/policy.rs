@@ -68,16 +68,23 @@ mod tests {
     }
 
     #[test]
-    fn denial_names_the_effect_and_uses_the_policy_exit_code() {
-        let error =
-            evaluate_remote_policy(" deny ", RemoteEffect::ExplicitRemoteMutation).unwrap_err();
+    fn denial_names_every_effect_and_uses_the_policy_exit_code() {
+        for (effect, label) in [
+            (RemoteEffect::ExplicitRemoteRead, "ExplicitRemoteRead"),
+            (
+                RemoteEffect::ExplicitRemoteMutation,
+                "ExplicitRemoteMutation",
+            ),
+        ] {
+            let error = evaluate_remote_policy(" deny ", effect).unwrap_err();
 
-        assert_eq!(error.code, "REMOTE_EFFECT_DENIED");
-        assert_eq!(
-            error.message,
-            "command classified as ExplicitRemoteMutation; SOURCEMENDER_REMOTE_EFFECTS=deny"
-        );
-        assert_eq!(error.exit_code, 3);
+            assert_eq!(error.code, "REMOTE_EFFECT_DENIED");
+            assert_eq!(
+                error.message,
+                format!("command classified as {label}; SOURCEMENDER_REMOTE_EFFECTS=deny")
+            );
+            assert_eq!(error.exit_code, 3);
+        }
     }
 
     #[test]
