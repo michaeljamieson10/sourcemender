@@ -29,6 +29,28 @@ fn normalize_bounded_text(value: &str, max_chars: usize) -> Result<String, usize
     }
 }
 
+/// Emit the contract-specific diagnostic shared by typed required fields.
+fn report_missing_required_field(
+    code: IssueCode,
+    field: FieldName,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    if contract.requires(field) {
+        issues.push(ValidationIssue::field(
+            code,
+            index,
+            field.as_str(),
+            format!(
+                "contract `{}` requires {}",
+                contract.contract_id,
+                field.description()
+            ),
+        ));
+    }
+}
+
 /// A required, non-blank, bounded string.
 pub(super) fn text_field(
     record: &Map<String, Value>,
@@ -41,18 +63,13 @@ pub(super) fn text_field(
     let required = contract.requires(field);
     match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if required {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    field.as_str(),
-                    format!(
-                        "contract `{}` requires {}",
-                        contract.contract_id,
-                        field.description()
-                    ),
-                ));
-            }
+            report_missing_required_field(
+                IssueCode::ResearchFieldMissing,
+                field,
+                index,
+                contract,
+                issues,
+            );
             None
         }
         Some(Value::String(value)) => {
@@ -153,18 +170,13 @@ pub(super) fn url_field(
     let required = contract.requires(field);
     match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if required {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    field.as_str(),
-                    format!(
-                        "contract `{}` requires {}",
-                        contract.contract_id,
-                        field.description()
-                    ),
-                ));
-            }
+            report_missing_required_field(
+                IssueCode::ResearchFieldMissing,
+                field,
+                index,
+                contract,
+                issues,
+            );
             None
         }
         Some(Value::String(value)) if value.trim().is_empty() => {
@@ -217,18 +229,13 @@ pub(super) fn date_field(
 ) -> Option<CalendarDate> {
     match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if contract.requires(field) {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    field.as_str(),
-                    format!(
-                        "contract `{}` requires {}",
-                        contract.contract_id,
-                        field.description()
-                    ),
-                ));
-            }
+            report_missing_required_field(
+                IssueCode::ResearchFieldMissing,
+                field,
+                index,
+                contract,
+                issues,
+            );
             None
         }
         Some(Value::String(value)) if value.trim().is_empty() => {
@@ -275,18 +282,13 @@ pub(super) fn timestamp_field(
 ) -> Option<UtcTimestamp> {
     match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if contract.requires(field) {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    field.as_str(),
-                    format!(
-                        "contract `{}` requires {}",
-                        contract.contract_id,
-                        field.description()
-                    ),
-                ));
-            }
+            report_missing_required_field(
+                IssueCode::ResearchFieldMissing,
+                field,
+                index,
+                contract,
+                issues,
+            );
             None
         }
         Some(Value::String(value)) if value.trim().is_empty() => {
@@ -333,18 +335,13 @@ pub(super) fn number_field(
 ) -> Option<u64> {
     match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if contract.requires(field) {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchFieldMissing,
-                    index,
-                    field.as_str(),
-                    format!(
-                        "contract `{}` requires {}",
-                        contract.contract_id,
-                        field.description()
-                    ),
-                ));
-            }
+            report_missing_required_field(
+                IssueCode::ResearchFieldMissing,
+                field,
+                index,
+                contract,
+                issues,
+            );
             None
         }
         Some(Value::Number(number)) => match number.as_u64() {
@@ -408,18 +405,13 @@ fn evidence_entries<'a>(
     let required = contract.requires(field);
     let entries = match record.get(field.as_str()) {
         None | Some(Value::Null) => {
-            if required {
-                issues.push(ValidationIssue::field(
-                    IssueCode::ResearchSourceEvidenceMissing,
-                    index,
-                    field.as_str(),
-                    format!(
-                        "contract `{}` requires {}",
-                        contract.contract_id,
-                        field.description()
-                    ),
-                ));
-            }
+            report_missing_required_field(
+                IssueCode::ResearchSourceEvidenceMissing,
+                field,
+                index,
+                contract,
+                issues,
+            );
             return None;
         }
         Some(Value::Array(items)) => items.as_slice(),
