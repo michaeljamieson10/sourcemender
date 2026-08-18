@@ -145,6 +145,8 @@ fn full_journal() -> RunJournal {
     journal
 }
 
+// Lifecycle graph and content-identity policy.
+
 #[test]
 fn a_repair_can_never_be_applied_without_passing_through_approval() {
     // This is the load-bearing invariant of the whole feature.
@@ -378,6 +380,8 @@ fn the_happy_path_never_touches_the_repair_states() {
     assert!(journal.pending_approval.is_none());
 }
 
+// Generic transition admission and event safety.
+
 #[test]
 fn an_illegal_transition_is_refused_with_both_state_names() {
     let mut journal = journal();
@@ -519,6 +523,8 @@ fn event_detail_cannot_persist_private_paths_or_credentials() {
         )
         .unwrap();
 }
+
+// Repair request, proposal, and human-decision binding.
 
 #[test]
 fn a_run_stops_at_the_approval_boundary_by_default() {
@@ -723,6 +729,8 @@ fn approving_when_nothing_is_pending_is_refused() {
     assert_eq!(error, RunError::NoPendingApproval);
 }
 
+// Repair budgets and atomic accounting.
+
 #[test]
 fn the_repair_budget_is_one_round_by_default_and_is_enforced() {
     let (mut journal, proposal) = awaiting_approval();
@@ -814,6 +822,8 @@ fn a_raised_budget_permits_exactly_that_many_rounds() {
     assert_eq!(journal.heal_rounds, 2);
     assert!(!journal.can_heal_again());
 }
+
+// Durable replay and independent-field tamper resistance.
 
 #[test]
 fn the_journal_survives_a_round_trip_so_a_run_can_resume() {
@@ -994,6 +1004,8 @@ fn resume_rejects_independently_edited_journal_fields() {
         );
     }
 }
+
+// Journal bounds, state metadata, and stable run identity.
 
 #[test]
 fn the_journal_records_no_private_path_and_no_full_source_url() {

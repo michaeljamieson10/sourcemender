@@ -189,6 +189,8 @@ struct RequestClaimRewrite {
     apply: fn(&mut HealRequest),
 }
 
+// Repair response and artifact identity.
+
 /// The proposal summarises a remote response. Re-deriving the proposal's own
 /// fingerprint proves only that the proposal is internally consistent — it
 /// says nothing about whether the stored response is the one it came from.
@@ -314,6 +316,8 @@ fn heal_response_metadata_preserves_the_live_adapters_projection() {
     }
 }
 
+// Missing, unreadable, and unchanged repair evidence.
+
 /// Deleting evidence is the easiest tamper there is, so an artifact the
 /// receipt vouches for must fail when it is gone — never quietly downgrade
 /// to "not applicable".
@@ -397,6 +401,8 @@ fn a_repair_that_changed_nothing_verifies_without_claiming_it_worked() {
         "a repair that fixed nothing is not evidence of a self-heal"
     );
 }
+
+// Verification-report and top-level receipt integrity.
 
 #[test]
 fn an_untampered_run_verifies_end_to_end() {
@@ -612,6 +618,8 @@ fn escaped_private_material_fails_receipt_privacy_verification() {
     assert!(!report.passed());
 }
 
+// Repair budgets, lifecycle frontiers, and product identity.
+
 #[test]
 fn a_receipt_cannot_claim_more_repairs_than_its_recorded_budget() {
     let mut fixture = fixture();
@@ -707,6 +715,8 @@ fn exhausted_document_cannot_drop_its_passing_validation() {
     );
     assert!(!report.passed());
 }
+
+// Collection, verdict, and accepted-document replay.
 
 #[test]
 fn repair_round_counts_must_agree_with_the_claimed_evidence() {
@@ -1026,6 +1036,8 @@ fn a_forged_record_count_is_caught_after_status_and_codes_match() {
     );
 }
 
+// Proposal and approval lineage.
+
 #[test]
 fn an_approval_moved_onto_a_different_proposal_is_caught() {
     let mut fixture = fixture();
@@ -1154,6 +1166,8 @@ fn coordinated_proposal_hashes_cannot_move_a_repair_to_another_collector() {
         CheckStatus::Failed
     );
 }
+
+// Repair-request scope and source identity.
 
 #[test]
 fn request_fields_outside_the_v1_fingerprint_still_verify() {
@@ -1320,6 +1334,8 @@ fn coordinated_receipt_and_request_edits_cannot_rewrite_the_rejection() {
         "the full deterministic verdict remains the authority"
     );
 }
+
+// Happy-path skipping and hostile outer evidence bounds.
 
 #[test]
 fn a_run_that_never_healed_skips_the_repair_checks_without_failing() {
