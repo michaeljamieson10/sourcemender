@@ -4,6 +4,8 @@
 //! matching catches common tokens that arrived inside third-party output and
 //! were never present in the local environment.
 
+#![deny(missing_docs)]
+
 use super::API_KEY_ENV;
 
 /// Removes credential-shaped text from anything that will be persisted or shown.
@@ -37,6 +39,7 @@ impl Redactor {
         }
     }
 
+    /// Redact registered values and recognized credential shapes from text.
     #[must_use]
     pub fn redact(&self, text: &str) -> String {
         let mut output = text.to_owned();
@@ -48,6 +51,7 @@ impl Redactor {
         redact_generic_secrets(&output)
     }
 
+    /// Decode arbitrary worker bytes lossily, then apply the text redactor.
     #[must_use]
     pub fn redact_bytes(&self, bytes: &[u8]) -> String {
         self.redact(&String::from_utf8_lossy(bytes))
