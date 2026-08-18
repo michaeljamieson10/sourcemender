@@ -19,7 +19,7 @@ not claim distributed production throughput.
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
-| Model response | 2 MiB | CLI analysis boundary | Refuse oversized output |
+| Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
 
 Strings, URLs, prompts, team sizes, prize values, discovery results, ranking
 entries, report cells, and evidence excerpts have separate field-level bounds.

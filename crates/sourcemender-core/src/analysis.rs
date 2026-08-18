@@ -31,6 +31,8 @@ const MAX_RANKED_ENTRIES: usize = 25;
 const MAX_RATIONALE_CHARS: usize = 400;
 const MAX_BRIEFING_CHARS: usize = 2_000;
 const MAX_NARRATION_CHARS: usize = 2_500;
+/// Largest local-model response admitted before JSON parsing.
+pub const MAX_ANALYSIS_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 /// A local model that has not answered in this long is not going to.
 pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
 
@@ -72,6 +74,14 @@ pub struct ResearchAnalysis {
 /// Why a model response was rejected.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AnalysisError {
+    /// The model response exceeded the parser's outer byte boundary.
+    #[error("the model response is {actual} bytes; the bounded limit is {max}")]
+    ResponseTooLarge {
+        /// Raw response size observed before parsing.
+        actual: usize,
+        /// Maximum size this build admits.
+        max: usize,
+    },
     /// The response was not valid JSON.
     #[error("the model did not return JSON: {0}")]
     NotJson(String),
@@ -132,9 +142,9 @@ pub enum AnalysisError {
 ///
 /// # Errors
 ///
-/// Returns [`AnalysisError`] when the response is not JSON, omits a required
-/// member, exceeds a bound, carries an invalid score, or ranks a title outside
-/// the request's validated allowlist.
+/// Returns [`AnalysisError`] when the response exceeds the outer byte ceiling,
+/// is not JSON, omits a required member, exceeds a field bound, carries an
+/// invalid score, or ranks a title outside the request's validated allowlist.
 pub fn parse_analysis(
     raw: &[u8],
     request: &AnalysisRequest,
@@ -142,6 +152,12 @@ pub fn parse_analysis(
     model_revision: Option<String>,
     analyzed_at: UtcTimestamp,
 ) -> Result<ResearchAnalysis, AnalysisError> {
+    if raw.len() > MAX_ANALYSIS_RESPONSE_BYTES {
+        return Err(AnalysisError::ResponseTooLarge {
+            actual: raw.len(),
+            max: MAX_ANALYSIS_RESPONSE_BYTES,
+        });
+    }
     let value: serde_json::Value =
         serde_json::from_slice(raw).map_err(|error| AnalysisError::NotJson(error.to_string()))?;
     let object = value
@@ -395,6 +411,25 @@ mod tests {
         let error =
             parse_analysis(b"Sure! Here is my analysis:", &request(), "m", None, at()).unwrap_err();
         assert!(matches!(error, AnalysisError::NotJson(_)));
+    }
+
+    #[test]
+    fn an_oversized_response_is_refused_before_json_parsing() {
+        let oversized = vec![b' '; MAX_ANALYSIS_RESPONSE_BYTES + 1];
+
+        assert_eq!(
+            parse_analysis(&oversized, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::ResponseTooLarge {
+                actual: MAX_ANALYSIS_RESPONSE_BYTES + 1,
+                max: MAX_ANALYSIS_RESPONSE_BYTES,
+            }
+        );
+
+        let at_limit = vec![b' '; MAX_ANALYSIS_RESPONSE_BYTES];
+        assert!(matches!(
+            parse_analysis(&at_limit, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::NotJson(_)
+        ));
     }
 
     #[test]
