@@ -67,9 +67,10 @@ impl ExtractionContract {
 
     /// The contract the product actually needs to publish a briefing.
     ///
-    /// This is the tightened contract used in the demo. A collector built for
-    /// [`Self::baseline`] cannot satisfy it, which produces a real, named,
-    /// deterministic failure and a real reason to ask Scraper Studio to heal.
+    /// This is the tightened contract used in the demo. The baseline brief does
+    /// not request its added fields, so baseline-shaped output produces a real,
+    /// named, deterministic failure and a real reason to ask Scraper Studio to
+    /// heal.
     #[must_use]
     pub fn hardware_grade() -> Self {
         Self {
