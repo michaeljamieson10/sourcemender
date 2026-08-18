@@ -108,13 +108,13 @@ environment access from every other core module, including grouped or direct
    and resume. The same state registry declares the human-decision pause, which
    phases require request/proposal identity, and when a receipt may or must
    retain event, accepted-document, and model-analysis identities, so lifecycle
-   growth cannot drift away from journal or receipt admission. Resume therefore
-   refuses a collection, verdict, repair, decision, accepted document, or model
-   result whose event lost its content fingerprint. It also requires a verdict
-   to continue its collection fingerprint and review/decision states to
-   continue one proposal fingerprint. The registry's compile-time graph checks
-   also reject self-transitions, duplicate successor edges, unreachable phases,
-   and subgraphs with no path to a terminal outcome.
+   growth cannot drift away from journal or receipt admission. Append and
+   resume therefore refuse a collection, verdict, repair, decision, accepted
+   document, or model result whose event lost its content fingerprint. Both
+   paths also require a verdict to continue its collection fingerprint and
+   review/decision states to continue one proposal fingerprint. The registry's
+   compile-time graph checks also reject self-transitions, duplicate successor
+   edges, unreachable phases, and subgraphs with no path to a terminal outcome.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    It also requires request, proposal, admission, and decision times to remain

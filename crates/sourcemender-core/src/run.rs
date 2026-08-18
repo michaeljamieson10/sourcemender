@@ -152,7 +152,9 @@ impl RunJournal {
     ///
     /// Returns [`RunError::InvalidTransition`] when the lifecycle graph has no
     /// edge to `next`, [`RunError::ContentBoundTransition`] when `next` belongs
-    /// to the typed repair path, [`RunError::JournalFull`] at the event ceiling,
+    /// to the typed repair path, [`RunError::EventIdentityMissing`] or
+    /// [`RunError::ContinuedIdentityMismatch`] when its evidence identity is
+    /// incomplete, [`RunError::JournalFull`] at the event ceiling,
     /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward, or
     /// a detail error when the explanation is unbounded or unsafe to persist.
     pub fn transition(
@@ -209,6 +211,18 @@ impl RunJournal {
             });
         }
         persistence::validate_event_detail(&detail)?;
+        if next.requires_event_identity() && fingerprint.is_none() {
+            return Err(RunError::EventIdentityMissing {
+                state: next.as_str(),
+            });
+        }
+        if next.continues_previous_identity()
+            && fingerprint != self.events.last().and_then(|event| event.fingerprint)
+        {
+            return Err(RunError::ContinuedIdentityMismatch {
+                state: next.as_str(),
+            });
+        }
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,

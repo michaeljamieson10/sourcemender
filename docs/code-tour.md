@@ -153,6 +153,12 @@ There is no edge from failure, request, or proposal directly to re-collection.
 `RunJournal::approve()` also rejects a decision whose proposal fingerprint no
 longer matches the pending proposal.
 
+The same event-identity policy runs before a live transition mutates the
+journal and again when persisted events resume. A missing collection/product
+fingerprint or a verdict that switches away from the immediately preceding
+payload is therefore refused at creation time, not merely discovered after a
+restart.
+
 Before a repair round is spent, `RunJournal::request_heal()` binds the request
 to the journal's contract, public-source fingerprint, collector, and run-time
 window. A request assembled from another run is therefore refused before it can

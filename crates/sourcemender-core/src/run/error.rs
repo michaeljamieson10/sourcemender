@@ -22,6 +22,20 @@ pub enum RunError {
         /// Repair state that requires request, proposal, or decision lineage.
         state: &'static str,
     },
+    /// A payload, verdict, request, proposal, decision, or product transition
+    /// omitted the identity its durable event must retain.
+    #[error("state {state} requires a content fingerprint")]
+    EventIdentityMissing {
+        /// Content-bearing state whose event was refused.
+        state: &'static str,
+    },
+    /// A verdict or decision transition did not continue the identity of the
+    /// collection or proposal immediately before it.
+    #[error("state {state} must continue the preceding event fingerprint")]
+    ContinuedIdentityMismatch {
+        /// State whose event switched away from its predecessor's identity.
+        state: &'static str,
+    },
     /// The run has already consumed its configured repair budget.
     #[error("the repair budget of {max} round(s) is exhausted")]
     HealRoundsExhausted {

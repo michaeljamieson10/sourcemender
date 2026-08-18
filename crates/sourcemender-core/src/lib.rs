@@ -120,8 +120,19 @@
 //!     false,
 //!     verdict_at,
 //! );
-//! journal.transition(RunState::Collected, verdict_at, "collector returned", None)?;
-//! journal.transition(RunState::ValidationFailed, verdict_at, "contract failed", None)?;
+//! let payload_identity = outcome.report.payload_fingerprint;
+//! journal.transition(
+//!     RunState::Collected,
+//!     verdict_at,
+//!     "collector returned",
+//!     Some(payload_identity),
+//! )?;
+//! journal.transition(
+//!     RunState::ValidationFailed,
+//!     verdict_at,
+//!     "contract failed",
+//!     Some(payload_identity),
+//! )?;
 //!
 //! // A raw state transition cannot impersonate the content-bound operation.
 //! assert_eq!(

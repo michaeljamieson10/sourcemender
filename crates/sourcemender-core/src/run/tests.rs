@@ -153,12 +153,13 @@ fn a_repair_can_never_be_applied_without_passing_through_approval() {
 #[test]
 fn generic_transitions_cannot_impersonate_content_bound_repair_operations() {
     let mut journal = journal();
+    let collection = Fingerprint::sha256(b"collection");
     journal
         .transition(
             RunState::Collected,
             at("2026-08-17T12:00:30Z"),
             "ran",
-            Some(Fingerprint::sha256(b"collection")),
+            Some(collection),
         )
         .unwrap();
     journal
@@ -166,7 +167,7 @@ fn generic_transitions_cannot_impersonate_content_bound_repair_operations() {
             RunState::ValidationFailed,
             at("2026-08-17T12:00:31Z"),
             "failed",
-            None,
+            Some(collection),
         )
         .unwrap();
     let request = heal_request();
@@ -231,6 +232,51 @@ fn generic_transitions_cannot_impersonate_content_bound_repair_operations() {
 }
 
 #[test]
+fn live_transitions_require_the_same_evidence_identity_as_resume() {
+    let mut journal = journal();
+    let before = journal.clone();
+    assert_eq!(
+        journal
+            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+            .unwrap_err(),
+        RunError::EventIdentityMissing { state: "collected" }
+    );
+    assert_eq!(journal, before, "a missing identity must be atomic");
+
+    let collection = Fingerprint::sha256(b"collection");
+    journal
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(collection),
+        )
+        .unwrap();
+    let before = journal.clone();
+    assert_eq!(
+        journal
+            .transition(
+                RunState::Validated,
+                at("2026-08-17T12:00:31Z"),
+                "passed",
+                Some(Fingerprint::sha256(b"different collection")),
+            )
+            .unwrap_err(),
+        RunError::ContinuedIdentityMismatch { state: "validated" }
+    );
+    assert_eq!(journal, before, "a switched identity must be atomic");
+
+    journal
+        .transition(
+            RunState::Validated,
+            at("2026-08-17T12:00:31Z"),
+            "passed",
+            Some(collection),
+        )
+        .unwrap();
+}
+
+#[test]
 fn every_route_to_recollection_crosses_the_approval_boundary() {
     // Check the whole lifecycle graph, not just today's obvious direct
     // shortcuts. A future transition added anywhere in the table must not
@@ -267,14 +313,33 @@ fn path_exists_without(start: RunState, target: RunState, blocked: RunState) -> 
 #[test]
 fn the_happy_path_never_touches_the_repair_states() {
     let mut journal = journal();
-    for (state, moment) in [
-        (RunState::Collected, "2026-08-17T12:00:30Z"),
-        (RunState::Validated, "2026-08-17T12:00:31Z"),
-        (RunState::Accepted, "2026-08-17T12:00:32Z"),
-        (RunState::Analyzed, "2026-08-17T12:02:00Z"),
-        (RunState::Produced, "2026-08-17T12:09:00Z"),
+    let collection = Fingerprint::sha256(b"collection");
+    for (state, moment, identity) in [
+        (
+            RunState::Collected,
+            "2026-08-17T12:00:30Z",
+            Some(collection),
+        ),
+        (
+            RunState::Validated,
+            "2026-08-17T12:00:31Z",
+            Some(collection),
+        ),
+        (
+            RunState::Accepted,
+            "2026-08-17T12:00:32Z",
+            Some(Fingerprint::sha256(b"document")),
+        ),
+        (
+            RunState::Analyzed,
+            "2026-08-17T12:02:00Z",
+            Some(Fingerprint::sha256(b"analysis")),
+        ),
+        (RunState::Produced, "2026-08-17T12:09:00Z", None),
     ] {
-        journal.transition(state, at(moment), "step", None).unwrap();
+        journal
+            .transition(state, at(moment), "step", identity)
+            .unwrap();
     }
     assert_eq!(journal.state, RunState::Produced);
     assert!(journal.state.is_terminal());
@@ -301,8 +366,14 @@ fn an_illegal_transition_is_refused_with_both_state_names() {
 #[test]
 fn a_transition_cannot_move_the_durable_timeline_backward() {
     let mut journal = journal();
+    let collection = Fingerprint::sha256(b"collection");
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(collection),
+        )
         .unwrap();
     let before = journal.clone();
 
@@ -329,7 +400,7 @@ fn a_transition_cannot_move_the_durable_timeline_backward() {
             RunState::Validated,
             at("2026-08-17T12:00:30Z"),
             "same-second verdict",
-            None,
+            Some(collection),
         )
         .unwrap();
 }
@@ -392,7 +463,7 @@ fn event_detail_cannot_persist_private_paths_or_credentials() {
             RunState::Collected,
             at("2026-08-17T12:00:30Z"),
             public_slug,
-            None,
+            Some(Fingerprint::sha256(b"collection")),
         )
         .unwrap();
 }
@@ -409,15 +480,21 @@ fn a_run_stops_at_the_approval_boundary_by_default() {
 fn a_repair_request_must_belong_to_the_current_run() {
     let mut prepared = journal();
     prepared.collector_id = Some(collector());
+    let collection = Fingerprint::sha256(b"collection");
     prepared
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(collection),
+        )
         .unwrap();
     prepared
         .transition(
             RunState::ValidationFailed,
             at("2026-08-17T12:00:31Z"),
             "failed",
-            None,
+            Some(collection),
         )
         .unwrap();
 
@@ -603,12 +680,13 @@ fn the_repair_budget_is_one_round_by_default_and_is_enforced() {
     journal
         .approve(proposal.fingerprint(), at("2026-08-17T12:15:00Z"))
         .unwrap();
+    let recollection = Fingerprint::sha256(b"recollection");
     journal
         .transition(
             RunState::Recollected,
             at("2026-08-17T12:16:00Z"),
             "reran",
-            None,
+            Some(recollection),
         )
         .unwrap();
     journal
@@ -616,7 +694,7 @@ fn the_repair_budget_is_one_round_by_default_and_is_enforced() {
             RunState::ValidationFailed,
             at("2026-08-17T12:16:01Z"),
             "still missing",
-            None,
+            Some(recollection),
         )
         .unwrap();
 
@@ -661,12 +739,13 @@ fn a_raised_budget_permits_exactly_that_many_rounds() {
     journal
         .approve(proposal.fingerprint(), at("2026-08-17T12:15:00Z"))
         .unwrap();
+    let recollection = Fingerprint::sha256(b"recollection");
     journal
         .transition(
             RunState::Recollected,
             at("2026-08-17T12:16:00Z"),
             "reran",
-            None,
+            Some(recollection),
         )
         .unwrap();
     journal
@@ -674,7 +753,7 @@ fn a_raised_budget_permits_exactly_that_many_rounds() {
             RunState::ValidationFailed,
             at("2026-08-17T12:16:01Z"),
             "still missing",
-            None,
+            Some(recollection),
         )
         .unwrap();
     journal
@@ -723,11 +802,17 @@ fn resume_requires_the_first_collection_payload_identity() {
     let mut journal = journal();
     journal.collector_id = Some(collector());
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(Fingerprint::sha256(b"collection")),
+        )
         .unwrap();
 
-    let encoded = serde_json::to_vec(&journal).unwrap();
-    let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+    let mut encoded = serde_json::to_value(&journal).unwrap();
+    encoded["events"][0]["fingerprint"] = serde_json::Value::Null;
+    let error = serde_json::from_value::<RunJournal>(encoded).unwrap_err();
 
     assert!(error
         .to_string()
@@ -863,7 +948,12 @@ fn the_journal_records_no_private_path_and_no_full_source_url() {
 fn the_event_log_is_bounded() {
     let mut journal = journal();
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(Fingerprint::sha256(b"collection")),
+        )
         .unwrap();
     // Fill the log with legal self-referential churn.
     journal.events.resize(
@@ -936,15 +1026,21 @@ fn an_oversized_persisted_event_detail_is_refused_on_resume() {
 #[test]
 fn proposal_recording_is_atomic_at_the_event_limit() {
     let mut journal = journal();
+    let collection = Fingerprint::sha256(b"collection");
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(collection),
+        )
         .unwrap();
     journal
         .transition(
             RunState::ValidationFailed,
             at("2026-08-17T12:00:31Z"),
             "hardware_prize missing",
-            None,
+            Some(collection),
         )
         .unwrap();
     let request = heal_request();
