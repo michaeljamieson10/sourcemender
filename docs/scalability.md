@@ -1,0 +1,77 @@
+# SourceMender scalability model
+
+SourceMender scales by keeping the expensive, nondeterministic work at the
+Bright Data boundary and making every acceptance decision local, bounded, and
+replayable. The current repository proves a single-controller workflow; it does
+not claim distributed production throughput.
+
+## What is bounded today
+
+| Resource | Bound | Enforced in | Failure behavior |
+| --- | ---: | --- | --- |
+| Raw validation payload | 16 MiB | `validate::MAX_PAYLOAD_BYTES` | Reject before JSON parsing |
+| Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
+| Records in shipped contracts | 1–500 | `ExtractionContract` | Reject collapse or excess; validate at most the contract ceiling |
+| Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
+| Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition |
+| Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
+| Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
+| Model response | 2 MiB | CLI analysis boundary | Refuse oversized output |
+
+Strings, URLs, prompts, team sizes, prize values, discovery results, ranking
+entries, report cells, and evidence excerpts have separate field-level bounds.
+Those limits are domain controls rather than substitutes for the outer payload
+and process-output ceilings.
+
+## Cost of one validation
+
+For `n` records and `f` known fields, validation is approximately `O(n × f)`;
+duplicate detection adds `O(n log n)`. Both dimensions are bounded: the shipped
+contracts allow at most 500 records and the schema currently defines 18 fields.
+The validator stops examining records at the contract ceiling once an excess
+has already made the run fail.
+
+Validation, repair-request construction, journal transitions, receipt encoding,
+and verification are pure local work. They need no model, network, credential,
+or Bright Data credit. That separation lets controller capacity grow without
+replicating the expensive remote operation for every check or report view.
+
+## Concurrency today
+
+One CLI process supervises one Bright Data child process at a time. This is an
+intentional correctness boundary: signal forwarding, the shared output budget,
+and whole-process-tree termination have one owner. Separate CLI processes can
+operate on separate run directories, subject to Bright Data's own account and
+collector limits.
+
+The durable unit of work is a run id, not global mutable application state. A
+run carries its own journal, payload fingerprints, approval binding, receipt,
+and verification report. That is the seam for a future queue or multi-worker
+controller: assign one run directory to one worker, then preserve the same
+typed state transitions and evidence checks.
+
+## Safe path to higher throughput
+
+1. Put run ids in a queue and give each run a single writer.
+2. Keep Bright Data calls behind `ScraperOperation`; do not introduce arbitrary
+   command strings in workers.
+3. Store artifacts in content-addressed or write-once object storage while
+   retaining the fingerprints already recorded by receipts.
+4. Move approval to a compare-and-swap transition keyed by the reviewed
+   proposal fingerprint.
+5. Re-run the same deterministic verifier after artifacts are fetched from
+   remote storage.
+6. Add load tests around the existing payload, output, event, timeout, and heal
+   budgets before raising any bound.
+
+Nothing in that path gives a queue, database, model, or scraper permission to
+decide whether data passed. Scaling the effect layer must not move the trust
+boundary.
+
+## Judge-facing claim boundary
+
+The checked-in project demonstrates bounded execution, a real Scraper Studio
+create/run/heal/approve flow, deterministic rejection and re-validation, an
+explicit human approval stop, and independent evidence replay. It is designed
+for horizontal orchestration, but distributed throughput and universal repair
+success are future work, not demonstrated results.

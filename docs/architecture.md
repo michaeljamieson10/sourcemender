@@ -79,4 +79,6 @@ the trust model:
   gaining authority to change either.
 
 For a guided reading path through the implementation, see
-[Code tour](code-tour.md).
+[Code tour](code-tour.md). For the proven capacity bounds and the safe path from
+the current single-controller demo to multi-worker orchestration, see
+[Scalability model](scalability.md).

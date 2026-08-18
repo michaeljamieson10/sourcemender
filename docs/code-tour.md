@@ -99,6 +99,8 @@ quietly skipping it.
 
 That checklist is the scalability strategy: new capabilities plug into explicit
 typed seams, and every seam states the proof obligations that come with it.
+The [scalability model](scalability.md) records the current numeric bounds,
+runtime cost, concurrency boundary, and a safe path to multi-worker execution.
 
 ## Where the competition criteria show up
 
