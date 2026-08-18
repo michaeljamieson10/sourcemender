@@ -9,11 +9,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use sourcemender_core::{
-    CheckId, FieldName, IssueCode, DEFAULT_ANALYSIS_TIMEOUT_SECONDS, DEFAULT_MAX_HEAL_ROUNDS,
-    MAX_ANALYSIS_RESPONSE_BYTES, MAX_CAPTURED_OUTPUT_BYTES, MAX_DISCOVERED_SOURCES,
-    MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
-    MAX_PAYLOAD_BYTES, MAX_RANKED_ENTRIES, MAX_RECEIPT_BYTES, MAX_VALIDATION_ISSUES,
-    MAX_VERIFICATION_METADATA_BYTES,
+    CheckId, FieldName, IssueCode, TimeoutClass, DEFAULT_ANALYSIS_TIMEOUT_SECONDS,
+    DEFAULT_MAX_HEAL_ROUNDS, MAX_ANALYSIS_RESPONSE_BYTES, MAX_CAPTURED_OUTPUT_BYTES,
+    MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS,
+    MAX_JOURNAL_EVENT_DETAIL_CHARS, MAX_PAYLOAD_BYTES, MAX_RANKED_ENTRIES, MAX_RECEIPT_BYTES,
+    MAX_VALIDATION_ISSUES, MAX_VERIFICATION_METADATA_BYTES,
 };
 
 fn manifest(relative: &str) -> String {
@@ -377,6 +377,14 @@ fn reviewer_claim_counts_track_the_typed_registries() {
         architecture.contains(&format!("owns {issue_count} stable failure codes")),
         "architecture issue-code count drifted from IssueCode::all()"
     );
+    let field_count = FieldName::all().len();
+    assert!(scalability.contains(&format!(
+        "| Receipt diagnosis | {issue_count} codes / {field_count} fields |"
+    )));
+    assert!(scalability.contains(&format!(
+        "| Contract profile | {field_count} unique fields / 200-character label |"
+    )));
+
     let check_count = CheckId::all().len();
     assert!(
         judge_guide.contains(&format!("replays {check_count} registered")),
@@ -388,11 +396,11 @@ fn reviewer_claim_counts_track_the_typed_registries() {
             "{name} verification count drifted from CheckId::all()"
         );
     }
+    assert!(scalability.contains(&format!(
+        "| Verification rows | {check_count} registered checks |"
+    )));
     assert!(
-        scalability.contains(&format!(
-            "schema currently defines {} fields",
-            FieldName::all().len()
-        )),
+        scalability.contains(&format!("schema currently defines {field_count} fields")),
         "scalability field count drifted from FieldName::all()"
     );
 
@@ -469,5 +477,24 @@ fn reviewer_claim_counts_track_the_typed_registries() {
     assert!(scalability.contains("| Journal event detail | 4,096 characters |"));
     assert!(scalability.contains(&format!(
         "| Automatic repair rounds | {DEFAULT_MAX_HEAL_ROUNDS} by default |"
+    )));
+
+    let immediate_seconds = TimeoutClass::Immediate.duration().as_secs();
+    let collection_seconds = TimeoutClass::Collection.duration().as_secs();
+    let ai_job_seconds = TimeoutClass::AiJob.duration().as_secs();
+    assert_eq!(
+        (
+            immediate_seconds % 60,
+            collection_seconds % 60,
+            ai_job_seconds % 60
+        ),
+        (0, 0, 0),
+        "document Bright Data deadlines in whole minutes"
+    );
+    assert!(scalability.contains(&format!(
+        "| Bright Data operation time | {} s / {} min / {} min |",
+        immediate_seconds,
+        collection_seconds / 60,
+        ai_job_seconds / 60
     )));
 }
