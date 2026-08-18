@@ -13,6 +13,8 @@
 //!    for, so a stale decision cannot be replayed against different collector
 //!    state.
 
+use std::{fmt, str::FromStr};
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -114,6 +116,26 @@ impl RunId {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl AsRef<str> for RunId {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl fmt::Display for RunId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for RunId {
+    type Err = RunError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
     }
 }
 
@@ -842,5 +864,12 @@ mod tests {
         assert!(RunId::parse("run/nested").is_err());
         assert!(RunId::parse("short").is_err());
         assert!(RunId::parse("-leading-dash-is-flag-shaped").is_err());
+    }
+
+    #[test]
+    fn run_ids_offer_standard_text_interfaces() {
+        let run_id: RunId = "run-20260817-0001".parse().unwrap();
+
+        assert_eq!(run_id.to_string(), run_id.as_ref());
     }
 }

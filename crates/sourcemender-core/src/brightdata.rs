@@ -129,6 +129,15 @@ mod tests {
     }
 
     #[test]
+    fn safe_argv_identifiers_offer_standard_text_interfaces() {
+        let collector: CollectorId = "c_mp3tuab31lswoxvpws".parse().unwrap();
+        let scraper: ScraperName = "source-research.v1".parse().unwrap();
+
+        assert_eq!(collector.to_string(), collector.as_ref());
+        assert_eq!(scraper.to_string(), scraper.as_ref());
+    }
+
+    #[test]
     fn option_shaped_text_never_becomes_a_bare_positional() {
         assert!(BoundedPrompt::description("--name evil").is_err());
         assert!(BoundedPrompt::heal_prompt("-o /etc/passwd").is_err());
