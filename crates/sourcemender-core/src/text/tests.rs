@@ -119,6 +119,28 @@ fn ascii_alias_matching_is_case_insensitive_and_exact() {
 }
 
 #[test]
+fn identifier_admission_returns_the_canonical_candidate_on_every_path() {
+    let starts_with_id = |value: &str| value.starts_with("id-");
+
+    assert_eq!(
+        admit_trimmed_identifier("id-valid".to_owned(), starts_with_id),
+        Ok("id-valid".to_owned())
+    );
+    assert_eq!(
+        admit_trimmed_identifier("  id-valid  ".to_owned(), starts_with_id),
+        Ok("id-valid".to_owned())
+    );
+    assert_eq!(
+        admit_trimmed_identifier("invalid".to_owned(), starts_with_id),
+        Err("invalid".to_owned())
+    );
+    assert_eq!(
+        admit_trimmed_identifier("  invalid  ".to_owned(), starts_with_id),
+        Err("invalid".to_owned())
+    );
+}
+
+#[test]
 fn registry_keys_are_ascii_bounded_and_case_explicit() {
     for key in ["live", "collect-1.fingerprint", "source_url", "v2"] {
         assert!(is_lowercase_registry_key(key), "rejected {key:?}");

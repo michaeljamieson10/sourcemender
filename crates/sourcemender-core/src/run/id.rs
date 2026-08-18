@@ -5,6 +5,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use super::RunError;
+use crate::text::admit_trimmed_identifier;
 
 const MIN_RUN_ID_BYTES: usize = 8;
 const MAX_RUN_ID_BYTES: usize = 64;
@@ -27,17 +28,9 @@ impl RunId {
     }
 
     fn from_owned(value: String) -> Result<Self, RunError> {
-        let trimmed = value.trim();
-        let valid = run_id_is_valid(trimmed);
-        let already_canonical = trimmed.len() == value.len();
-        match (valid, already_canonical) {
-            (true, true) => Ok(Self(value)),
-            (false, true) => Err(RunError::InvalidRunId { value }),
-            (true, false) => Ok(Self(trimmed.to_owned())),
-            (false, false) => Err(RunError::InvalidRunId {
-                value: trimmed.to_owned(),
-            }),
-        }
+        admit_trimmed_identifier(value, run_id_is_valid)
+            .map(Self)
+            .map_err(|value| RunError::InvalidRunId { value })
     }
 
     /// Borrow the validated identifier spelling.

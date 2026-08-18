@@ -96,6 +96,26 @@ pub(crate) fn starts_with_ascii_case_insensitive(value: &str, marker: &str) -> b
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(marker.as_bytes()))
 }
 
+/// Trim and validate an owned identifier without cloning an already-canonical
+/// value.
+///
+/// Both outcomes retain the canonical candidate spelling. That lets each
+/// identifier type attach its own domain error without duplicating the subtle
+/// ownership matrix for valid/invalid and trimmed/untrimmed input.
+pub(crate) fn admit_trimmed_identifier(
+    value: String,
+    is_valid: impl FnOnce(&str) -> bool,
+) -> Result<String, String> {
+    let trimmed = value.trim();
+    let already_canonical = trimmed.len() == value.len();
+    match (is_valid(trimmed), already_canonical) {
+        (true, true) => Ok(value),
+        (false, true) => Err(value),
+        (true, false) => Ok(trimmed.to_owned()),
+        (false, false) => Err(trimmed.to_owned()),
+    }
+}
+
 /// Const-safe exact string comparison for compile-time registry proofs.
 // Rust's dead-code analysis does not count calls from anonymous const
 // assertions, even though removing this function breaks those proofs.

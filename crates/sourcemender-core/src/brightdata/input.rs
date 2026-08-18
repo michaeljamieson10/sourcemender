@@ -5,7 +5,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use super::{MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS};
-use crate::text::{collapse_whitespace, is_canonical_single_line};
+use crate::text::{admit_trimmed_identifier, collapse_whitespace, is_canonical_single_line};
 
 const COLLECTOR_ID_PREFIX: &str = "c_";
 const MIN_COLLECTOR_ID_SUFFIX_BYTES: usize = 4;
@@ -86,17 +86,9 @@ impl CollectorId {
     }
 
     fn from_owned(value: String) -> Result<Self, AdapterError> {
-        let trimmed = value.trim();
-        let valid = collector_id_is_valid(trimmed);
-        let already_canonical = trimmed.len() == value.len();
-        match (valid, already_canonical) {
-            (true, true) => Ok(Self(value)),
-            (false, true) => Err(AdapterError::InvalidCollectorId { value }),
-            (true, false) => Ok(Self(trimmed.to_owned())),
-            (false, false) => Err(AdapterError::InvalidCollectorId {
-                value: trimmed.to_owned(),
-            }),
-        }
+        admit_trimmed_identifier(value, collector_id_is_valid)
+            .map(Self)
+            .map_err(|value| AdapterError::InvalidCollectorId { value })
     }
 
     /// Borrow the validated identifier spelling.
