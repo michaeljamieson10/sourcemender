@@ -241,6 +241,12 @@ fn an_oversized_response_is_refused_before_json_parsing() {
             max: MAX_DISCOVERY_RESPONSE_BYTES,
         }
     );
+
+    let at_limit = vec![b' '; MAX_DISCOVERY_RESPONSE_BYTES];
+    assert!(matches!(
+        parse_discovery(&at_limit, "q", "i", at()).unwrap_err(),
+        DiscoveryError::NotJson(_)
+    ));
 }
 
 #[test]
