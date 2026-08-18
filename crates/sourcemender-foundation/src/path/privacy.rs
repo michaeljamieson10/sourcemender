@@ -1,5 +1,7 @@
 //! Shared detection of credentials and private filesystem references.
 
+use std::borrow::Cow;
+
 /// True when a secret-shaped prefix match at byte `start` sits inside a URL.
 ///
 /// The match must be in the URL path, after the authority and before any query
@@ -31,11 +33,12 @@ pub fn secret_prefix_is_inside_url(value: &str, start: usize) -> bool {
 /// Blank every complete, valid canonical asset route so the classifier never
 /// sees it. Routes that fail validation are left in place and are classified
 /// like any other text, so an attempt to smuggle a location through the route
-/// shape is refused rather than skipped.
-fn scrub_canonical_asset_routes(value: &str) -> String {
+/// shape is refused rather than skipped. Text with no route is borrowed so a
+/// large ordinary payload pays no copy merely for passing this scan.
+fn scrub_canonical_asset_routes(value: &str) -> Cow<'_, str> {
     const PREFIX: &str = "/api/projects/";
     if !value.contains(PREFIX) {
-        return value.to_owned();
+        return Cow::Borrowed(value);
     }
     let mut out = String::with_capacity(value.len());
     let mut rest = value;
@@ -74,7 +77,7 @@ fn scrub_canonical_asset_routes(value: &str) -> String {
         rest = remainder;
     }
     out.push_str(rest);
-    out
+    Cow::Owned(out)
 }
 
 /// Is this the editor's canonical project asset route?
@@ -170,9 +173,12 @@ pub fn contains_private_path(value: &str) -> bool {
 
 /// Markers that cannot be confused with ordinary prose or public HTTP(S) URLs.
 fn has_unambiguous_private_path_marker(value: &str) -> bool {
-    value.to_ascii_lowercase().contains("file://")
-        || value.contains("\\\\")
+    value.contains("\\\\")
         || value.contains(":///")
+        || value
+            .as_bytes()
+            .windows(b"file://".len())
+            .any(|candidate| candidate.eq_ignore_ascii_case(b"file://"))
 }
 
 fn is_path_token_delimiter(character: char) -> bool {
