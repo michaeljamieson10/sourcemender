@@ -1,0 +1,103 @@
+//! Strict calendar and timestamp parsing for normalized opportunities.
+
+use serde::{Deserialize, Serialize};
+use sourcemender_foundation::UtcTimestamp;
+use time::{format_description::well_known::Rfc3339, Date, Month, OffsetDateTime};
+
+/// A date field was not a strict `YYYY-MM-DD` calendar date.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DateParseError;
+
+/// A `YYYY-MM-DD` calendar date.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CalendarDate(Date);
+
+impl CalendarDate {
+    /// Parse a strict `YYYY-MM-DD` date.
+    ///
+    /// Hand-rolled rather than using a format description so the crate does not
+    /// need the `time` crate's `macros` feature, which the workspace does not
+    /// enable. Strictness is deliberate: `17/08/2026` and `2026-8-1` are
+    /// rejected, because a collector that starts emitting a different date
+    /// format has drifted and we want to hear about it.
+    pub fn parse(value: &str) -> Result<Self, DateParseError> {
+        let trimmed = value.trim();
+        let bytes = trimmed.as_bytes();
+        if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+            return Err(DateParseError);
+        }
+        if !bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| matches!(index, 4 | 7) || byte.is_ascii_digit())
+        {
+            return Err(DateParseError);
+        }
+        let year: i32 = trimmed[0..4].parse().map_err(|_| DateParseError)?;
+        let month: u8 = trimmed[5..7].parse().map_err(|_| DateParseError)?;
+        let day: u8 = trimmed[8..10].parse().map_err(|_| DateParseError)?;
+        let month = Month::try_from(month).map_err(|_| DateParseError)?;
+        Date::from_calendar_date(year, month, day)
+            .map(Self)
+            .map_err(|_| DateParseError)
+    }
+
+    /// Return the underlying calendar date for comparisons and arithmetic.
+    #[must_use]
+    pub const fn as_date(self) -> Date {
+        self.0
+    }
+
+    /// Format the date in its canonical `YYYY-MM-DD` representation.
+    #[must_use]
+    pub fn to_iso(self) -> String {
+        format!(
+            "{:04}-{:02}-{:02}",
+            self.0.year(),
+            u8::from(self.0.month()),
+            self.0.day()
+        )
+    }
+
+    /// Midnight UTC on this date, for ordering against RFC 3339 deadlines.
+    #[must_use]
+    pub fn at_utc_midnight(self) -> OffsetDateTime {
+        self.0.midnight().assume_utc()
+    }
+}
+
+impl Serialize for CalendarDate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(&self.to_iso())
+    }
+}
+
+impl<'de> Deserialize<'de> for CalendarDate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+        let value = String::deserialize(deserializer)?;
+        Self::parse(&value).map_err(|DateParseError| D::Error::custom("expected YYYY-MM-DD"))
+    }
+}
+
+/// Parse an RFC 3339 UTC timestamp the way `sourcemender-core` expects.
+pub(crate) fn parse_timestamp(value: &str) -> Option<UtcTimestamp> {
+    let trimmed = value.trim();
+    if let Ok(parsed) = UtcTimestamp::parse(trimmed) {
+        return Some(parsed);
+    }
+    // `UtcTimestamp::parse` accepts only a UTC spelling, but a collector may
+    // legitimately report a local offset such as `-04:00`. RFC 3339 with any
+    // offset still names one real instant, so convert it to UTC and re-parse
+    // through the core type rather than rejecting a timestamp that is not
+    // ambiguous — persisted output stays canonical either way.
+    let parsed = OffsetDateTime::parse(trimmed, &Rfc3339).ok()?;
+    let utc = parsed.to_offset(time::UtcOffset::UTC);
+    UtcTimestamp::parse(&utc.format(&Rfc3339).ok()?).ok()
+}

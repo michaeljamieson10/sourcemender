@@ -1,0 +1,118 @@
+//! Validated public URLs used by normalized opportunity records.
+
+use serde::{Deserialize, Serialize};
+use sourcemender_foundation::Fingerprint;
+
+use super::{ALLOWED_URL_SCHEMES, MAX_URL_CHARS};
+
+/// Why a candidate URL was rejected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UrlProblem {
+    /// Not an absolute `scheme://host` URL, or the host is unusable.
+    Malformed,
+    /// Well formed but the scheme is outside [`ALLOWED_URL_SCHEMES`].
+    SchemeDisallowed,
+    /// Longer than the 2,048-character safety limit.
+    TooLong,
+}
+
+/// An absolute public URL with an allowlisted scheme and no embedded userinfo.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct SourceUrl(String);
+
+impl SourceUrl {
+    /// Validate a candidate URL.
+    ///
+    /// Deliberately hand-rolled and strict rather than permissive: this runs on
+    /// data from a remote worker, and the checks it makes (scheme allowlist,
+    /// no userinfo, host must look like a host) are exactly the ones a
+    /// general-purpose parser would happily accept.
+    pub fn parse(value: &str) -> Result<Self, UrlProblem> {
+        let trimmed = value.trim();
+        if trimmed.chars().count() > MAX_URL_CHARS {
+            return Err(UrlProblem::TooLong);
+        }
+        let Some((scheme, rest)) = trimmed.split_once("://") else {
+            return Err(UrlProblem::Malformed);
+        };
+        if scheme.is_empty()
+            || !scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
+        {
+            return Err(UrlProblem::Malformed);
+        }
+        let scheme_lower = scheme.to_ascii_lowercase();
+        if !ALLOWED_URL_SCHEMES.contains(&scheme_lower.as_str()) {
+            return Err(UrlProblem::SchemeDisallowed);
+        }
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        if authority.is_empty() {
+            return Err(UrlProblem::Malformed);
+        }
+        // `https://user:token@host/` is a credential smuggled into a URL. It is
+        // never legitimate in extracted public-web data and must never be
+        // persisted into a receipt.
+        if authority.contains('@') {
+            return Err(UrlProblem::Malformed);
+        }
+        let host = authority.split(':').next().unwrap_or_default();
+        if host.is_empty()
+            || !host.contains('.')
+            || host.starts_with('.')
+            || host.ends_with('.')
+            || host
+                .chars()
+                .any(|c| c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>'))
+        {
+            return Err(UrlProblem::Malformed);
+        }
+        Ok(Self(trimmed.to_owned()))
+    }
+
+    /// Borrow the validated URL spelling exactly as supplied.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// A privacy-safe stand-in for receipts.
+    ///
+    /// Receipts record *which* source a run used without pinning the exact
+    /// query string, which can carry tracking or session material.
+    #[must_use]
+    pub fn fingerprint(&self) -> Fingerprint {
+        Fingerprint::sha256(self.0.as_bytes())
+    }
+
+    /// `host/first-path-segment` — enough to recognise a source on screen,
+    /// not enough to leak a query string.
+    #[must_use]
+    pub fn display_origin(&self) -> String {
+        let rest = self.0.split_once("://").map_or("", |(_, rest)| rest);
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        let path = rest
+            .get(authority.len()..)
+            .unwrap_or_default()
+            .split(['?', '#'])
+            .next()
+            .unwrap_or_default();
+        let first_segment = path.split('/').find(|segment| !segment.is_empty());
+        first_segment.map_or_else(
+            || authority.to_owned(),
+            |segment| format!("{authority}/{segment}"),
+        )
+    }
+}
+
+impl<'de> Deserialize<'de> for SourceUrl {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+        let value = String::deserialize(deserializer)?;
+        Self::parse(&value).map_err(|problem| D::Error::custom(format!("invalid url: {problem:?}")))
+    }
+}

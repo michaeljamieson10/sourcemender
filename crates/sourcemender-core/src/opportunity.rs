@@ -10,7 +10,14 @@
 
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
-use time::{format_description::well_known::Rfc3339, Date, Month, OffsetDateTime};
+
+mod date;
+mod url;
+
+pub use date::{CalendarDate, DateParseError};
+pub use url::{SourceUrl, UrlProblem};
+
+pub(crate) use date::parse_timestamp;
 
 /// The only document schema this build can read or write.
 pub const SCHEMA_VERSION: &str = "sourcemender.research-opportunity.v1";
@@ -42,200 +49,6 @@ pub const MAX_EVIDENCE_ENTRIES: usize = 32;
 pub const MAX_PRIZE_VALUE_USD: u64 = 10_000_000;
 /// Above this a "team" is a conference.
 pub const MAX_TEAM_SIZE: u32 = 1_000;
-
-/// Why a candidate URL was rejected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UrlProblem {
-    /// Not an absolute `scheme://host` URL, or the host is unusable.
-    Malformed,
-    /// Well formed but the scheme is outside [`ALLOWED_URL_SCHEMES`].
-    SchemeDisallowed,
-    /// Longer than the 2,048-character safety limit.
-    TooLong,
-}
-
-/// An absolute public URL with an allowlisted scheme and no embedded userinfo.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[serde(transparent)]
-pub struct SourceUrl(String);
-
-impl SourceUrl {
-    /// Validate a candidate URL.
-    ///
-    /// Deliberately hand-rolled and strict rather than permissive: this runs on
-    /// data from a remote worker, and the checks it makes (scheme allowlist,
-    /// no userinfo, host must look like a host) are exactly the ones a
-    /// general-purpose parser would happily accept.
-    pub fn parse(value: &str) -> Result<Self, UrlProblem> {
-        let trimmed = value.trim();
-        if trimmed.chars().count() > MAX_URL_CHARS {
-            return Err(UrlProblem::TooLong);
-        }
-        let Some((scheme, rest)) = trimmed.split_once("://") else {
-            return Err(UrlProblem::Malformed);
-        };
-        if scheme.is_empty()
-            || !scheme
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
-        {
-            return Err(UrlProblem::Malformed);
-        }
-        let scheme_lower = scheme.to_ascii_lowercase();
-        if !ALLOWED_URL_SCHEMES.contains(&scheme_lower.as_str()) {
-            return Err(UrlProblem::SchemeDisallowed);
-        }
-        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        if authority.is_empty() {
-            return Err(UrlProblem::Malformed);
-        }
-        // `https://user:token@host/` is a credential smuggled into a URL. It is
-        // never legitimate in extracted public-web data and must never be
-        // persisted into a receipt.
-        if authority.contains('@') {
-            return Err(UrlProblem::Malformed);
-        }
-        let host = authority.split(':').next().unwrap_or_default();
-        if host.is_empty()
-            || !host.contains('.')
-            || host.starts_with('.')
-            || host.ends_with('.')
-            || host
-                .chars()
-                .any(|c| c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>'))
-        {
-            return Err(UrlProblem::Malformed);
-        }
-        Ok(Self(trimmed.to_owned()))
-    }
-
-    /// Borrow the validated URL spelling exactly as supplied.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// A privacy-safe stand-in for receipts.
-    ///
-    /// Receipts record *which* source a run used without pinning the exact
-    /// query string, which can carry tracking or session material.
-    #[must_use]
-    pub fn fingerprint(&self) -> Fingerprint {
-        Fingerprint::sha256(self.0.as_bytes())
-    }
-
-    /// `host/first-path-segment` — enough to recognise a source on screen,
-    /// not enough to leak a query string.
-    #[must_use]
-    pub fn display_origin(&self) -> String {
-        let rest = self.0.split_once("://").map_or("", |(_, rest)| rest);
-        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        let path = rest
-            .get(authority.len()..)
-            .unwrap_or_default()
-            .split(['?', '#'])
-            .next()
-            .unwrap_or_default();
-        let first_segment = path.split('/').find(|segment| !segment.is_empty());
-        first_segment.map_or_else(
-            || authority.to_owned(),
-            |segment| format!("{authority}/{segment}"),
-        )
-    }
-}
-
-impl<'de> Deserialize<'de> for SourceUrl {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use serde::de::Error as _;
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(|problem| D::Error::custom(format!("invalid url: {problem:?}")))
-    }
-}
-
-/// A date field was not a strict `YYYY-MM-DD` calendar date.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DateParseError;
-
-/// A `YYYY-MM-DD` calendar date.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CalendarDate(Date);
-
-impl CalendarDate {
-    /// Parse a strict `YYYY-MM-DD` date.
-    ///
-    /// Hand-rolled rather than using a format description so the crate does not
-    /// need the `time` crate's `macros` feature, which the workspace does not
-    /// enable. Strictness is deliberate: `17/08/2026` and `2026-8-1` are
-    /// rejected, because a collector that starts emitting a different date
-    /// format has drifted and we want to hear about it.
-    pub fn parse(value: &str) -> Result<Self, DateParseError> {
-        let trimmed = value.trim();
-        let bytes = trimmed.as_bytes();
-        if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
-            return Err(DateParseError);
-        }
-        if !bytes
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| matches!(index, 4 | 7) || byte.is_ascii_digit())
-        {
-            return Err(DateParseError);
-        }
-        let year: i32 = trimmed[0..4].parse().map_err(|_| DateParseError)?;
-        let month: u8 = trimmed[5..7].parse().map_err(|_| DateParseError)?;
-        let day: u8 = trimmed[8..10].parse().map_err(|_| DateParseError)?;
-        let month = Month::try_from(month).map_err(|_| DateParseError)?;
-        Date::from_calendar_date(year, month, day)
-            .map(Self)
-            .map_err(|_| DateParseError)
-    }
-
-    /// Return the underlying calendar date for comparisons and arithmetic.
-    #[must_use]
-    pub const fn as_date(self) -> Date {
-        self.0
-    }
-
-    /// Format the date in its canonical `YYYY-MM-DD` representation.
-    #[must_use]
-    pub fn to_iso(self) -> String {
-        format!(
-            "{:04}-{:02}-{:02}",
-            self.0.year(),
-            u8::from(self.0.month()),
-            self.0.day()
-        )
-    }
-
-    /// Midnight UTC on this date, for ordering against RFC 3339 deadlines.
-    #[must_use]
-    pub fn at_utc_midnight(self) -> OffsetDateTime {
-        self.0.midnight().assume_utc()
-    }
-}
-
-impl Serialize for CalendarDate {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(&self.to_iso())
-    }
-}
-
-impl<'de> Deserialize<'de> for CalendarDate {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use serde::de::Error as _;
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(|DateParseError| D::Error::custom("expected YYYY-MM-DD"))
-    }
-}
 
 /// How participants can attend an opportunity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -435,22 +248,6 @@ impl ResearchDocument {
     pub fn fingerprint(&self) -> Result<Fingerprint, serde_json::Error> {
         Ok(Fingerprint::sha256(self.to_canonical_json()?))
     }
-}
-
-/// Parse an RFC 3339 UTC timestamp the way `sourcemender-core` expects.
-pub(crate) fn parse_timestamp(value: &str) -> Option<UtcTimestamp> {
-    let trimmed = value.trim();
-    if let Ok(parsed) = UtcTimestamp::parse(trimmed) {
-        return Some(parsed);
-    }
-    // `UtcTimestamp::parse` accepts only a UTC spelling, but a collector may
-    // legitimately report a local offset such as `-04:00`. RFC 3339 with any
-    // offset still names one real instant, so convert it to UTC and re-parse
-    // through the core type rather than rejecting a timestamp that is not
-    // ambiguous — persisted output stays canonical either way.
-    let parsed = OffsetDateTime::parse(trimmed, &Rfc3339).ok()?;
-    let utc = parsed.to_offset(time::UtcOffset::UTC);
-    UtcTimestamp::parse(&utc.format(&Rfc3339).ok()?).ok()
 }
 
 #[cfg(test)]
