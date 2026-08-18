@@ -41,6 +41,11 @@ impl RunId {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Whether the public parser would admit this text, without storing it.
+    pub(crate) fn text_is_admissible(value: &str) -> bool {
+        run_id_is_valid(value.trim())
+    }
 }
 
 impl AsRef<str> for RunId {

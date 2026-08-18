@@ -77,7 +77,7 @@ impl VerificationReport {
 
     fn has_complete_registry(&self) -> bool {
         self.schema_version == VERIFICATION_SCHEMA_VERSION
-            && crate::run::RunId::parse(&self.run_id).is_ok()
+            && crate::run::RunId::text_is_admissible(&self.run_id)
             && self
                 .checks
                 .iter()
