@@ -14,6 +14,11 @@ use sourcemender_core::{
     MAX_PAYLOAD_BYTES, MAX_RECEIPT_BYTES, MAX_VALIDATION_ISSUES, MAX_VERIFICATION_METADATA_BYTES,
 };
 
+const _: () = assert!(
+    MAX_RECEIPT_BYTES <= MAX_VERIFICATION_METADATA_BYTES,
+    "the receipt writer must never emit more bytes than replay admits"
+);
+
 fn manifest(relative: &str) -> String {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     fs::read_to_string(core_dir.join(relative)).expect("workspace manifest must be readable")
