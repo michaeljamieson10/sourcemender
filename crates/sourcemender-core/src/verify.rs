@@ -351,25 +351,6 @@ fn document_source<'a>(
     ))
 }
 
-/// The same decision for evidence that is raw bytes rather than a parsed type.
-fn missing_bytes(
-    id: CheckId,
-    present: bool,
-    claimed: bool,
-    nothing_to_check: &str,
-) -> VerificationCheck {
-    if claimed && !present {
-        VerificationCheck::failed(
-            id,
-            "the receipt records this identity but the artifact is missing",
-            "the artifact on disk",
-            "missing",
-        )
-    } else {
-        VerificationCheck::skipped(id, nothing_to_check)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

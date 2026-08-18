@@ -3,7 +3,7 @@
 use serde::Serialize;
 use sourcemender_foundation::{Fingerprint, FingerprintWriter};
 
-use super::{missing_bytes, CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
+use super::{CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::contract::ExtractionContract;
 use crate::receipt::ValidationSummary;
 use crate::text::comma_separated;
@@ -100,7 +100,7 @@ fn verify_collection(
                 )
             }
         }
-        None => missing_bytes(spec.fingerprint_id, false, true, spec.missing_detail),
+        None => missing_claimed_payload(spec.fingerprint_id),
     };
     let payload = payload.unwrap_or_default();
     let determinism = if payload.len() > MAX_PAYLOAD_BYTES {
@@ -116,6 +116,17 @@ fn verify_collection(
     };
 
     [fingerprint, determinism]
+}
+
+/// A receipt summary always names a payload fingerprint, so absent bytes are a
+/// failed proof rather than a collection round that never happened.
+fn missing_claimed_payload(id: CheckId) -> VerificationCheck {
+    VerificationCheck::failed(
+        id,
+        "the receipt records this identity but the artifact is missing",
+        "the artifact on disk",
+        "missing",
+    )
 }
 
 /// Refuse an oversized payload consistently across both proof obligations.
