@@ -145,18 +145,18 @@ impl RunJournal {
             ));
         }
 
-        let (replayed_state, replayed_at, requested_rounds) = self.replay_history()?;
-        if replayed_state != self.state {
+        let history = self.replay_history()?;
+        if history.final_state != self.state {
             return Err(Self::invalid_journal(
                 "current state does not match the final event",
             ));
         }
-        if replayed_at != self.updated_at {
+        if history.updated_at != self.updated_at {
             return Err(Self::invalid_journal(
                 "updated_at does not match the final event",
             ));
         }
-        if requested_rounds != self.heal_rounds {
+        if history.heal_rounds != self.heal_rounds {
             return Err(Self::invalid_journal(
                 "repair-round count does not match the event history",
             ));
@@ -170,7 +170,7 @@ impl RunJournal {
     }
 
     /// Replay the append-only portion through the lifecycle graph.
-    fn replay_history(&self) -> Result<(RunState, UtcTimestamp, u32), RunError> {
+    fn replay_history(&self) -> Result<ReplayedHistory, RunError> {
         let mut previous_state = RunState::Prepared;
         let mut previous_at = self.created_at;
         let mut requested_rounds = 0_u32;
@@ -201,7 +201,11 @@ impl RunJournal {
             previous_state = event.state;
             previous_at = event.at;
         }
-        Ok((previous_state, previous_at, requested_rounds))
+        Ok(ReplayedHistory {
+            final_state: previous_state,
+            updated_at: previous_at,
+            heal_rounds: requested_rounds,
+        })
     }
 
     /// Check the content-bound state that exists only at the approval pause.
@@ -261,4 +265,11 @@ impl RunJournal {
     const fn invalid_journal(detail: &'static str) -> RunError {
         RunError::InvalidJournal { detail }
     }
+}
+
+/// Claims reconstructed solely from the append-only event sequence.
+struct ReplayedHistory {
+    final_state: RunState,
+    updated_at: UtcTimestamp,
+    heal_rounds: u32,
 }
