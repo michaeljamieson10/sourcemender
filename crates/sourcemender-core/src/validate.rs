@@ -8,7 +8,7 @@
 //! An LLM may rank, summarize, or explain records *after* this returns
 //! [`ValidationStatus::Passed`]. It may never decide whether extraction worked.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
@@ -348,7 +348,7 @@ fn check_record_count(
 
 /// `records` carries each survivor's index in the original payload.
 fn check_duplicates(records: &[(usize, ResearchOpportunity)], issues: &mut Vec<ValidationIssue>) {
-    let mut seen = BTreeMap::new();
+    let mut seen = HashMap::with_capacity(records.len());
     for (index, record) in records {
         let identity = record.identity();
         if let Some(first) = seen.get(&identity) {

@@ -89,9 +89,10 @@ public citation URL, excerpt ceiling, team-size range, and prize-value ceiling
 are re-applied before downstream analysis can consume a document read from
 disk. Team ranges, announcement/deadline order, and hardware-prize descriptions
 must also remain internally consistent, and opportunity identities must remain
-unique. Replay computes each bounded document identity once and retains the
-digests in one contiguous vector instead of a separately allocated search-tree
-node per record. Persisted privacy-safe source origins are length-gated before replay
+unique. Live validation maps each streamed identity to its first payload index,
+and replay retains each digest in one bounded hash index. Both paths compute an
+identity once per record and avoid a separately allocated search-tree node per
+record. Persisted privacy-safe source origins are length-gated before replay
 constructs a temporary public URL for canonicality checking; validation then
 compares its borrowed authority and first path segment instead of allocating a
 URL object and a second projected label. Canonical URLs reuse the string buffer
