@@ -1,6 +1,6 @@
 //! Stable verification vocabulary and individual check results.
 
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 use serde::{Deserialize, Serialize};
 
@@ -215,39 +215,39 @@ impl<'de> Deserialize<'de> for VerificationCheck {
 }
 
 impl VerificationCheck {
-    pub(super) fn passed(id: CheckId, detail: impl AsRef<str>) -> Self {
+    pub(super) fn passed<'a>(id: CheckId, detail: impl Into<Cow<'a, str>>) -> Self {
         Self {
             id,
             title: id.title().to_owned(),
             status: CheckStatus::Passed,
-            detail: bounded_check_text(detail, MAX_CHECK_DETAIL_CHARS),
+            detail: bounded_check_text(detail.into(), MAX_CHECK_DETAIL_CHARS),
             expected: None,
             actual: None,
         }
     }
 
-    pub(super) fn failed(
+    pub(super) fn failed<'detail, 'expected, 'actual>(
         id: CheckId,
-        detail: impl AsRef<str>,
-        expected: impl AsRef<str>,
-        actual: impl AsRef<str>,
+        detail: impl Into<Cow<'detail, str>>,
+        expected: impl Into<Cow<'expected, str>>,
+        actual: impl Into<Cow<'actual, str>>,
     ) -> Self {
         Self {
             id,
             title: id.title().to_owned(),
             status: CheckStatus::Failed,
-            detail: bounded_check_text(detail, MAX_CHECK_DETAIL_CHARS),
-            expected: Some(bounded_check_text(expected, MAX_CHECK_VALUE_CHARS)),
-            actual: Some(bounded_check_text(actual, MAX_CHECK_VALUE_CHARS)),
+            detail: bounded_check_text(detail.into(), MAX_CHECK_DETAIL_CHARS),
+            expected: Some(bounded_check_text(expected.into(), MAX_CHECK_VALUE_CHARS)),
+            actual: Some(bounded_check_text(actual.into(), MAX_CHECK_VALUE_CHARS)),
         }
     }
 
-    pub(super) fn skipped(id: CheckId, detail: impl AsRef<str>) -> Self {
+    pub(super) fn skipped<'a>(id: CheckId, detail: impl Into<Cow<'a, str>>) -> Self {
         Self {
             id,
             title: id.title().to_owned(),
             status: CheckStatus::Skipped,
-            detail: bounded_check_text(detail, MAX_CHECK_DETAIL_CHARS),
+            detail: bounded_check_text(detail.into(), MAX_CHECK_DETAIL_CHARS),
             expected: None,
             actual: None,
         }
@@ -279,8 +279,12 @@ impl VerificationCheck {
 }
 
 /// Normalize remote or persisted text into one bounded terminal-safe line.
-fn bounded_check_text(value: impl AsRef<str>, max: usize) -> String {
-    bounded_single_line(value.as_ref(), max, "(empty)")
+fn bounded_check_text(value: Cow<'_, str>, max: usize) -> String {
+    if is_canonical_single_line(&value, max) {
+        value.into_owned()
+    } else {
+        bounded_single_line(&value, max, "(empty)")
+    }
 }
 
 fn text_is_canonical(value: &str, max: usize) -> bool {
@@ -404,6 +408,16 @@ mod tests {
             .is_some_and(|value| value.chars().count() <= MAX_CHECK_VALUE_CHARS));
         assert_eq!(failed.actual.as_deref(), Some("(empty)"));
         assert!(failed.is_well_formed());
+    }
+
+    #[test]
+    fn canonical_owned_check_text_keeps_its_buffer() {
+        let detail = "sha256 abcdef0123456789".to_owned();
+        let original_buffer = detail.as_ptr();
+
+        let check = VerificationCheck::passed(CheckId::Collect1Fingerprint, detail);
+
+        assert_eq!(check.detail.as_ptr(), original_buffer);
     }
 
     #[test]

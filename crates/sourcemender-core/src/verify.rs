@@ -121,12 +121,12 @@ fn unreadable_receipt_report(
         mode: RunMode::Unknown,
         checks: vec![VerificationCheck::failed(
             CheckId::ReceiptSchema,
-            detail,
+            detail.as_ref(),
             format!(
                 "{} (at most {MAX_VERIFICATION_METADATA_BYTES} bytes)",
                 crate::receipt::RECEIPT_SCHEMA_VERSION
             ),
-            actual,
+            actual.as_ref(),
         )],
         verified_at: now,
     }
@@ -141,7 +141,7 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
             &receipt.schema_version,
         )
     } else {
-        VerificationCheck::passed(CheckId::ReceiptSchema, &receipt.schema_version)
+        VerificationCheck::passed(CheckId::ReceiptSchema, receipt.schema_version.as_str())
     };
 
     let privacy = match RunReceipt::verify_privacy(receipt_bytes) {
@@ -208,7 +208,7 @@ fn verify_schema_stability(receipt: &RunReceipt) -> VerificationCheck {
             if initial.contract_id == receipt.contract_id
                 && final_validation.contract_id == receipt.contract_id
             {
-                VerificationCheck::passed(CheckId::SchemaStability, &receipt.contract_id)
+                VerificationCheck::passed(CheckId::SchemaStability, receipt.contract_id.as_str())
             } else {
                 VerificationCheck::failed(
                     CheckId::SchemaStability,

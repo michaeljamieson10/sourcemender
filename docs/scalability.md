@@ -155,7 +155,9 @@ from borrowed URL slices as well, and repair verification compares those slices
 against the receipt before materializing a label only for a mismatch; callers
 that need to persist an origin still receive the same owned projection. Receipt
 schema, contract, and repair-lineage values likewise stay borrowed until a
-bounded verification row actually owns them. Bounded
+bounded verification row actually owns them. Canonical formatted mismatch and
+fingerprint labels transfer their existing owned buffer into that row; borrowed
+remote text is still normalized directly into the 512-character ceiling. Bounded
 requirements text uses the shared whitespace normalizer to append its retained
 prefix in place, so constructing a prompt does not create one short-lived
 excerpt allocation per record.
