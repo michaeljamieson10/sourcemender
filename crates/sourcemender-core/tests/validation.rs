@@ -221,9 +221,12 @@ fn scalar_payload_kinds_have_stable_diagnostics() {
 }
 
 #[test]
-fn an_oversized_payload_is_refused_before_parsing() {
+fn the_payload_byte_ceiling_is_inclusive() {
     let huge = vec![b' '; sourcemender_core::MAX_PAYLOAD_BYTES + 1];
     assert_rejected_with(&huge, &strict(), IssueCode::ResearchUnexpectedShape);
+
+    let at_limit = vec![b' '; sourcemender_core::MAX_PAYLOAD_BYTES];
+    assert_rejected_with(&at_limit, &strict(), IssueCode::ResearchEmptyResult);
 }
 
 // --- privacy ---------------------------------------------------------------
