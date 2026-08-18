@@ -72,17 +72,18 @@ admits bounded structured bytes, `record.rs` checks cross-field domain rules,
 stable machine-readable rejection identity and `issue.rs` attaches record and
 field context. Payload privacy scans cover both the raw envelope and decoded
 JSON keys and strings, so Unicode escapes cannot hide credential or private-path
-shapes. Contract requiredness applies at those typed readers too: a
-required key must contain meaningful text or a recognized vocabulary value,
-not merely exist as a blank or unknown JSON string. That issue boundary also
-bounds operator text and redacts recognized credential or private-path shapes
-before a diagnostic can be persisted; deserialization applies the same rule
-during replay. Source citations retain useful verbatim layout whitespace, but
-both live admission and replay reject non-whitespace terminal controls before
-an excerpt can enter a canonical document. `validate.rs` orchestrates that
-live-payload path and decides whether a canonical document may exist;
-`validate/document.rs` separately admits and re-validates a persisted document
-envelope.
+shapes. Contract requiredness applies at those typed readers too: a required
+key must contain meaningful text or a recognized vocabulary value, not merely
+exist as a blank or unknown JSON string. Normalized record prose strips terminal
+controls as it collapses whitespace; persisted replay rejects a forged form
+that still contains one. The issue boundary also bounds operator text and
+redacts recognized credential or private-path shapes before a diagnostic can
+be persisted; deserialization applies the same rule during replay. Source
+citations retain useful verbatim layout whitespace, but both live admission and
+replay reject non-whitespace terminal controls before an excerpt can enter a
+canonical document. `validate.rs` orchestrates that live-payload path and
+decides whether a canonical document may exist; `validate/document.rs`
+separately admits and re-validates a persisted document envelope.
 
 Durable JSON follows the same ownership rule. A feature's `persistence.rs`
 contains its hostile-input admission, while the parent module owns domain

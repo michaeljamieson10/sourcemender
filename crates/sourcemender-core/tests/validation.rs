@@ -961,6 +961,48 @@ fn source_excerpts_preserve_layout_whitespace_but_refuse_terminal_controls() {
     }
 }
 
+#[test]
+fn normalized_record_text_strips_terminal_controls_before_admission() {
+    let mut record = complete_record();
+    for field in [
+        "title",
+        "organizer",
+        "location_name",
+        "hardware_prize",
+        "requirements_summary",
+        "eligibility_summary",
+    ] {
+        record[field] = json!(format!("safe \u{1b} {field}"));
+    }
+
+    let document = validate_payload(&payload(&[record]), &strict(), now())
+        .document
+        .expect("removing terminal controls leaves meaningful bounded text");
+    for (text, field) in [
+        (&document.records[0].title, "title"),
+        (&document.records[0].organizer, "organizer"),
+        (&document.records[0].location_name, "location_name"),
+        (&document.records[0].hardware_prize, "hardware_prize"),
+        (
+            &document.records[0].requirements_summary,
+            "requirements_summary",
+        ),
+        (
+            &document.records[0].eligibility_summary,
+            "eligibility_summary",
+        ),
+    ] {
+        assert!(!text.chars().any(char::is_control));
+        assert_eq!(text, &format!("safe {field}"));
+    }
+    assert!(
+        serde_json::from_slice::<sourcemender_core::ResearchDocument>(
+            &document.to_canonical_json().unwrap()
+        )
+        .is_ok()
+    );
+}
+
 // --- result-set rules ------------------------------------------------------
 
 #[test]

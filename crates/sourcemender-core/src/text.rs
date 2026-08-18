@@ -292,22 +292,40 @@ pub(crate) fn collapsed_char_count(value: &str) -> usize {
     })
 }
 
+/// Count the printable, whitespace-collapsed form without materializing it.
+pub(crate) fn printable_collapsed_char_count(value: &str) -> usize {
+    let mut count = 0_usize;
+    let mut has_printable_word = false;
+    for word in value.split_whitespace() {
+        let word_chars = word
+            .chars()
+            .filter(|character| !character.is_control())
+            .count();
+        if word_chars == 0 {
+            continue;
+        }
+        if has_printable_word {
+            count = count.saturating_add(1);
+        }
+        count = count.saturating_add(word_chars);
+        has_printable_word = true;
+    }
+    count
+}
+
 /// Whether text is already whitespace-collapsed and within its scalar ceiling.
 ///
 /// Empty text is canonical here because several optional domain fields use an
 /// empty string. Callers that require content add that domain rule separately.
+/// Non-whitespace controls are never canonical: normalized domain text can be
+/// shown in a terminal or handed to a downstream model without another escape
+/// protocol.
 pub(crate) fn is_canonical_collapsed_text(value: &str, max_chars: usize) -> bool {
-    is_canonical_text(value, max_chars, ControlCharacters::Allowed)
-}
-
-#[derive(Clone, Copy)]
-enum ControlCharacters {
-    Allowed,
-    Rejected,
+    is_canonical_text(value, max_chars)
 }
 
 /// Shared one-pass admission for already-collapsed text.
-fn is_canonical_text(value: &str, max_chars: usize, controls: ControlCharacters) -> bool {
+fn is_canonical_text(value: &str, max_chars: usize) -> bool {
     let mut count = 0_usize;
     let mut previous_was_space = false;
     for character in value.chars() {
@@ -315,7 +333,7 @@ fn is_canonical_text(value: &str, max_chars: usize, controls: ControlCharacters)
         if count > max_chars {
             return false;
         }
-        if matches!(controls, ControlCharacters::Rejected) && character.is_control() {
+        if character.is_control() {
             return false;
         }
         if character.is_whitespace() {
@@ -355,7 +373,7 @@ pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str)
 /// the check here prevents persisted types from subtly disagreeing about what
 /// "one bounded printable line" means.
 pub(crate) fn is_canonical_single_line(value: &str, max_chars: usize) -> bool {
-    !value.is_empty() && is_canonical_text(value, max_chars, ControlCharacters::Rejected)
+    !value.is_empty() && is_canonical_text(value, max_chars)
 }
 
 #[cfg(test)]

@@ -80,6 +80,22 @@ fn collapsed_character_count_matches_the_materialized_result() {
             collapse_whitespace(value).chars().count()
         );
     }
+
+    for value in [
+        "",
+        "already normalized",
+        "  several\twords\nacross lines  ",
+        "safe \u{1b} text",
+        "embedded\u{8}control",
+    ] {
+        assert_eq!(
+            printable_collapsed_char_count(value),
+            collapse_printable_whitespace_bounded(value, usize::MAX)
+                .value
+                .chars()
+                .count()
+        );
+    }
 }
 
 #[test]
@@ -190,10 +206,12 @@ fn canonical_collapsed_admission_matches_materialized_normalization() {
         ("two\twords", 20),
         ("é é", 3),
         ("nul\0byte", 20),
+        ("escape\u{1b}[2J", 20),
     ] {
+        let normalized = collapse_printable_whitespace_bounded(value, max);
         assert_eq!(
             is_canonical_collapsed_text(value, max),
-            value.chars().count() <= max && collapse_whitespace(value) == value,
+            !normalized.was_truncated && normalized.value == value,
             "mismatched {value:?} at {max} characters"
         );
     }

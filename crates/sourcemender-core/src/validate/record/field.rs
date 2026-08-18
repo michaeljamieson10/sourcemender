@@ -13,7 +13,9 @@ use crate::opportunity::{
     evidence_excerpt_is_admissible, parse_timestamp, CalendarDate, SourceEvidence, SourceUrl,
     UrlProblem, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS,
 };
-use crate::text::{char_prefix, collapse_whitespace_bounded, collapsed_char_count};
+use crate::text::{
+    char_prefix, collapse_printable_whitespace_bounded, printable_collapsed_char_count,
+};
 
 /// Collapse one untrusted field without first allocating its complete normalized form.
 ///
@@ -21,9 +23,9 @@ use crate::text::{char_prefix, collapse_whitespace_bounded, collapsed_char_count
 /// but retains at most `max_chars` characters while deciding whether the field
 /// can enter a canonical document.
 fn normalize_bounded_text(value: &str, max_chars: usize) -> Result<String, usize> {
-    let normalized = collapse_whitespace_bounded(value, max_chars);
+    let normalized = collapse_printable_whitespace_bounded(value, max_chars);
     if normalized.was_truncated {
-        Err(collapsed_char_count(value))
+        Err(printable_collapsed_char_count(value))
     } else {
         Ok(normalized.value)
     }

@@ -381,6 +381,11 @@ fn persisted_documents_bound_their_versioned_record_envelope() {
     noncanonical_organizer["records"][0]["organizer"] = serde_json::json!("We\nMake Devs");
     assert!(serde_json::from_value::<ResearchDocument>(noncanonical_organizer).is_err());
 
+    let mut terminal_control_title = baseline.clone();
+    terminal_control_title["records"][0]["title"] =
+        serde_json::json!("Into the \u{1b}[2JScrape-Verse");
+    assert!(serde_json::from_value::<ResearchDocument>(terminal_control_title).is_err());
+
     let mut blank_title = baseline.clone();
     blank_title["records"][0]["title"] = serde_json::json!("");
     assert!(serde_json::from_value::<ResearchDocument>(blank_title).is_err());
