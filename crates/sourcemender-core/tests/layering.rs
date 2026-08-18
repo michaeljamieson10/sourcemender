@@ -28,27 +28,33 @@ fn manifest(relative: &str) -> String {
 
 fn dependencies(manifest: &str) -> BTreeSet<String> {
     let mut in_dependencies = false;
-    manifest
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            if line == "[dependencies]" {
-                in_dependencies = true;
-                return None;
+    let mut names = BTreeSet::new();
+
+    for line in manifest.lines().map(str::trim) {
+        if let Some(section) = line
+            .strip_prefix('[')
+            .and_then(|line| line.strip_suffix(']'))
+        {
+            in_dependencies = section == "dependencies" || section.ends_with(".dependencies");
+
+            let single_dependency = section
+                .strip_prefix("dependencies.")
+                .or_else(|| section.rsplit_once(".dependencies.").map(|(_, name)| name));
+            if let Some(name) = single_dependency {
+                names.insert(name.trim_matches('"').to_owned());
             }
-            if line.starts_with('[') {
-                in_dependencies = false;
-                return None;
-            }
-            if !in_dependencies || line.is_empty() || line.starts_with('#') {
-                return None;
-            }
-            line.split_once('=').map(|(name, _)| {
-                let name = name.trim();
-                name.strip_suffix(".workspace").unwrap_or(name).to_owned()
-            })
-        })
-        .collect()
+            continue;
+        }
+        if !in_dependencies || line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some((name, _)) = line.split_once('=') {
+            let name = name.trim().trim_matches('"');
+            names.insert(name.strip_suffix(".workspace").unwrap_or(name).to_owned());
+        }
+    }
+
+    names
 }
 
 fn local_markdown_links(document: &str) -> Vec<&str> {
@@ -97,6 +103,44 @@ fn foundation_dependency_surface_stays_primitive_only() {
     assert_eq!(
         actual, expected,
         "foundation dependencies changed; review the lowest-layer trust boundary"
+    );
+}
+
+#[test]
+fn dependency_audit_includes_every_runtime_table_but_not_test_or_build_tools() {
+    let actual = dependencies(
+        r#"
+[dependencies]
+serde.workspace = true
+
+[dependencies.sha2]
+version = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+nix = "0.31"
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dev-dependencies]
+proptest = "1"
+
+[build-dependencies]
+cc = "1"
+"#,
+    );
+
+    assert_eq!(
+        actual,
+        BTreeSet::from([
+            "nix".to_owned(),
+            "serde".to_owned(),
+            "sha2".to_owned(),
+            "windows-sys".to_owned(),
+        ])
     );
 }
 
