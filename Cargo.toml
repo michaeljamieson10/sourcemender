@@ -16,9 +16,12 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 cast_possible_wrap = "deny"
+dbg_macro = "deny"
 large_stack_arrays = "deny"
 missing_errors_doc = "deny"
 must_use_candidate = "deny"
+todo = "deny"
+unimplemented = "deny"
 
 [workspace.dependencies]
 ctrlc = "3.4"
