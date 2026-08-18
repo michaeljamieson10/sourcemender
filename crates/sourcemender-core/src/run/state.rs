@@ -176,6 +176,21 @@ const _: () = {
             RUN_STATE_SPECS[index].required_products as usize
                 <= RUN_STATE_SPECS[index].permitted_products as usize
         );
+
+        let mut next_index = 0;
+        while next_index < RUN_STATE_SPECS[index].allowed_next.len() {
+            let next = RUN_STATE_SPECS[index].allowed_next[next_index];
+            assert!(next as usize != index);
+            let mut prior_next_index = 0;
+            while prior_next_index < next_index {
+                assert!(
+                    RUN_STATE_SPECS[index].allowed_next[prior_next_index] as usize != next as usize
+                );
+                prior_next_index += 1;
+            }
+            next_index += 1;
+        }
+
         let mut prior = 0;
         while prior < index {
             assert!(!strings_equal(

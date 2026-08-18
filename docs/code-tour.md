@@ -133,7 +133,8 @@ owns the content-bound request, proposal, and decision transitions. The
 `RUN_STATE_SPECS` registry keeps each state's wire name, plain-language
 explanation, `allowed_next` transition row, human-decision pause, repair-content
 identity requirement, and document/analysis identity obligations together. The
-repair path is:
+registry cannot compile with a self-transition or duplicate edge. The repair
+path is:
 
 ```text
 validation_failed

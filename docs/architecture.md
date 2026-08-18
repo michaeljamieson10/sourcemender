@@ -103,7 +103,8 @@ construction remain CLI responsibilities.
    and resume. The same state registry declares the human-decision pause, which
    phases require request/proposal identity, and when a receipt may or must
    retain accepted-document and model-analysis identities, so lifecycle growth
-   cannot drift away from journal or receipt admission.
+   cannot drift away from journal or receipt admission. Its compile-time graph
+   checks also reject self-transitions and duplicate successor edges.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    It also requires request, proposal, admission, and decision times to remain
