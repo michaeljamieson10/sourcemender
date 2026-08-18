@@ -1,5 +1,7 @@
 //! Construction of the bounded prompt sent to the local analysis model.
 
+use std::fmt::Write as _;
+
 use serde::Serialize;
 use sourcemender_foundation::Fingerprint;
 
@@ -38,7 +40,10 @@ impl AnalysisRequest {
 
         let mut described = String::new();
         for (index, record) in document.records.iter().enumerate() {
-            described.push_str(&format!(
+            // Formatting into `String` is infallible. Append directly so one
+            // large analysis does not allocate a temporary block per record.
+            let _ = write!(
+                described,
                 "\n{}. title: {}\n   organizer: {}\n   prize: {} ({:?}{})\n   deadline: {}\n   solo allowed: {}\n   requirements: {}\n   source: {}\n",
                 index + 1,
                 record.title,
@@ -62,7 +67,7 @@ impl AnalysisRequest {
                 }),
                 truncate(&record.requirements_summary, 240),
                 record.source_url.display_origin(),
-            ));
+            );
         }
 
         let system_prompt = "You are a research analyst for a solo developer who builds AI video \

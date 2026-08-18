@@ -116,11 +116,12 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
             .first()
             .copied()
             .map_or("the result was unusable", IssueCode::summary);
-        prompt.push_str(&format!(
-            "The scraper is not returning usable structured data: {observed}. \
-             Return a JSON array of objects, one per opportunity, using the existing output field names. \
-             Do not return HTML, an error page, or an empty result."
-        ));
+        prompt.push_str("The scraper is not returning usable structured data: ");
+        prompt.push_str(observed);
+        prompt.push_str(
+            ". Return a JSON array of objects, one per opportunity, using the existing output field names. \
+             Do not return HTML, an error page, or an empty result.",
+        );
         return prompt;
     }
 
@@ -129,25 +130,30 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
          using the values visible on the page: ",
     );
 
-    let mut described = Vec::new();
+    let fixed_chars = prompt.chars().count() + TRAILER.chars().count() + 8;
+    let mut described = String::new();
+    let mut budgeted_clause_chars = 0;
     for field in failing_fields {
-        let clause = format!("{} ({})", field.as_str(), field.description());
+        let name = field.as_str();
+        let description = field.description();
+        let clause_chars = name.chars().count() + description.chars().count() + 3;
         // Reserve room for the trailing instruction so the prompt can never
-        // exceed the documented limit.
-        let projected = prompt.chars().count()
-            + described
-                .iter()
-                .map(|c: &String| c.chars().count() + 2)
-                .sum::<usize>()
-            + clause.chars().count()
-            + TRAILER.chars().count()
-            + 8;
+        // exceed the documented limit. The extra two characters per accepted
+        // clause preserve the existing conservative separator allowance.
+        let projected = fixed_chars + budgeted_clause_chars + clause_chars;
         if projected > MAX_HEAL_PROMPT_CHARS {
             break;
         }
-        described.push(clause);
+        if !described.is_empty() {
+            described.push_str("; ");
+        }
+        described.push_str(name);
+        described.push_str(" (");
+        described.push_str(description);
+        described.push(')');
+        budgeted_clause_chars += clause_chars + 2;
     }
-    prompt.push_str(&described.join("; "));
+    prompt.push_str(&described);
     prompt.push_str(TRAILER);
     prompt
 }
