@@ -8,6 +8,7 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 4317,
     strictPort: true,
+    allowedHosts: ['private-host.example'],
     fs: {
       allow: [path.resolve(import.meta.dirname, '../..')],
     },
@@ -16,5 +17,6 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 4317,
     strictPort: true,
+    allowedHosts: ['private-host.example'],
   },
 })
