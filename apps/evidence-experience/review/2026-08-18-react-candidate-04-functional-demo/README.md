@@ -40,8 +40,25 @@ authored-token coverage with zero insertions, and take 1 was selected. The
 silent source recording, timing log, per-take FLACs with verified lossless
 round-trips, sanitized synthesis receipt, and ASR receipts are all included.
 
+## Preferred cut
+
+`narrated-demo-1440x900.trim1.5s-1.15x.mp4` (**64.1 s**, H.264 1440×900 +
+AAC 48 kHz stereo, clean full decode) is the preferred headline cut: the
+original recording with the first 1.5 s of idle trimmed and a
+pitch-preserving 1.15× speed treatment, so narration begins at ~1.0 s and
+every click stays on its spoken word. The original 75.2 s MP4, WebM, silent
+source, and all three Fish takes remain unchanged beside it. A convenience
+MP3 of the cut's synchronized audio is included as
+`narrated-demo-audio.trim1.5s-1.15x.mp3` (48 kHz stereo, 64.0 s) — a
+derivative only; the lossless FLAC takes stay authoritative. Byte-identical
+copies of the preferred cut, a poster still, and sentence captions are
+served locally by the app from `apps/evidence-experience/public/media/`
+(see `sourcemender-functional-walkthrough-64s.provenance.json` there).
+
 | Artifact | SHA-256 |
 |---|---|
+| `narrated-demo-1440x900.trim1.5s-1.15x.mp4` (preferred) | `566b3ea71cdc2f27f9f68430d0b08a18011acbc9f3d5bf81abe6c91620ae010f` |
+| `narrated-demo-audio.trim1.5s-1.15x.mp3` (derivative) | `723da8a71d6e240e3b3e0535611be1570964cfea84715d07eb4a96801aded4de` |
 | `narrated-demo-1440x900.mp4` | `0f9ca13947d8e89b94a06db5b391aa3c179b54a5bd8c0eb9faf522e824b8ae06` |
 | `narrated-demo-1440x900.webm` | `27923096755760dd58665c6cd50c509c6884851ef7986906730e9218ee78595c` |
 | `walkthrough-silent-1440x900.webm` | `17c2b90484033833225b99ed6324abf659654e53f73331472d5b7372775fd710` |

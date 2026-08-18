@@ -103,5 +103,46 @@
   "timing_log": {
     "path": "timing.json",
     "sha256": "55bbb409da65cce0b0d3588d49054c08a1f028668ea7ae592ac6014d406b2f3b"
+  },
+  "preferred_cut": {
+    "path": "narrated-demo-1440x900.trim1.5s-1.15x.mp4",
+    "sha256": "566b3ea71cdc2f27f9f68430d0b08a18011acbc9f3d5bf81abe6c91620ae010f",
+    "bytes": 6432285,
+    "duration_seconds": 64.12,
+    "streams": [
+      {
+        "type": "video",
+        "codec": "h264",
+        "width": 1440,
+        "height": 900,
+        "avg_frame_rate": "25/1"
+      },
+      {
+        "type": "audio",
+        "codec": "aac",
+        "sample_rate": "48000",
+        "channels": 2
+      }
+    ],
+    "full_decode_clean": true,
+    "derivation": "narrated-demo-1440x900.mp4 with the first 1.5 s trimmed (-ss 1.5), video setpts/1.15 and audio atempo=1.15 (pitch preserved), re-encoded H.264 CRF 18 + AAC 256k; narration begins at ~0.99 s (silencedetect)",
+    "relationship": "preferred headline cut; the original 75.2 s MP4, WebM, and silent source remain unchanged beside it"
+  },
+  "audio_derivative_mp3": {
+    "path": "narrated-demo-audio.trim1.5s-1.15x.mp3",
+    "sha256": "723da8a71d6e240e3b3e0535611be1570964cfea84715d07eb4a96801aded4de",
+    "bytes": 968019,
+    "codec": "mp3 (libmp3lame VBR q2)",
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "duration_seconds": 64.043,
+    "full_decode_clean": true,
+    "relationship": "convenience derivative extracted from the preferred cut's synchronized audio (selected Fish take 1 at -0.5 dB with the same 1.5 s trim and 1.15x atempo); never the authoritative source \u2014 the lossless FLAC takes remain authoritative"
+  },
+  "public_copies": {
+    "note": "byte-identical copies served locally by the production build; documented duplicates, not symlinks",
+    "apps/evidence-experience/public/media/sourcemender-functional-walkthrough-64s.mp4": "566b3ea71cdc2f27f9f68430d0b08a18011acbc9f3d5bf81abe6c91620ae010f",
+    "apps/evidence-experience/public/media/sourcemender-functional-walkthrough-poster.png": "0284c3799f0b77b24cc07ed8905d598f9333da4631dd91cae3ed0c9da9f65449",
+    "apps/evidence-experience/public/media/sourcemender-functional-walkthrough-64s.en.vtt": "396933b7570b2204eafb2a2167dddb498d2dfcf99c5a69bcf913b957affdcc9b"
   }
 }
