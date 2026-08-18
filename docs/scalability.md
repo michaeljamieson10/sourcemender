@@ -9,7 +9,7 @@ not claim distributed production throughput.
 
 | Resource | Bound | Enforced in | Failure behavior |
 | --- | ---: | --- | --- |
-| Raw collector payload or persisted document | 16 MiB | `validate::MAX_PAYLOAD_BYTES`, independent verifier | Reject before parsing or fingerprint replay |
+| Raw collector payload or persisted document | 16 MiB | `validate::MAX_PAYLOAD_BYTES`, independent verifier | Reject before JSON parsing; verification skips redundant hash/replay work |
 | Structured verification metadata, including the heal response envelope | 4 MiB per artifact | `verify::MAX_VERIFICATION_METADATA_BYTES` | Refuse before core JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
@@ -44,9 +44,11 @@ entries and titles, report cells, and evidence excerpts have separate
 field-level bounds. Those limits are domain controls rather than substitutes
 for the outer payload and process-output ceilings.
 
-The independent verifier applies the collector byte ceiling once to both the
-fingerprint and deterministic-replay obligations. Over-limit evidence produces
-two explicit failed checks without paying for a redundant hash or JSON replay.
+Live validation still records the byte count and SHA-256 identity of an
+oversized rejection so its report names exactly what was refused; it does not
+parse the JSON. During independent replay, one ceiling check covers both the
+identity and deterministic-replay obligations. It emits two explicit failed
+checks without paying for a redundant hash or JSON parse.
 
 ## Cost of one validation
 
