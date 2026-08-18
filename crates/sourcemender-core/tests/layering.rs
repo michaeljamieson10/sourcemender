@@ -242,6 +242,7 @@ fn reviewer_documentation_links_resolve_inside_the_checkout() {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = core_dir.join("../..");
     for document in [
+        "README.md",
         "CONTRIBUTING.md",
         "docs/architecture.md",
         "docs/code-tour.md",
