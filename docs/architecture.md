@@ -73,7 +73,9 @@ The two deterministic crates enforce this reviewability at compile time: every
 public item must be documented, every public `Result` must state its error
 contract, unreachable exports are rejected, unsafe code is forbidden across
 the workspace, and non-test deterministic code may not use panic-style escape
-hatches. These are build failures, not reviewer conventions.
+hatches. Oversized stack arrays and value-like APIs whose results are safe to
+discard accidentally are also rejected. These are build failures, not reviewer
+conventions.
 
 ## Designed extension points
 

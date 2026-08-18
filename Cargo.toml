@@ -14,6 +14,11 @@ rust-version = "1.88"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+[workspace.lints.clippy]
+large_stack_arrays = "deny"
+missing_errors_doc = "deny"
+must_use_candidate = "deny"
+
 [workspace.dependencies]
 ctrlc = "3.4"
 nix = { version = "0.31", default-features = false, features = ["process", "signal"] }
