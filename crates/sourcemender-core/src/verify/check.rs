@@ -1,0 +1,200 @@
+//! Stable verification vocabulary and individual check results.
+
+use serde::{Deserialize, Serialize};
+
+/// Stable identity for each check, so results can be diffed across runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckId {
+    /// Receipt declares the schema version this build understands.
+    ReceiptSchema,
+    /// Serialized receipt contains no credential or private path.
+    ReceiptPrivacy,
+    /// Initial collector bytes match the receipt's fingerprint.
+    Collect1Fingerprint,
+    /// Replaying initial validation reproduces the stored verdict.
+    Validation1Determinism,
+    /// Repair request re-derives its recorded identity.
+    HealRequestFingerprint,
+    /// Stored Bright Data response matches the proposal's recorded identity.
+    HealResponseFingerprint,
+    /// Repair proposal re-derives its recorded identity.
+    HealProposalFingerprint,
+    /// Proposal is bound to the request that was actually sent.
+    HealProposalAnswersRequest,
+    /// Decision is bound to the proposal that was reviewed.
+    ApprovalBinding,
+    /// Requested repair count remained within the recorded budget.
+    HealRoundBudget,
+    /// Repaired collector bytes match the receipt's fingerprint.
+    Collect2Fingerprint,
+    /// Replaying repaired validation reproduces the stored verdict.
+    Validation2Determinism,
+    /// Initial and repaired results used the same contract.
+    SchemaStability,
+    /// Accepted canonical document matches the receipt's fingerprint.
+    DocumentFingerprint,
+}
+
+impl CheckId {
+    /// Every verification check in the order it appears in a report.
+    ///
+    /// Keeping the order here makes the complete proof surface easy to audit
+    /// and gives future checks one obvious place to register.
+    #[must_use]
+    pub const fn all() -> &'static [Self] {
+        &[
+            Self::ReceiptSchema,
+            Self::ReceiptPrivacy,
+            Self::Collect1Fingerprint,
+            Self::Validation1Determinism,
+            Self::HealRequestFingerprint,
+            Self::HealResponseFingerprint,
+            Self::HealProposalFingerprint,
+            Self::HealProposalAnswersRequest,
+            Self::ApprovalBinding,
+            Self::HealRoundBudget,
+            Self::Collect2Fingerprint,
+            Self::Validation2Determinism,
+            Self::SchemaStability,
+            Self::DocumentFingerprint,
+        ]
+    }
+
+    /// Stable machine-readable identifier used in persisted reports.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ReceiptSchema => "receipt.schema",
+            Self::ReceiptPrivacy => "receipt.privacy",
+            Self::Collect1Fingerprint => "collect-1.fingerprint",
+            Self::Validation1Determinism => "validation-1.determinism",
+            Self::HealRequestFingerprint => "heal-request.fingerprint",
+            Self::HealResponseFingerprint => "heal-response.fingerprint",
+            Self::HealProposalFingerprint => "heal-proposal.fingerprint",
+            Self::HealProposalAnswersRequest => "heal-proposal.answers-request",
+            Self::ApprovalBinding => "approval.binding",
+            Self::HealRoundBudget => "heal.round-budget",
+            Self::Collect2Fingerprint => "collect-2.fingerprint",
+            Self::Validation2Determinism => "validation-2.determinism",
+            Self::SchemaStability => "schema.stability",
+            Self::DocumentFingerprint => "document.fingerprint",
+        }
+    }
+
+    /// What a reader should understand this check to mean.
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::ReceiptSchema => "The receipt declares a schema this build can read",
+            Self::ReceiptPrivacy => "The receipt carries no secret or private path",
+            Self::Collect1Fingerprint => "The first collector payload matches its recorded hash",
+            Self::Validation1Determinism => {
+                "Re-validating the first payload reproduces the recorded rejection exactly"
+            }
+            Self::HealRequestFingerprint => "The heal request re-derives its recorded fingerprint",
+            Self::HealResponseFingerprint => {
+                "The proposal is anchored to the bytes Bright Data actually returned"
+            }
+            Self::HealProposalFingerprint => {
+                "The heal proposal re-derives its recorded fingerprint"
+            }
+            Self::HealProposalAnswersRequest => {
+                "The proposal answers the request that was actually sent"
+            }
+            Self::ApprovalBinding => "The approval names the exact proposal that was reviewed",
+            Self::HealRoundBudget => "The run stayed inside its repair budget",
+            Self::Collect2Fingerprint => "The repaired payload matches its recorded hash",
+            Self::Validation2Determinism => {
+                // Deliberately not "the recorded pass": this check replays the
+                // recorded verdict, whatever it was, and a repaired run is not
+                // guaranteed to have passed.
+                "Re-validating the repaired payload reproduces the recorded verdict exactly"
+            }
+            Self::SchemaStability => {
+                "The repaired result was judged against the same contract as the failure"
+            }
+            Self::DocumentFingerprint => "The accepted document matches its recorded hash",
+        }
+    }
+}
+
+impl std::fmt::Display for CheckId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+/// Outcome of one independent evidence check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckStatus {
+    /// Evidence was present and satisfied the check.
+    Passed,
+    /// Evidence was missing, unreadable, or contradicted the claim.
+    Failed,
+    /// The evidence this check needs was not part of the run.
+    ///
+    /// A run that never healed has no proposal to verify; that is not a
+    /// failure, and it is never counted as a pass either.
+    Skipped,
+}
+
+/// One named verification result with operator-facing context.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerificationCheck {
+    /// Stable identity of the proof obligation.
+    pub id: CheckId,
+    /// Plain-language description of what the check establishes.
+    pub title: String,
+    /// Pass, failure, or not-applicable result.
+    pub status: CheckStatus,
+    /// Bounded explanation of this result.
+    pub detail: String,
+    /// Recorded value when a mismatch needs comparison.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expected: Option<String>,
+    /// Re-derived value when a mismatch needs comparison.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual: Option<String>,
+}
+
+impl VerificationCheck {
+    pub(super) fn passed(id: CheckId, detail: impl Into<String>) -> Self {
+        Self {
+            id,
+            title: id.title().to_owned(),
+            status: CheckStatus::Passed,
+            detail: detail.into(),
+            expected: None,
+            actual: None,
+        }
+    }
+
+    pub(super) fn failed(
+        id: CheckId,
+        detail: impl Into<String>,
+        expected: impl Into<String>,
+        actual: impl Into<String>,
+    ) -> Self {
+        Self {
+            id,
+            title: id.title().to_owned(),
+            status: CheckStatus::Failed,
+            detail: detail.into(),
+            expected: Some(expected.into()),
+            actual: Some(actual.into()),
+        }
+    }
+
+    pub(super) fn skipped(id: CheckId, detail: impl Into<String>) -> Self {
+        Self {
+            id,
+            title: id.title().to_owned(),
+            status: CheckStatus::Skipped,
+            detail: detail.into(),
+            expected: None,
+            actual: None,
+        }
+    }
+}
