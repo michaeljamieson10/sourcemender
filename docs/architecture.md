@@ -34,7 +34,7 @@ same validator -> receipt -> independent 14-check replay
 | --- | --- | --- | --- |
 | Foundation | `sourcemender-foundation` | SHA-256 identities, UTC timestamps, privacy-safe paths | Product workflow or network access |
 | Deterministic core | `sourcemender-core` | Contracts, validation, repair requests, run states, receipts, replay verification, reports | Subprocess execution, network access, ambient clock reads |
-| Effect boundary | `sourcemender-cli` | Files, bounded processes, Bright Data authentication handoff, orchestration | Deciding whether unvalidated data is acceptable |
+| Effect boundary | `sourcemender-cli` | Files, bounded processes, operator remote-effect policy, Bright Data authentication handoff, orchestration | Deciding whether unvalidated data is acceptable |
 
 This split keeps the decision boundary inexpensive to test. The core receives
 bytes, a contract, and an explicit timestamp; it returns typed values. Tests do

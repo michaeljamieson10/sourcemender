@@ -21,7 +21,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | Step | Question answered | Primary code | Durable evidence |
 | --- | --- | --- | --- |
 | 1. Contract | What must the collector return? | [`field.rs`](../crates/sourcemender-core/src/contract/field.rs), [`contract.rs`](../crates/sourcemender-core/src/contract.rs), [`contract/persistence.rs`](../crates/sourcemender-core/src/contract/persistence.rs) | `config.json` |
-| 2. Create/run | How is Scraper Studio invoked safely? | [`input.rs`](../crates/sourcemender-core/src/brightdata/input.rs), [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`binary.rs`](../crates/sourcemender-core/src/brightdata/binary.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
+| 2. Create/run | How is Scraper Studio invoked safely? | [`input.rs`](../crates/sourcemender-core/src/brightdata/input.rs), [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`binary.rs`](../crates/sourcemender-core/src/brightdata/binary.rs), [`policy.rs`](../crates/sourcemender-cli/src/policy.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
 | 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`report.rs`](../crates/sourcemender-core/src/validate/report.rs), [`payload.rs`](../crates/sourcemender-core/src/validate/payload.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`field.rs`](../crates/sourcemender-core/src/validate/record/field.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs), [`code.rs`](../crates/sourcemender-core/src/issue/code.rs) | `validation-1.json` |
 | 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs), [`heal/persistence.rs`](../crates/sourcemender-core/src/heal/persistence.rs) | `heal-request.json` |
 | 5. Review | What did Bright Data propose, and where does execution stop? | [`proposal.rs`](../crates/sourcemender-core/src/heal/proposal.rs), [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs), [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs) | `heal-response.json`, `heal-proposal.json` |
@@ -56,12 +56,14 @@ Receipt encoding performs read-back admission before writing, so a value
 constructed through the public API cannot create an artifact that replay would
 later refuse.
 
-The Bright Data boundary is intentionally readable as four small policies:
+The Bright Data boundary is intentionally readable as small, focused policies:
 `input.rs` admits values that are safe to place in argv, `operation.rs`
 enumerates the only remote calls SourceMender may make, `binary.rs` resolves the
 worker and allowlists its environment, and `process.rs` supervises that worker
-under finite time and output budgets. `redaction.rs` is the shared final guard
-before worker text can be shown or persisted.
+under finite time and output budgets. At the effect layer, `policy.rs` reads the
+operator's process-wide allow/deny setting once and delegates to a pure closed
+decision that is tested without changing ambient process state. `redaction.rs`
+is the shared final guard before worker text can be shown or persisted.
 
 Discovery follows the same layout: `discover.rs` orchestrates admission,
 `discover/persistence.rs` owns replay shape, and `discover/error.rs` names every
