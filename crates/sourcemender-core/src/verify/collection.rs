@@ -180,7 +180,7 @@ fn determinism_check(
     if let Some(mismatch) = first_replay_mismatch(&recorded, &replayed) {
         return VerificationCheck::failed(id, mismatch.detail, mismatch.expected, mismatch.actual);
     }
-    let recorded_codes = recorded.codes();
+    let recorded_codes = &recorded_summary.issue_codes;
     VerificationCheck::passed(
         id,
         if recorded_codes.is_empty() {
