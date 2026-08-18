@@ -507,11 +507,17 @@ mod tests {
         assert_eq!(admitted.value, "example.com/events");
         assert!(source_origin_is_canonical("example.com"));
         assert!(source_origin_is_canonical("example.com:443/events"));
+        assert!(source_origin_is_canonical("sub.example.com/event%2Ffinal"));
 
         for value in [
             "https://example.com/events",
             "example.com/events/too-specific",
             "example.com/events?token=secret",
+            "example.com/events#private",
+            "example.com/",
+            "example.com//events",
+            "user@example.com/events",
+            "example.com:not-a-port/events",
             "localhost/events",
         ] {
             assert!(

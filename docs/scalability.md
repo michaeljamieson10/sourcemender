@@ -92,10 +92,11 @@ must also remain internally consistent, and opportunity identities must remain
 unique. Live validation maps each streamed identity to its first payload index,
 and replay retains each digest in one bounded hash index. Both paths compute an
 identity once per record and avoid a separately allocated search-tree node per
-record. Persisted privacy-safe source origins are length-gated before replay
-constructs a temporary public URL for canonicality checking; validation then
-compares its borrowed authority and first path segment instead of allocating a
-URL object and a second projected label. Canonical URLs reuse the string buffer
+record. Persisted privacy-safe source origins validate their borrowed
+host, optional port, and optional single path segment directly; replay no longer
+constructs a temporary public URL merely to prove the projection is canonical.
+Validation then compares borrowed authority and segment slices without another
+projected label. Canonical URLs reuse the string buffer
 already owned by the JSON reader instead of copying every event, source, and
 citation URL during typed admission.
 Canonical collector identities follow the same owned-buffer path when durable

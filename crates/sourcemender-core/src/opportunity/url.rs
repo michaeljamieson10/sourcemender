@@ -86,22 +86,7 @@ impl SourceUrl {
             return Err(UrlProblem::SchemeDisallowed);
         }
         let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        if authority.is_empty() {
-            return Err(UrlProblem::Malformed);
-        }
-        // `https://user:token@host/` is a credential smuggled into a URL. It is
-        // never legitimate in extracted public-web data and must never be
-        // persisted into a receipt.
-        if authority.contains('@') {
-            return Err(UrlProblem::Malformed);
-        }
-        let (host, port) = authority
-            .split_once(':')
-            .map_or((authority, None), |(host, port)| (host, Some(port)));
-        if port.is_some_and(|port| port.is_empty() || port.parse::<u16>().is_err()) {
-            return Err(UrlProblem::Malformed);
-        }
-        if host.is_empty() || !host.contains('.') || host.starts_with('.') || host.ends_with('.') {
+        if !authority_is_usable(authority) {
             return Err(UrlProblem::Malformed);
         }
         Ok(trimmed)
@@ -223,14 +208,43 @@ pub(crate) fn source_origin_is_canonical(origin: &str) -> bool {
     const PREFIX: &str = "https://";
     const MAX_ORIGIN_CHARS: usize = MAX_URL_CHARS - PREFIX.len();
 
-    if origin.chars().take(MAX_ORIGIN_CHARS + 1).count() > MAX_ORIGIN_CHARS {
+    let mut character_count = 0_usize;
+    for character in origin.chars().take(MAX_ORIGIN_CHARS + 1) {
+        character_count += 1;
+        if character.is_control()
+            || character.is_whitespace()
+            || matches!(character, '\\' | '"' | '\'' | '<' | '>' | '?' | '#')
+        {
+            return false;
+        }
+    }
+    if character_count > MAX_ORIGIN_CHARS {
         return false;
     }
-    let mut reconstructed = String::with_capacity(PREFIX.len() + origin.len());
-    reconstructed.push_str(PREFIX);
-    reconstructed.push_str(origin);
-    SourceUrl::validate(&reconstructed)
-        .is_ok_and(|admitted| display_origin_matches(admitted, origin))
+    let (authority, first_segment) = origin
+        .split_once('/')
+        .map_or((origin, None), |(authority, segment)| {
+            (authority, Some(segment))
+        });
+    authority_is_usable(authority)
+        && first_segment.is_none_or(|segment| !segment.is_empty() && !segment.contains('/'))
+}
+
+/// Shared authority rule for full URLs and their privacy-safe projections.
+fn authority_is_usable(authority: &str) -> bool {
+    // `https://user:token@host/` is a credential smuggled into a URL. It is
+    // never legitimate in extracted public-web data and must never be
+    // persisted into a receipt.
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let (host, port) = authority
+        .split_once(':')
+        .map_or((authority, None), |(host, port)| (host, Some(port)));
+    if port.is_some_and(|port| port.is_empty() || port.parse::<u16>().is_err()) {
+        return false;
+    }
+    !host.is_empty() && host.contains('.') && !host.starts_with('.') && !host.ends_with('.')
 }
 
 impl fmt::Display for SourceUrl {
