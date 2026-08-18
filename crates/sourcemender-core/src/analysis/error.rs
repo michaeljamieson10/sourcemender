@@ -16,11 +16,19 @@ pub enum AnalysisError {
     /// The response was not valid JSON.
     #[error("the model did not return JSON: {0}")]
     NotJson(String),
-    /// A required response member was absent or had the wrong shape.
+    /// A required response member was absent.
     #[error("the model response is missing {field}")]
     MissingField {
         /// Required member name.
         field: &'static str,
+    },
+    /// A response member used the wrong JSON shape for its role.
+    #[error("the model response {field} must be {expected}")]
+    WrongType {
+        /// Required member or structural position.
+        field: &'static str,
+        /// Plain-language shape required at that position.
+        expected: &'static str,
     },
     /// The model returned an empty ranking.
     #[error("the model returned no ranked opportunities")]

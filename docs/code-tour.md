@@ -114,9 +114,10 @@ names every refusal.
 
 Analysis keeps its shared meaning at the same neutral layer: `analysis.rs`
 defines the admitted artifact plus canonical title, rank, and provenance rules;
-`analysis/request.rs` constructs the model prompt, `analysis/response.rs` admits
-untrusted model output, and `analysis/persistence.rs` independently admits the
-stored artifact using those same domain rules.
+`analysis/request.rs` constructs the model prompt, `analysis/response.rs`
+distinguishes missing fields from wrong JSON types and prevents invented
+titles, and `analysis/persistence.rs` independently admits the stored artifact
+using those same domain rules.
 
 ## Read these four invariants in code
 

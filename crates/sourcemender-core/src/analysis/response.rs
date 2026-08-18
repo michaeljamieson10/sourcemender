@@ -23,10 +23,10 @@ use crate::text::{
 /// # Errors
 ///
 /// Returns [`AnalysisError`] when the response exceeds the outer byte ceiling,
-/// is not JSON, omits a required member, has an empty or over-limit ranking,
-/// exceeds a text bound, carries a score outside 0–100, ranks an uncollected or
-/// duplicate title, or supplies blank, oversized, or noncanonical model
-/// provenance.
+/// is not JSON, omits a required member, gives a member the wrong JSON type,
+/// has an empty or over-limit ranking, exceeds a text bound, carries a score
+/// outside 0–100, ranks an uncollected or duplicate title, or supplies blank,
+/// oversized, or noncanonical model provenance.
 pub fn parse_analysis(
     raw: &[u8],
     request: &AnalysisRequest,
@@ -48,7 +48,10 @@ pub fn parse_analysis(
     let value: serde_json::Value =
         serde_json::from_slice(raw).map_err(|error| AnalysisError::NotJson(error.to_string()))?;
     let serde_json::Value::Object(mut object) = value else {
-        return Err(AnalysisError::MissingField { field: "ranked" });
+        return Err(AnalysisError::WrongType {
+            field: "root",
+            expected: "an object",
+        });
     };
     let ranked_value = object.remove("ranked");
     let briefing_value = object.remove("briefing");
@@ -80,8 +83,14 @@ fn parse_ranking(
     value: Option<serde_json::Value>,
     permitted_titles: &[String],
 ) -> Result<Vec<RankedOpportunity>, AnalysisError> {
-    let Some(serde_json::Value::Array(ranked_value)) = value else {
+    let Some(value) = value else {
         return Err(AnalysisError::MissingField { field: "ranked" });
+    };
+    let serde_json::Value::Array(ranked_value) = value else {
+        return Err(AnalysisError::WrongType {
+            field: "ranked",
+            expected: "an array",
+        });
     };
     if ranked_value.is_empty() {
         return Err(AnalysisError::EmptyRanking);
@@ -112,10 +121,11 @@ fn parse_ranked_entry(
     entry: &serde_json::Value,
     remaining_titles: &mut HashMap<String, usize>,
 ) -> Result<RankedOpportunity, AnalysisError> {
-    let title = entry
-        .get("title")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
+    let object = entry.as_object().ok_or(AnalysisError::WrongType {
+        field: "each ranked entry",
+        expected: "an object",
+    })?;
+    let title = required_string(object.get("title"), "title")?;
     let title = admit_ranked_title(title)?;
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
@@ -130,10 +140,13 @@ fn parse_ranked_entry(
 
     // A missing or non-numeric score must not silently become a ranking this
     // code invented.
-    let score = entry
+    let score_value = object
         .get("score")
-        .and_then(serde_json::Value::as_u64)
         .ok_or(AnalysisError::MissingField { field: "score" })?;
+    let score = score_value.as_u64().ok_or(AnalysisError::WrongType {
+        field: "score",
+        expected: "a non-negative integer",
+    })?;
     if score > 100 {
         return Err(AnalysisError::ScoreOutOfRange {
             title,
@@ -144,7 +157,7 @@ fn parse_ranked_entry(
         title: title.clone(),
         actual: score,
     })?;
-    let why = bounded_prose(entry.get("why"), "why", MAX_RATIONALE_CHARS)?;
+    let why = bounded_prose(object.get("why"), "why", MAX_RATIONALE_CHARS)?;
 
     Ok(RankedOpportunity { title, score, why })
 }
@@ -154,10 +167,19 @@ fn bounded_prose(
     field: &'static str,
     max: usize,
 ) -> Result<String, AnalysisError> {
-    let source = value
-        .and_then(serde_json::Value::as_str)
-        .ok_or(AnalysisError::MissingField { field })?;
+    let source = required_string(value, field)?;
     admit_prose_text(source, field, max)
+}
+
+fn required_string<'a>(
+    value: Option<&'a serde_json::Value>,
+    field: &'static str,
+) -> Result<&'a str, AnalysisError> {
+    let value = value.ok_or(AnalysisError::MissingField { field })?;
+    value.as_str().ok_or(AnalysisError::WrongType {
+        field,
+        expected: "a string",
+    })
 }
 
 fn admit_prose_text(

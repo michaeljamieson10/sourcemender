@@ -431,6 +431,74 @@ fn missing_prose_fields_are_refused() {
 }
 
 #[test]
+fn wrong_model_json_types_name_their_actual_boundary() {
+    let cases = [
+        (
+            json!([]),
+            AnalysisError::WrongType {
+                field: "root",
+                expected: "an object",
+            },
+        ),
+        (
+            json!({"ranked": {}, "briefing": "b", "narration": "n"}),
+            AnalysisError::WrongType {
+                field: "ranked",
+                expected: "an array",
+            },
+        ),
+        (
+            json!({"ranked": ["not an entry"], "briefing": "b", "narration": "n"}),
+            AnalysisError::WrongType {
+                field: "each ranked entry",
+                expected: "an object",
+            },
+        ),
+        (
+            json!({
+                "ranked": [{"title": 7, "score": 50, "why": "x"}],
+                "briefing": "b",
+                "narration": "n"
+            }),
+            AnalysisError::WrongType {
+                field: "title",
+                expected: "a string",
+            },
+        ),
+        (
+            json!({
+                "ranked": [{"title": "Into the Scrape-Verse", "score": -1, "why": "x"}],
+                "briefing": "b",
+                "narration": "n"
+            }),
+            AnalysisError::WrongType {
+                field: "score",
+                expected: "a non-negative integer",
+            },
+        ),
+        (
+            json!({
+                "ranked": [{"title": "Into the Scrape-Verse", "score": 50, "why": "x"}],
+                "briefing": ["not prose"],
+                "narration": "n"
+            }),
+            AnalysisError::WrongType {
+                field: "briefing",
+                expected: "a string",
+            },
+        ),
+    ];
+
+    for (response, expected) in cases {
+        let raw = serde_json::to_vec(&response).unwrap();
+        assert_eq!(
+            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
+            expected
+        );
+    }
+}
+
+#[test]
 fn an_empty_ranking_is_refused() {
     let raw =
         serde_json::to_vec(&json!({"ranked": [], "briefing": "b", "narration": "n"})).unwrap();
