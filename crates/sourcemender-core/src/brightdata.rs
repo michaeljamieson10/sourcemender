@@ -15,6 +15,8 @@
 //! transport (process group, finite deadline, output ceiling, no inherited
 //! stdin).
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
@@ -52,20 +54,40 @@ pub const MAX_CAPTURED_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
 /// Why an operation could not be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AdapterError {
+    /// Collector identifier did not satisfy the closed argv-safe shape.
     #[error("collector id {value:?} is not a Bright Data collector id (expected `c_` followed by 4-64 alphanumeric characters)")]
-    InvalidCollectorId { value: String },
+    InvalidCollectorId {
+        /// Refused identifier text.
+        value: String,
+    },
+    /// A required prompt or description contained only whitespace.
     #[error("{field} must not be blank")]
-    Blank { field: &'static str },
+    Blank {
+        /// Human-readable input field name.
+        field: &'static str,
+    },
+    /// A bounded input exceeded Bright Data's documented character limit.
     #[error("{field} is {actual} characters; the Bright Data limit is {max}")]
     TooLong {
+        /// Human-readable input field name.
         field: &'static str,
+        /// Maximum admitted character count.
         max: usize,
+        /// Character count supplied by the caller.
         actual: usize,
     },
+    /// A free-text argument retained a control character after normalization.
     #[error("{field} must not contain control characters or newlines")]
-    ControlCharacters { field: &'static str },
+    ControlCharacters {
+        /// Human-readable input field name.
+        field: &'static str,
+    },
+    /// Scraper name was blank, option-shaped, too long, or used unsafe syntax.
     #[error("scraper name {value:?} must be 1-64 characters of letters, digits, dot, dash, or underscore")]
-    InvalidScraperName { value: String },
+    InvalidScraperName {
+        /// Refused scraper name.
+        value: String,
+    },
 }
 
 /// A validated Bright Data collector id.
@@ -78,6 +100,7 @@ pub enum AdapterError {
 pub struct CollectorId(String);
 
 impl CollectorId {
+    /// Admit a `c_`-prefixed, alphanumeric Bright Data collector identifier.
     pub fn parse(value: &str) -> Result<Self, AdapterError> {
         let trimmed = value.trim();
         let invalid = || AdapterError::InvalidCollectorId {
@@ -92,6 +115,7 @@ impl CollectorId {
         Ok(Self(trimmed.to_owned()))
     }
 
+    /// Borrow the validated identifier spelling.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -115,6 +139,7 @@ impl<'de> Deserialize<'de> for CollectorId {
 pub struct BoundedPrompt(String);
 
 impl BoundedPrompt {
+    /// Normalize and admit free text against a named character ceiling.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
         let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
         if normalized.is_empty() {
@@ -139,14 +164,17 @@ impl BoundedPrompt {
         Ok(Self(normalized))
     }
 
+    /// Admit a collector description at Bright Data's 500-character limit.
     pub fn description(value: &str) -> Result<Self, AdapterError> {
         Self::new(value, "scraper description", MAX_DESCRIPTION_CHARS)
     }
 
+    /// Admit a repair prompt at Bright Data's 1,000-character limit.
     pub fn heal_prompt(value: &str) -> Result<Self, AdapterError> {
         Self::new(value, "heal prompt", MAX_HEAL_PROMPT_CHARS)
     }
 
+    /// Borrow the normalized prompt text.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -173,6 +201,7 @@ impl<'de> Deserialize<'de> for BoundedPrompt {
 pub struct ScraperName(String);
 
 impl ScraperName {
+    /// Admit an argv-safe scraper name of at most 64 characters.
     pub fn parse(value: &str) -> Result<Self, AdapterError> {
         let trimmed = value.trim();
         // A leading dash would make the name indistinguishable from a flag once
@@ -194,6 +223,7 @@ impl ScraperName {
         Ok(Self(trimmed.to_owned()))
     }
 
+    /// Borrow the validated scraper name.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -213,6 +243,7 @@ pub enum BinarySource {
 }
 
 impl BinarySource {
+    /// Stable spelling persisted in receipts and progress output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -226,12 +257,16 @@ impl BinarySource {
 /// A resolved way to invoke the CLI: a program plus any prefix arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedBinary {
+    /// Executable path or name passed directly to process spawning.
     pub program: String,
+    /// Fixed arguments placed before operation-specific arguments.
     pub prefix_args: Vec<String>,
+    /// Resolution path recorded for provenance.
     pub source: BinarySource,
 }
 
 impl ResolvedBinary {
+    /// Construct an invocation from an explicitly configured executable.
     #[must_use]
     pub fn configured(path: impl Into<String>) -> Self {
         Self {
@@ -241,6 +276,7 @@ impl ResolvedBinary {
         }
     }
 
+    /// Construct an invocation from an executable found on `PATH`.
     #[must_use]
     pub fn on_path(name: impl Into<String>) -> Self {
         Self {
@@ -318,6 +354,7 @@ pub enum HealStatus {
 }
 
 impl HealStatus {
+    /// Normalize documented and observed CLI status spellings.
     #[must_use]
     pub fn from_wire(value: &str) -> Self {
         match value.trim().to_ascii_lowercase().as_str() {
@@ -328,6 +365,7 @@ impl HealStatus {
         }
     }
 
+    /// Borrow the canonical status spelling, preserving unknown values.
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
