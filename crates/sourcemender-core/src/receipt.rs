@@ -355,7 +355,14 @@ impl RunReceipt {
     /// presentation can call the claim verified.
     #[must_use]
     pub fn proves_live_self_heal(&self) -> bool {
-        matches!(self.mode, RunMode::Live)
+        self.schema_version == RECEIPT_SCHEMA_VERSION
+            && matches!(self.mode, RunMode::Live)
+            && matches!(
+                self.final_state,
+                RunState::Accepted | RunState::Analyzed | RunState::Produced
+            )
+            && self.collector_id.is_some()
+            && self.started_at <= self.completed_at
             && self.heal_rounds > 0
             && self.heal_rounds <= self.max_heal_rounds
             && self
@@ -366,11 +373,20 @@ impl RunReceipt {
             && self.approval.as_ref().is_some_and(|approval| {
                 matches!(approval.decision, ApprovalDecision::Approve)
                     && self.heal_proposal_fingerprint == Some(approval.proposal_fingerprint)
+                    && approval.decided_at >= self.started_at
+                    && approval.decided_at <= self.completed_at
             })
             && self
                 .final_validation
                 .as_ref()
                 .is_some_and(|validation| validation.status.passed())
+            && self
+                .initial_validation
+                .as_ref()
+                .zip(self.final_validation.as_ref())
+                .is_some_and(|(initial, final_validation)| {
+                    initial.payload_fingerprint != final_validation.payload_fingerprint
+                })
             && self.schema_remained_stable()
     }
 
@@ -494,6 +510,9 @@ mod tests {
         });
         receipt.final_validation = Some(passed_summary());
         receipt.heal_rounds = 1;
+        receipt.final_state = RunState::Accepted;
+        receipt.document_fingerprint = Some(Fingerprint::sha256(b"document"));
+        receipt.completed_at = at("2026-08-17T12:20:00Z");
         receipt.durations = RunDurations {
             collect_ms: Some(31_000),
             validate_ms: Some(4),
@@ -577,6 +596,28 @@ mod tests {
         let mut over_budget = receipt.clone();
         over_budget.heal_rounds = over_budget.max_heal_rounds + 1;
         assert!(!over_budget.proves_live_self_heal());
+
+        let mut not_accepted = receipt.clone();
+        not_accepted.final_state = RunState::Validated;
+        assert!(!not_accepted.proves_live_self_heal());
+
+        // Re-labelling the same bytes is not evidence that extraction changed.
+        let mut unchanged_payload = receipt.clone();
+        let initial_fingerprint = unchanged_payload
+            .initial_validation
+            .as_ref()
+            .unwrap()
+            .payload_fingerprint;
+        unchanged_payload
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .payload_fingerprint = initial_fingerprint;
+        assert!(!unchanged_payload.proves_live_self_heal());
+
+        let mut decision_outside_run = receipt.clone();
+        decision_outside_run.approval.as_mut().unwrap().decided_at = at("2026-08-17T12:21:00Z");
+        assert!(!decision_outside_run.proves_live_self_heal());
 
         // Changing the acceptance contract is not repairing the collector.
         let mut contract_drift = receipt;
