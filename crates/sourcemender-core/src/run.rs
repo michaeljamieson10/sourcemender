@@ -285,22 +285,23 @@ impl RunJournal {
             return Err(RunError::InvalidProposalText { field, max });
         }
         self.check_proposal_lineage(proposal, at)?;
+        let proposal_fingerprint = proposal.fingerprint();
         self.transition_owned(
             RunState::HealProposed,
             at,
             format!("Bright Data reported status {}", proposal.status),
-            Some(proposal.fingerprint()),
+            Some(proposal_fingerprint),
         )?;
         self.transition(
             RunState::AwaitingApproval,
             at,
             "stopped for explicit approval",
-            Some(proposal.fingerprint()),
+            Some(proposal_fingerprint),
         )?;
         self.pending_approval = Some(PendingApproval {
             collector_id: proposal.collector_id.clone(),
             request_fingerprint: proposal.request_fingerprint,
-            proposal_fingerprint: proposal.fingerprint(),
+            proposal_fingerprint,
             proposed_at: proposal.proposed_at,
         });
         Ok(())
