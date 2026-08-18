@@ -45,6 +45,7 @@ pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
 
 /// One ranked opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RankedOpportunity {
     /// Collected title, admitted against the request allowlist.
     pub title: String,
@@ -56,6 +57,7 @@ pub struct RankedOpportunity {
 
 /// The validated analysis, safe to hand downstream.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResearchAnalysis {
     /// Version of the persisted analysis shape.
     pub schema_version: String,
@@ -471,6 +473,25 @@ mod tests {
                 actual: MAX_MODEL_REVISION_CHARS + 1,
             }
         );
+    }
+
+    #[test]
+    fn persisted_analysis_has_closed_outer_and_ranked_shapes() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+        let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
+
+        let mut outer = serde_json::to_value(&analysis).unwrap();
+        outer["unverified_extra"] = json!(true);
+        assert!(serde_json::from_value::<ResearchAnalysis>(outer).is_err());
+
+        let mut nested = serde_json::to_value(&analysis).unwrap();
+        nested["ranked"][0]["unverified_extra"] = json!(true);
+        assert!(serde_json::from_value::<ResearchAnalysis>(nested).is_err());
     }
 
     #[test]

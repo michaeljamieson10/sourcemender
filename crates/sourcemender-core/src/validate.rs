@@ -66,6 +66,7 @@ impl ValidationStatus {
 
 /// The deterministic verdict, safe to persist verbatim.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ValidationReport {
     /// Version of the persisted validation-report shape.
     pub schema_version: String,

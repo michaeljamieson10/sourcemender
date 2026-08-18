@@ -148,6 +148,7 @@ pub enum CheckStatus {
 
 /// One named verification result with operator-facing context.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VerificationCheck {
     /// Stable identity of the proof obligation.
     pub id: CheckId,

@@ -39,6 +39,7 @@ const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
 
 /// One candidate page worth pointing a collector at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DiscoveredSource {
     /// Validated public page URL.
     pub url: SourceUrl,
@@ -62,6 +63,7 @@ impl DiscoveredSource {
 
 /// The validated result of one discovery request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DiscoveryReport {
     /// Version of the persisted discovery report shape.
     pub schema_version: String,

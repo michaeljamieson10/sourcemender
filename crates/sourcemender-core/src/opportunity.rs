@@ -142,6 +142,7 @@ impl PrizeType {
 /// Source grounding is not decoration. It is what makes a validated record
 /// defensible when the underlying page has already changed again.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SourceEvidence {
     /// Canonical opportunity field supported by this citation.
     pub field: String,
@@ -153,6 +154,7 @@ pub struct SourceEvidence {
 
 /// One validated, source-grounded opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResearchOpportunity {
     /// Human-readable opportunity name.
     pub title: String,
@@ -219,6 +221,7 @@ impl ResearchOpportunity {
 
 /// The persisted, versioned envelope. This is what downstream stages read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResearchDocument {
     /// Version of the stable downstream document shape.
     pub schema_version: String,

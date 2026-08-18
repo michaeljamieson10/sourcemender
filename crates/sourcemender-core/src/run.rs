@@ -202,6 +202,7 @@ impl<'de> Deserialize<'de> for RunId {
 
 /// One durable step in the run's history.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RunEvent {
     /// Zero-based append order within the journal.
     pub sequence: u32,
@@ -219,6 +220,7 @@ pub struct RunEvent {
 
 /// A repair that has been proposed and is waiting for a decision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PendingApproval {
     /// Collector whose repair awaits a decision.
     pub collector_id: CollectorId,
@@ -1037,7 +1039,7 @@ mod tests {
     #[test]
     fn resume_rejects_independently_edited_journal_fields() {
         let (journal, _) = awaiting_approval();
-        let baseline = serde_json::to_value(journal).unwrap();
+        let baseline = serde_json::to_value(&journal).unwrap();
         let mut cases = Vec::new();
 
         let mut sequence = baseline.clone();
@@ -1068,6 +1070,14 @@ mod tests {
         let mut unknown = baseline;
         unknown["operator_note"] = serde_json::json!("not part of v1");
         cases.push((unknown, "unknown field"));
+
+        let mut unknown_event = serde_json::to_value(&journal).unwrap();
+        unknown_event["events"][0]["operator_note"] = serde_json::json!("not part of v1");
+        cases.push((unknown_event, "unknown field"));
+
+        let mut unknown_approval = serde_json::to_value(&journal).unwrap();
+        unknown_approval["pending_approval"]["operator_note"] = serde_json::json!("not part of v1");
+        cases.push((unknown_approval, "unknown field"));
 
         for (encoded, expected) in cases {
             let error = serde_json::from_value::<RunJournal>(encoded).unwrap_err();

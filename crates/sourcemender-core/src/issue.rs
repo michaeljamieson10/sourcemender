@@ -14,6 +14,7 @@ pub use code::IssueCode;
 
 /// One deterministic reason a payload failed, with enough context to act on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ValidationIssue {
     /// Stable machine-readable reason for the rejection.
     pub code: IssueCode,

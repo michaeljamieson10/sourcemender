@@ -64,6 +64,7 @@ pub struct RunEvidence<'a> {
 
 /// Complete independent replay result for one persisted run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VerificationReport {
     /// Version of the persisted verification-report shape.
     pub schema_version: String,

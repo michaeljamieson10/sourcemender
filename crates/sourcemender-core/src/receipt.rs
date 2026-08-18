@@ -66,6 +66,7 @@ impl RunMode {
 
 /// A compact, privacy-safe restatement of a validation verdict.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ValidationSummary {
     /// Pass/fail result of the deterministic gate.
     pub status: ValidationStatus,
@@ -102,6 +103,7 @@ impl ValidationSummary {
 
 /// Who decided what, against which proposal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ApprovalRecord {
     /// Operator's explicit approve or reject decision.
     pub decision: ApprovalDecision,
@@ -118,6 +120,7 @@ pub struct ApprovalRecord {
 
 /// Identity of the DGX-local analysis step.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnalysisIdentity {
     /// Local model identifier reported by the analysis service.
     pub model: String,
@@ -138,6 +141,7 @@ pub struct AnalysisIdentity {
 
 /// A produced file, referenced by a project-relative locator.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ArtifactRef {
     /// `narration`, `render`, `document`, ...
     pub kind: String,
@@ -150,6 +154,7 @@ pub struct ArtifactRef {
 
 /// Measured wall-clock cost of each phase, for the reliability report.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RunDurations {
     /// Initial collector execution time.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -233,6 +238,7 @@ pub enum ReceiptError {
 
 /// The complete, privacy-safe evidence trail for one run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RunReceipt {
     /// Version of the persisted receipt shape.
     pub schema_version: String,

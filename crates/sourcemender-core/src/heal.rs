@@ -17,6 +17,7 @@ use crate::validate::ValidationReport;
 
 /// A bounded repair request, derived from a rejection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct HealRequest {
     /// Custom Scraper Studio collector to repair.
     pub collector_id: CollectorId,
@@ -172,6 +173,7 @@ const TRAILER: &str = ". Keep every field that already works exactly as it is, \
 
 /// What Bright Data proposed in response to a heal request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct HealProposal {
     /// Collector whose pending repair this proposal describes.
     pub collector_id: CollectorId,
