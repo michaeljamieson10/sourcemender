@@ -152,6 +152,9 @@ The normalized record view initially reserves no more than the compiled
 500-record contract ceiling, even when an oversized root array is already in
 memory. It may still grow to preserve exact record counts and diagnostics, but
 does not amplify hostile input with an eager second attacker-sized allocation.
+Admitted record maps are then consumed in payload order, so each raw map can be
+dropped after its typed projection is decided instead of keeping the complete
+raw array alive beside every normalized survivor.
 Typed survivors retain their original payload indices while duplicate checks
 run, and their storage reserves only the number of records this contract will
 examine. They are projected into a downstream document only after the complete

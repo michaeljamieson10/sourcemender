@@ -108,11 +108,11 @@ fn validate_records(
         // junk records would otherwise build an issue list far bigger than the
         // payload the bound exists to limit.
         let examined = records.len().min(contract.max_records);
-        for (index, record) in records.iter().take(examined).enumerate() {
+        for (index, record) in records.into_iter().take(examined).enumerate() {
             if issues.len() >= MAX_VALIDATION_ISSUES {
                 break;
             }
-            if let Some(opportunity) = validate_record(record, index, contract, now, &mut issues) {
+            if let Some(opportunity) = validate_record(&record, index, contract, now, &mut issues) {
                 normalized.push((index, opportunity));
             }
             issues.truncate(MAX_VALIDATION_ISSUES);
