@@ -65,6 +65,12 @@ fn verify_heal_response(
     response: Option<&[u8]>,
     claimed: bool,
 ) -> VerificationCheck {
+    if !claimed {
+        return VerificationCheck::skipped(
+            CheckId::HealResponseFingerprint,
+            "this run received no proposal",
+        );
+    }
     match (proposal, response) {
         (Evidence::Present(proposal), Some(bytes)) => {
             let actual = Fingerprint::sha256(bytes);
@@ -125,6 +131,14 @@ fn verify_proposal_answers_request(
     proposal: &Evidence<HealProposal>,
     receipt: &RunReceipt,
 ) -> VerificationCheck {
+    let claimed =
+        receipt.heal_request_fingerprint.is_some() || receipt.heal_proposal_fingerprint.is_some();
+    if !claimed {
+        return VerificationCheck::skipped(
+            CheckId::HealProposalAnswersRequest,
+            "this run has no request/proposal pair",
+        );
+    }
     match (request, proposal) {
         (Evidence::Present(request), Evidence::Present(proposal)) => {
             let expected = request.fingerprint();
@@ -139,16 +153,12 @@ fn verify_proposal_answers_request(
                 )
             }
         }
-        (request, proposal) => {
-            let claimed = receipt.heal_request_fingerprint.is_some()
-                || receipt.heal_proposal_fingerprint.is_some();
-            unusable_evidence(
-                CheckId::HealProposalAnswersRequest,
-                weaker(request.state(), proposal.state()),
-                claimed,
-                "this run has no request/proposal pair",
-            )
-        }
+        (request, proposal) => unusable_evidence(
+            CheckId::HealProposalAnswersRequest,
+            weaker(request.state(), proposal.state()),
+            claimed,
+            "this run has no request/proposal pair",
+        ),
     }
 }
 

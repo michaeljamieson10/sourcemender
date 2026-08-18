@@ -75,9 +75,14 @@ fn verify_collection(
     summary: Option<&ValidationSummary>,
     contract: &ExtractionContract,
 ) -> [VerificationCheck; 2] {
-    let claimed = summary.is_some();
-    let fingerprint = match (payload, summary) {
-        (Some(bytes), Some(summary)) => {
+    let Some(summary) = summary else {
+        return [
+            VerificationCheck::skipped(spec.fingerprint_id, spec.missing_detail),
+            VerificationCheck::skipped(spec.determinism_id, "no stored verdict was claimed"),
+        ];
+    };
+    let fingerprint = match payload {
+        Some(bytes) => {
             let actual = Fingerprint::sha256(bytes);
             if actual == summary.payload_fingerprint {
                 VerificationCheck::passed(spec.fingerprint_id, actual.short(16))
@@ -90,18 +95,13 @@ fn verify_collection(
                 )
             }
         }
-        _ => missing_bytes(
-            spec.fingerprint_id,
-            payload.is_some(),
-            claimed,
-            spec.missing_detail,
-        ),
+        None => missing_bytes(spec.fingerprint_id, false, true, spec.missing_detail),
     };
     let determinism = determinism_check(
         spec.determinism_id,
         payload.unwrap_or_default(),
         stored_validation,
-        claimed,
+        true,
         contract,
     );
 

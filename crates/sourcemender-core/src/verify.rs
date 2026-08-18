@@ -848,6 +848,33 @@ mod tests {
     }
 
     #[test]
+    fn unclaimed_stray_artifacts_never_increase_the_verified_count() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.heal_request_fingerprint = None;
+        receipt.heal_proposal_fingerprint = None;
+        receipt.approval = None;
+        receipt.final_validation = None;
+        receipt.heal_rounds = 0;
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        // Keep every healed-run artifact in the evidence input. They are stray
+        // files now: the receipt no longer claims any of them.
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        for id in [
+            CheckId::HealRequestFingerprint,
+            CheckId::HealResponseFingerprint,
+            CheckId::HealProposalFingerprint,
+            CheckId::HealProposalAnswersRequest,
+            CheckId::ApprovalBinding,
+            CheckId::Collect2Fingerprint,
+            CheckId::Validation2Determinism,
+        ] {
+            assert_eq!(status_of(&report, id), CheckStatus::Skipped, "{id}");
+        }
+    }
+
+    #[test]
     fn an_unreadable_receipt_fails_rather_than_verifying_nothing() {
         let evidence = RunEvidence {
             receipt_bytes: b"not a receipt",
