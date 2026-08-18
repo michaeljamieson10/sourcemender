@@ -131,7 +131,10 @@ responses, `discover/persistence.rs` owns replay shape, and `discover/error.rs`
 names every refusal. Supported envelope and candidate-field spellings live in
 named, compile-time duplicate-checked vocabularies; the focused tests iterate
 those same rows, so adding an alias automatically adds it to the compatibility
-proof instead of creating a second list to remember.
+proof instead of creating a second list to remember. Categories selected by
+first match—such as URL versus title keys or completed versus failed
+statuses—are also proven pairwise disjoint, so a new spelling cannot be
+silently captured by an earlier branch.
 
 Analysis keeps its shared meaning at the same neutral layer: `analysis.rs`
 defines the admitted artifact plus canonical title, rank, and provenance rules;
