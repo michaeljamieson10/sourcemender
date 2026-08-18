@@ -15,7 +15,7 @@ pub use field::FieldName;
 pub(crate) use persistence::deserialize_contract_id;
 
 const MIN_CONTRACT_RECORDS: usize = 1;
-const MAX_CONTRACT_RECORDS: usize = 500;
+pub(crate) const MAX_CONTRACT_RECORDS: usize = 500;
 
 /// What a collector must deliver for a run to be accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

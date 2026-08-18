@@ -12,6 +12,7 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 use crate::text::{collapse_whitespace_ascii_lowercase, equals_any_ascii_case};
 
 mod date;
+mod persistence;
 mod url;
 
 pub use date::{CalendarDate, DateParseError};
@@ -221,8 +222,7 @@ impl ResearchOpportunity {
 }
 
 /// The persisted, versioned envelope. This is what downstream stages read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResearchDocument {
     /// Version of the stable downstream document shape.
     pub schema_version: String,
@@ -581,6 +581,33 @@ mod tests {
         let round_tripped: ResearchDocument =
             serde_json::from_slice(&document.to_canonical_json().unwrap()).unwrap();
         assert_eq!(round_tripped.fingerprint().unwrap(), first);
+    }
+
+    #[test]
+    fn persisted_documents_bound_their_versioned_record_envelope() {
+        let document = ResearchDocument::new(
+            "opportunity-hardware-grade",
+            vec![sample()],
+            UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap(),
+        );
+        let baseline = serde_json::to_value(document).unwrap();
+
+        let mut empty = baseline.clone();
+        empty["records"] = serde_json::json!([]);
+        assert!(serde_json::from_value::<ResearchDocument>(empty).is_err());
+
+        let mut future_schema = baseline.clone();
+        future_schema["schema_version"] = serde_json::json!("sourcemender.research-opportunity.v2");
+        assert!(serde_json::from_value::<ResearchDocument>(future_schema).is_err());
+
+        let mut excess = baseline;
+        let record = excess["records"][0].clone();
+        excess["records"] = serde_json::Value::Array(
+            (0..=crate::contract::MAX_CONTRACT_RECORDS)
+                .map(|_| record.clone())
+                .collect(),
+        );
+        assert!(serde_json::from_value::<ResearchDocument>(excess).is_err());
     }
 
     #[test]
