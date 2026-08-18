@@ -728,6 +728,18 @@ fn receipt_shape_binds_lifecycle_progress_to_retained_evidence() {
         "collector activity is missing its custom collector identity",
     );
 
+    let mut anonymous_exhaustion = healed_receipt();
+    anonymous_exhaustion.final_state = RunState::Exhausted;
+    anonymous_exhaustion.collector_id = None;
+    assert_shape_problem(
+        &anonymous_exhaustion,
+        "collector activity is missing its custom collector identity",
+    );
+
+    let mut pre_collection_exhaustion = sparse.clone();
+    pre_collection_exhaustion.final_state = RunState::Exhausted;
+    assert_eq!(pre_collection_exhaustion.shape_problem(), None);
+
     let mut premature_decision = healed_receipt();
     premature_decision.final_state = RunState::AwaitingApproval;
     premature_decision.final_validation = None;

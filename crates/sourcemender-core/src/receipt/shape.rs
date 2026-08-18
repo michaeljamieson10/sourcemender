@@ -134,12 +134,7 @@ const fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
 /// this check a forged late state could turn the missing earlier chain into
 /// harmless skipped verification rows.
 fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
-    if receipt.collector_id.is_none()
-        && !matches!(
-            receipt.final_state,
-            RunState::Prepared | RunState::Exhausted
-        )
-    {
+    if receipt.collector_id.is_none() && receipt_retains_collector_activity(receipt) {
         return Some("collector activity is missing its custom collector identity");
     }
 
@@ -208,6 +203,27 @@ fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
     };
     problem
         .then_some("final lifecycle state is ahead of its retained validation and repair evidence")
+}
+
+/// Whether the receipt's state or retained products prove a collector ran.
+///
+/// `Exhausted` alone is ambiguous because preparation can fail before the
+/// first call. Once it retains any downstream identity, that ambiguity is
+/// gone and the custom collector must remain traceable.
+const fn receipt_retains_collector_activity(receipt: &RunReceipt) -> bool {
+    if !matches!(
+        receipt.final_state,
+        RunState::Prepared | RunState::Exhausted
+    ) {
+        return true;
+    }
+    receipt.initial_validation.is_some()
+        || receipt.heal_request_fingerprint.is_some()
+        || receipt.heal_proposal_fingerprint.is_some()
+        || receipt.approval.is_some()
+        || receipt.final_validation.is_some()
+        || receipt.document_fingerprint.is_some()
+        || receipt.analysis.is_some()
 }
 
 #[cfg(test)]
