@@ -17,6 +17,7 @@ not claim distributed production throughput.
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |
 | Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Normalize and truncate before persistence |
 | Receipt diagnosis | 26 codes / 18 fields | `receipt::persistence` | Refuse unknown or duplicate vocabulary during replay |
+| Receipt metadata | 128-character schema/CLI version, 64-character commit, 2,048-character source origin | `receipt::persistence` | Refuse unbounded or noncanonical text on encode and replay |
 | Unknown-field examples per record | 32 | `validate::record` | Preserve room for actionable known-field failures |
 | Records in persisted contracts | 1–500 | `ExtractionContract` | Refuse invalid ranges; validate at most the contract ceiling |
 | Records in accepted documents | 1–500 | `opportunity::persistence` | Refuse empty or excess documents during replay |

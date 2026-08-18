@@ -245,6 +245,9 @@ pub enum ReceiptError {
     /// Receipt could not be serialized as canonical JSON.
     #[error("receipt could not be encoded: {0}")]
     Encoding(String),
+    /// A public receipt value violated the same shape enforced during replay.
+    #[error("receipt shape is invalid: {0}")]
+    InvalidShape(String),
 }
 
 /// The complete, privacy-safe evidence trail for one run.
@@ -252,6 +255,7 @@ pub enum ReceiptError {
 #[serde(deny_unknown_fields)]
 pub struct RunReceipt {
     /// Version of the persisted receipt shape.
+    #[serde(deserialize_with = "persistence::deserialize_schema_version")]
     pub schema_version: String,
     /// Path-safe identity of the run.
     pub run_id: RunId,
@@ -262,16 +266,25 @@ pub struct RunReceipt {
 
     // --- what produced it ---------------------------------------------
     /// Repository commit the run executed from.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_source_commit"
+    )]
     pub source_commit: Option<String>,
     /// Bright Data CLI version, exactly as reported.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_cli_version"
+    )]
     pub brightdata_cli_version: Option<String>,
     /// How the Bright Data executable was resolved.
     pub brightdata_binary_source: BinarySource,
 
     // --- what it collected --------------------------------------------
     /// Extraction contract applied throughout the run.
+    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     pub contract_id: String,
     /// Custom collector used by the run, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -279,6 +292,7 @@ pub struct RunReceipt {
     /// SHA-256 identity of the full source URL.
     pub source_url_fingerprint: Fingerprint,
     /// Recognizable host/path prefix with no query string.
+    #[serde(deserialize_with = "persistence::deserialize_source_origin")]
     pub source_origin: String,
 
     // --- the before/failure/heal/success sequence -----------------------
@@ -440,6 +454,8 @@ impl RunReceipt {
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
         let bytes = serde_json::to_vec_pretty(self)
             .map_err(|error| ReceiptError::Encoding(error.to_string()))?;
+        serde_json::from_slice::<Self>(&bytes)
+            .map_err(|error| ReceiptError::InvalidShape(error.to_string()))?;
         Self::verify_privacy(&bytes)?;
         Ok(bytes)
     }
@@ -859,6 +875,52 @@ mod tests {
         let mut long_contract = receipt;
         long_contract["initial_validation"]["contract_id"] = json!("x".repeat(129));
         assert!(serde_json::from_value::<RunReceipt>(long_contract).is_err());
+    }
+
+    #[test]
+    fn persisted_receipt_metadata_is_bounded_and_canonical() {
+        let receipt = serde_json::to_value(healed_receipt()).unwrap();
+        let cases = [
+            (
+                "schema_version",
+                json!("x".repeat(persistence::MAX_RECEIPT_SCHEMA_CHARS + 1)),
+            ),
+            (
+                "source_commit",
+                json!("a".repeat(persistence::MAX_SOURCE_COMMIT_CHARS + 1)),
+            ),
+            ("source_commit", json!("not-a-commit")),
+            (
+                "brightdata_cli_version",
+                json!("x".repeat(persistence::MAX_CLI_VERSION_CHARS + 1)),
+            ),
+            ("brightdata_cli_version", json!("0.3.3\nforged")),
+            (
+                "source_origin",
+                json!("x".repeat(persistence::MAX_SOURCE_ORIGIN_CHARS + 1)),
+            ),
+            ("source_origin", json!("example.com\nforged")),
+            ("contract_id", json!("x".repeat(129))),
+        ];
+
+        for (field, value) in cases {
+            let mut changed = receipt.clone();
+            changed[field] = value;
+            assert!(
+                serde_json::from_value::<RunReceipt>(changed).is_err(),
+                "admitted invalid {field}"
+            );
+        }
+    }
+
+    #[test]
+    fn canonical_encoding_reapplies_replay_admission() {
+        let mut receipt = healed_receipt();
+        receipt.source_commit = Some("a".repeat(persistence::MAX_SOURCE_COMMIT_CHARS + 1));
+        assert!(matches!(
+            receipt.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
     }
 
     #[test]

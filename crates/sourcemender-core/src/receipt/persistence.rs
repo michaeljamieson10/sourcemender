@@ -17,8 +17,84 @@ use super::ArtifactRef;
 
 /// Generous ceiling for the distinct products of one bounded run.
 pub(super) const MAX_RECEIPT_ARTIFACTS: usize = 64;
+pub(super) const MAX_RECEIPT_SCHEMA_CHARS: usize = 128;
+pub(super) const MAX_SOURCE_COMMIT_CHARS: usize = 64;
+pub(super) const MAX_CLI_VERSION_CHARS: usize = 128;
+pub(super) const MAX_SOURCE_ORIGIN_CHARS: usize = 2_048;
 const MAX_ARTIFACT_KIND_CHARS: usize = 64;
 const MAX_ARTIFACT_PATH_CHARS: usize = 512;
+
+pub(super) fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_receipt_line(deserializer, "schema_version", MAX_RECEIPT_SCHEMA_CHARS)
+}
+
+pub(super) fn deserialize_optional_source_commit<'de, D>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let commit = Option::<String>::deserialize(deserializer)?;
+    if commit.as_deref().is_some_and(|value| {
+        value.is_empty()
+            || value.len() > MAX_SOURCE_COMMIT_CHARS
+            || !value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    }) {
+        return Err(D::Error::custom(format_args!(
+            "source_commit must be at most {MAX_SOURCE_COMMIT_CHARS} hexadecimal characters"
+        )));
+    }
+    Ok(commit)
+}
+
+pub(super) fn deserialize_optional_cli_version<'de, D>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let version = Option::<String>::deserialize(deserializer)?;
+    version
+        .map(|value| admit_receipt_line(value, "brightdata_cli_version", MAX_CLI_VERSION_CHARS))
+        .transpose()
+        .map_err(serde::de::Error::custom)
+}
+
+pub(super) fn deserialize_source_origin<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_receipt_line(deserializer, "source_origin", MAX_SOURCE_ORIGIN_CHARS)
+}
+
+fn deserialize_receipt_line<'de, D>(
+    deserializer: D,
+    field: &'static str,
+    max: usize,
+) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let value = String::deserialize(deserializer)?;
+    admit_receipt_line(value, field, max).map_err(D::Error::custom)
+}
+
+fn admit_receipt_line(value: String, field: &'static str, max: usize) -> Result<String, String> {
+    if value.trim().is_empty() || bounded_single_line(&value, max, "") != value {
+        return Err(format!(
+            "receipt {field} must be one printable line of at most {max} characters"
+        ));
+    }
+    Ok(value)
+}
+
 pub(super) fn deserialize_failing_fields<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
