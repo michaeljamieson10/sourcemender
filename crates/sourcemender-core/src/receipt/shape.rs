@@ -7,6 +7,7 @@
 
 use crate::brightdata::ApprovalDecision;
 use crate::run::RunState;
+use crate::validate::ValidationStatus;
 
 use super::{
     RunMode, RunReceipt, ValidationSummary, MAX_RECEIPT_HEAL_ROUNDS, RECEIPT_SCHEMA_VERSION,
@@ -53,6 +54,55 @@ impl RepairClaims {
 
     const fn rejected(self) -> bool {
         matches!(self.decision, Some(ApprovalDecision::Reject))
+    }
+}
+
+/// Projection of the initial and repaired validation frontier.
+///
+/// Receipt admission asks several lifecycle questions of the same two verdicts.
+/// Keeping them together prevents those same-shaped statuses from being
+/// independently reinterpreted by product and lifecycle checks.
+#[derive(Clone, Copy)]
+struct ValidationClaims {
+    initial: Option<ValidationStatus>,
+    repaired: Option<ValidationStatus>,
+}
+
+impl ValidationClaims {
+    fn from_receipt(receipt: &RunReceipt) -> Self {
+        Self {
+            initial: receipt
+                .initial_validation
+                .as_ref()
+                .map(|summary| summary.status),
+            repaired: receipt
+                .final_validation
+                .as_ref()
+                .map(|summary| summary.status),
+        }
+    }
+
+    fn initial_failed(self) -> bool {
+        self.initial.is_some_and(|status| !status.passed())
+    }
+
+    fn initial_passed(self) -> bool {
+        self.initial.is_some_and(ValidationStatus::passed)
+    }
+
+    fn repaired_passed(self) -> bool {
+        self.repaired.is_some_and(ValidationStatus::passed)
+    }
+
+    /// Whether the latest retained verdict is a pass.
+    ///
+    /// A repaired verdict supersedes the initial one even when a forged receipt
+    /// makes them contradictory; preserving that precedence keeps the
+    /// subsequent diagnostic stable.
+    fn latest_passed(self) -> bool {
+        self.repaired
+            .or(self.initial)
+            .is_some_and(ValidationStatus::passed)
     }
 }
 
@@ -154,16 +204,12 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
 
 /// Check that product identities appear only after their lifecycle stages.
 fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
+    let validations = ValidationClaims::from_receipt(receipt);
+
     if receipt.analysis.is_some() && receipt.document_fingerprint.is_none() {
         return Some("receipt records analysis without its accepted document identity");
     }
-    if receipt.document_fingerprint.is_some()
-        && receipt
-            .final_validation
-            .as_ref()
-            .or(receipt.initial_validation.as_ref())
-            .is_none_or(|summary| !summary.status.passed())
-    {
+    if receipt.document_fingerprint.is_some() && !validations.latest_passed() {
         return Some("receipt records a document without a passing validation frontier");
     }
     if receipt.document_fingerprint.is_some() && !receipt.final_state.permits_document_identity() {
@@ -193,69 +239,58 @@ fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
         return Some("collector activity is missing its custom collector identity");
     }
 
-    let initial_failed = receipt
-        .initial_validation
-        .as_ref()
-        .is_some_and(|summary| !summary.status.passed());
-    let initial_passed = receipt
-        .initial_validation
-        .as_ref()
-        .is_some_and(|summary| summary.status.passed());
-    let final_passed = receipt
-        .final_validation
-        .as_ref()
-        .is_some_and(|summary| summary.status.passed());
-    let claims = RepairClaims::from_receipt(receipt);
+    let validations = ValidationClaims::from_receipt(receipt);
+    let repair = RepairClaims::from_receipt(receipt);
 
     let problem = match receipt.final_state {
         RunState::Prepared | RunState::Collected => {
-            receipt.initial_validation.is_some() || claims.any()
+            receipt.initial_validation.is_some() || repair.any()
         }
         RunState::ValidationFailed => {
-            let first_failure = initial_failed && !claims.any();
-            let repaired_failure = initial_failed
-                && claims.request
-                && claims.proposal
-                && claims.approved()
-                && claims.result
-                && !final_passed;
+            let first_failure = validations.initial_failed() && !repair.any();
+            let repaired_failure = validations.initial_failed()
+                && repair.request
+                && repair.proposal
+                && repair.approved()
+                && repair.result
+                && !validations.repaired_passed();
             !first_failure && !repaired_failure
         }
         RunState::HealRequested => {
-            !initial_failed
-                || !claims.request
-                || claims.proposal
-                || claims.has_decision()
-                || claims.result
+            !validations.initial_failed()
+                || !repair.request
+                || repair.proposal
+                || repair.has_decision()
+                || repair.result
         }
         RunState::HealProposed | RunState::AwaitingApproval => {
-            !initial_failed
-                || !claims.request
-                || !claims.proposal
-                || claims.has_decision()
-                || claims.result
+            !validations.initial_failed()
+                || !repair.request
+                || !repair.proposal
+                || repair.has_decision()
+                || repair.result
         }
         RunState::HealApproved | RunState::Recollected => {
-            !initial_failed
-                || !claims.request
-                || !claims.proposal
-                || !claims.approved()
-                || claims.result
+            !validations.initial_failed()
+                || !repair.request
+                || !repair.proposal
+                || !repair.approved()
+                || repair.result
         }
         RunState::HealRejected => {
-            !initial_failed
-                || !claims.request
-                || !claims.proposal
-                || !claims.rejected()
-                || claims.result
+            !validations.initial_failed()
+                || !repair.request
+                || !repair.proposal
+                || !repair.rejected()
+                || repair.result
         }
         RunState::Validated | RunState::Accepted | RunState::Analyzed | RunState::Produced => {
-            let direct_pass = initial_passed && !claims.any();
-            let repaired_pass = initial_failed
-                && claims.request
-                && claims.proposal
-                && claims.approved()
-                && final_passed;
+            let direct_pass = validations.initial_passed() && !repair.any();
+            let repaired_pass = validations.initial_failed()
+                && repair.request
+                && repair.proposal
+                && repair.approved()
+                && validations.repaired_passed();
             !direct_pass && !repaired_pass
         }
         RunState::Exhausted => false,
