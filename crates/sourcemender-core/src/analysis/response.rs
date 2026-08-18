@@ -101,13 +101,10 @@ fn parse_ranking(
         });
     }
 
-    // Normalize the validated allowlist once. Re-normalizing all collected
+    // Normalize the validated title inventory once. Re-normalizing all collected
     // titles for every model-authored row makes admission O(rankings × records)
     // and repeats the same allocations on every comparison.
-    let mut remaining_titles = HashMap::with_capacity(permitted_titles.len());
-    for title in permitted_titles {
-        *remaining_titles.entry(normalize_title(title)).or_insert(0) += 1;
-    }
+    let mut remaining_titles = PermittedTitles::from_collected(permitted_titles);
     let mut ranked = Vec::with_capacity(ranked_value.len());
     for entry in ranked_value {
         ranked.push(parse_ranked_entry(&entry, &mut remaining_titles)?);
@@ -116,10 +113,10 @@ fn parse_ranking(
     Ok(ranked)
 }
 
-/// Validate one model-authored ranking against the collected title allowlist.
+/// Validate one model-authored ranking against the collected title inventory.
 fn parse_ranked_entry(
     entry: &serde_json::Value,
-    remaining_titles: &mut HashMap<String, usize>,
+    remaining_titles: &mut PermittedTitles,
 ) -> Result<RankedOpportunity, AnalysisError> {
     let object = entry.as_object().ok_or(AnalysisError::WrongType {
         field: "each ranked entry",
@@ -129,18 +126,7 @@ fn parse_ranked_entry(
     let title = validate_ranked_title(title)?;
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
-    let normalized_title = normalize_title(title);
-    let Some(remaining) = remaining_titles.get_mut(&normalized_title) else {
-        return Err(AnalysisError::HallucinatedTitle {
-            title: title.to_owned(),
-        });
-    };
-    if *remaining == 0 {
-        return Err(AnalysisError::DuplicateTitle {
-            title: title.to_owned(),
-        });
-    }
-    *remaining -= 1;
+    remaining_titles.admit(title)?;
 
     // A missing or non-numeric score must not silently become a ranking this
     // code invented.
@@ -165,6 +151,40 @@ fn parse_ranked_entry(
     let title = canonicalize_ranked_title(title);
 
     Ok(RankedOpportunity { title, score, why })
+}
+
+/// Remaining occurrences of every title admitted from the collected document.
+///
+/// This is a multiset, not a boolean allowlist: repeated source titles may be
+/// ranked only as many times as they appeared in the deterministic input.
+struct PermittedTitles {
+    remaining: HashMap<String, usize>,
+}
+
+impl PermittedTitles {
+    fn from_collected(titles: &[String]) -> Self {
+        let mut remaining = HashMap::with_capacity(titles.len());
+        for title in titles {
+            *remaining.entry(normalize_title(title)).or_insert(0) += 1;
+        }
+        Self { remaining }
+    }
+
+    fn admit(&mut self, title: &str) -> Result<(), AnalysisError> {
+        let normalized = normalize_title(title);
+        let Some(remaining) = self.remaining.get_mut(&normalized) else {
+            return Err(AnalysisError::HallucinatedTitle {
+                title: title.to_owned(),
+            });
+        };
+        if *remaining == 0 {
+            return Err(AnalysisError::DuplicateTitle {
+                title: title.to_owned(),
+            });
+        }
+        *remaining -= 1;
+        Ok(())
+    }
 }
 
 fn bounded_prose(
