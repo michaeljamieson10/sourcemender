@@ -48,11 +48,7 @@ impl<'de> Deserialize<'de> for DiscoveryReport {
                 "persisted discovery sources contain a duplicate origin",
             ));
         }
-        if !unchecked
-            .sources
-            .windows(2)
-            .all(|pair| !compare_sources(&pair[0], &pair[1]).is_gt())
-        {
+        if !is_canonically_ranked(&unchecked.sources) {
             return Err(D::Error::custom(
                 "persisted discovery sources are not in canonical rank order",
             ));
@@ -72,6 +68,15 @@ impl<'de> Deserialize<'de> for DiscoveryReport {
 fn has_unique_origins(sources: &[DiscoveredSource]) -> bool {
     let mut origins = BTreeSet::new();
     sources.iter().all(|source| origins.insert(source.origin()))
+}
+
+fn is_canonically_ranked(sources: &[DiscoveredSource]) -> bool {
+    sources.windows(2).all(|neighbors| {
+        let [higher, lower] = neighbors else {
+            return true;
+        };
+        !compare_sources(higher, lower).is_gt()
+    })
 }
 
 pub(super) fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Error>

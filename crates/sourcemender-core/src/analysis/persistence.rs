@@ -64,9 +64,11 @@ impl<'de> Deserialize<'de> for ResearchAnalysis {
 }
 
 fn is_canonically_ranked(ranked: &[RankedOpportunity]) -> bool {
-    ranked.windows(2).all(|pair| {
-        pair[0].score > pair[1].score
-            || (pair[0].score == pair[1].score && pair[0].title <= pair[1].title)
+    ranked.windows(2).all(|neighbors| {
+        let [higher, lower] = neighbors else {
+            return true;
+        };
+        higher.score > lower.score || (higher.score == lower.score && higher.title <= lower.title)
     })
 }
 

@@ -72,13 +72,13 @@ impl Fingerprint {
             if read == 0 {
                 break;
             }
-            if read > buffer.len() {
-                return Err(std::io::Error::new(
+            let chunk = buffer.get(..read).ok_or_else(|| {
+                std::io::Error::new(
                     std::io::ErrorKind::InvalidData,
                     "reader reported more bytes than its buffer holds",
-                ));
-            }
-            hasher.update(&buffer[..read]);
+                )
+            })?;
+            hasher.update(chunk);
         }
         Ok(Self(hasher.finalize().into()))
     }

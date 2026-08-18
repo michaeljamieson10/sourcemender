@@ -140,6 +140,10 @@ constant further, but it must preserve exact raw-byte fingerprinting, envelope
 semantics, issue order, and the same deterministic verdict before replacing
 the current implementation.
 
+Persisted ranking checks name the neighboring records they compare and avoid
+unchecked positional indexing. The on-disk ordering contract therefore stays
+readable while retaining one linear pass over each bounded result set.
+
 ## Concurrency today
 
 One CLI process supervises one Bright Data child process at a time. This is an
