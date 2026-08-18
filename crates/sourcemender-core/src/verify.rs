@@ -116,7 +116,7 @@ fn verify_checks(
     contract: &ExtractionContract,
 ) -> [VerificationCheck; CHECK_COUNT] {
     let [receipt_schema, receipt_privacy] = verify_receipt(receipt, evidence.receipt_bytes);
-    let [collect_1_fingerprint, validation_1_determinism] = verify_initial(
+    let initial_collection = verify_initial(
         CollectionEvidence {
             payload: evidence.collect_1,
             stored_validation: evidence.validation_1,
@@ -125,7 +125,7 @@ fn verify_checks(
         contract,
     );
     let repair = verify_repair_chain(evidence, receipt);
-    let [collect_2_fingerprint, validation_2_determinism] = verify_repaired(
+    let repaired_collection = verify_repaired(
         CollectionEvidence {
             payload: evidence.collect_2,
             stored_validation: evidence.validation_2,
@@ -137,16 +137,16 @@ fn verify_checks(
     [
         receipt_schema,
         receipt_privacy,
-        collect_1_fingerprint,
-        validation_1_determinism,
+        initial_collection.fingerprint,
+        initial_collection.determinism,
         repair.request_fingerprint,
         repair.response_fingerprint,
         repair.proposal_fingerprint,
         repair.proposal_answers_request,
         repair.approval_binding,
         verify_heal_round_budget(receipt),
-        collect_2_fingerprint,
-        validation_2_determinism,
+        repaired_collection.fingerprint,
+        repaired_collection.determinism,
         verify_schema_stability(receipt),
         verify_document(evidence, receipt, contract),
     ]

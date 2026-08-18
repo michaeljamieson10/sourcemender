@@ -44,11 +44,17 @@ pub(super) struct CollectionEvidence<'a> {
     pub(super) summary: Option<&'a ValidationSummary>,
 }
 
+/// The two proof obligations emitted for one collection round.
+pub(super) struct CollectionChecks {
+    pub(super) fingerprint: VerificationCheck,
+    pub(super) determinism: VerificationCheck,
+}
+
 /// Verify the initial collector payload and replay its recorded verdict.
 pub(super) fn verify_initial(
     evidence: CollectionEvidence<'_>,
     contract: &ExtractionContract,
-) -> [VerificationCheck; 2] {
+) -> CollectionChecks {
     verify_collection(CollectionCheckSpec::INITIAL, evidence, contract)
 }
 
@@ -56,7 +62,7 @@ pub(super) fn verify_initial(
 pub(super) fn verify_repaired(
     evidence: CollectionEvidence<'_>,
     contract: &ExtractionContract,
-) -> [VerificationCheck; 2] {
+) -> CollectionChecks {
     verify_collection(CollectionCheckSpec::REPAIRED, evidence, contract)
 }
 
@@ -69,12 +75,15 @@ fn verify_collection(
     spec: CollectionCheckSpec,
     evidence: CollectionEvidence<'_>,
     contract: &ExtractionContract,
-) -> [VerificationCheck; 2] {
+) -> CollectionChecks {
     let Some(summary) = evidence.summary else {
-        return [
-            VerificationCheck::skipped(spec.fingerprint_id, spec.missing_detail),
-            VerificationCheck::skipped(spec.determinism_id, "no stored verdict was claimed"),
-        ];
+        return CollectionChecks {
+            fingerprint: VerificationCheck::skipped(spec.fingerprint_id, spec.missing_detail),
+            determinism: VerificationCheck::skipped(
+                spec.determinism_id,
+                "no stored verdict was claimed",
+            ),
+        };
     };
     let fingerprint = match evidence.payload {
         Some(bytes) if bytes.len() > MAX_PAYLOAD_BYTES => {
@@ -108,7 +117,10 @@ fn verify_collection(
         )
     };
 
-    [fingerprint, determinism]
+    CollectionChecks {
+        fingerprint,
+        determinism,
+    }
 }
 
 /// A receipt summary always names a payload fingerprint, so absent bytes are a
