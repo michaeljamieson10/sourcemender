@@ -52,6 +52,31 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+//! # Typed Bright Data boundary
+//!
+//! Remote capabilities are closed enum variants rather than shell strings.
+//! Each operation produces the exact independently testable argv passed to the
+//! Bright Data executable:
+//!
+//! ```
+//! use sourcemender_core::{CollectorId, ScraperOperation, SourceUrl};
+//!
+//! let operation = ScraperOperation::Run {
+//!     collector_id: CollectorId::parse("c_example1234")?,
+//!     url: SourceUrl::parse("https://example.com/rules")?,
+//!     sync: true,
+//! };
+//!
+//! assert_eq!(
+//!     operation.argv(),
+//!     [
+//!         "scraper", "run", "c_example1234", "https://example.com/rules",
+//!         "--sync", "--timeout", "600", "--json",
+//!     ]
+//! );
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+
 //! # From rejection to a bounded repair
 //!
 //! A repair request is derived from the validator's named diagnosis. Callers do
