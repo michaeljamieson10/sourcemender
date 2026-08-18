@@ -76,7 +76,10 @@ environment access from every other core module, including grouped or direct
    number of issues it will retain. Versioned documents, journals, repair
    artifacts, receipts, analyses, and verification reports use closed
    envelopes and closed nested rows, so edited metadata cannot be silently
-   discarded during replay. Reading an accepted document also reapplies its
+   discarded during replay. Every persisted schema label crosses one shared
+   128-character printable-line gate before its format owner decides whether
+   that version is current, so another envelope cannot quietly invent a looser
+   identity rule. Reading an accepted document also reapplies its
    record, field, citation, numeric-domain, cross-field, and duplicate-identity
    rules before downstream analysis can consume it.
    Requiredness is enforced uniformly at the typed field boundary: optional-in-
@@ -113,7 +116,10 @@ environment access from every other core module, including grouped or direct
    and resume. The same state registry declares the human-decision pause, which
    phases require request/proposal identity, and when a receipt may or must
    retain event, accepted-document, and model-analysis identities, so lifecycle
-   growth cannot drift away from journal or receipt admission. Append and
+   growth cannot drift away from journal or receipt admission. Event identity
+   is a closed policy type: content-bound or predecessor-continuing evidence
+   cannot be declared without the underlying event-fingerprint requirement.
+   Append and
    resume therefore refuse a collection, verdict, repair, decision, accepted
    document, or model result whose event lost its content fingerprint. Both
    paths also require a verdict to continue its collection fingerprint and

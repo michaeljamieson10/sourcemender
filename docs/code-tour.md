@@ -91,7 +91,10 @@ behavior; receipt `shape.rs` checks relationships between already typed claims.
 Shared identities—contract ids, public source origins, and model
 provenance—are admitted by one domain rule and reused by journals, repair
 requests, analyses, and receipts instead of being reinterpreted at each file.
-Versioned domain artifacts reject unsupported schemas at admission. Proof
+All seven core envelope version labels first cross the shared bounded admission
+in [`text.rs`](../crates/sourcemender-core/src/text.rs); each format then keeps
+authority over whether that bounded version is supported. Versioned domain
+artifacts reject unsupported schemas at admission. Proof
 carriers that must diagnose a schema mismatch can remain parseable, but their
 current-schema check cannot pass; even those future schema labels remain one
 bounded printable line.
@@ -156,9 +159,12 @@ owns the content-bound request, proposal, and decision transitions. The
 explanation, `allowed_next` transition row, human-decision pause, repair-content
 identity requirement, durable event-fingerprint requirement, and
 same-as-previous identity binding, plus document/analysis identity obligations
-together. A verdict therefore cannot silently switch away from its collection,
-and proposal review and decision cannot silently switch proposals. The registry
-cannot compile with a self-transition or duplicate edge. The repair graph must
+together. Those related fingerprint obligations are represented by one closed
+`EventIdentityPolicy`, so a content-bound or predecessor-continuing event cannot
+be configured without an event identity. A verdict therefore cannot silently
+switch away from its collection, and proposal review and decision cannot
+silently switch proposals. The registry cannot compile with a self-transition
+or duplicate edge. The repair graph must
 also keep every phase reachable from `Prepared` and give every phase a path to
 a terminal outcome. The repair path is:
 
