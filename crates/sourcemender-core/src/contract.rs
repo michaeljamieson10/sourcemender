@@ -194,6 +194,26 @@ mod tests {
             .push(field);
         assert!(serde_json::from_value::<ExtractionContract>(duplicate_field).is_err());
 
+        let all_fields = FieldName::all()
+            .iter()
+            .map(|field| serde_json::json!(field.as_str()))
+            .collect::<Vec<_>>();
+        let mut at_field_limit = baseline.clone();
+        at_field_limit["required_fields"] = serde_json::Value::Array(all_fields.clone());
+        assert!(serde_json::from_value::<ExtractionContract>(at_field_limit).is_ok());
+
+        let mut over_field_limit = baseline.clone();
+        let mut repeated_registry = all_fields;
+        repeated_registry.push(serde_json::json!(FieldName::Title.as_str()));
+        over_field_limit["required_fields"] = serde_json::Value::Array(repeated_registry);
+        let error = serde_json::from_value::<ExtractionContract>(over_field_limit).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("contract has too many required fields"),
+            "unexpected error: {error}"
+        );
+
         let mut no_fields = baseline.clone();
         no_fields["required_fields"] = serde_json::json!([]);
         assert!(serde_json::from_value::<ExtractionContract>(no_fields).is_err());
