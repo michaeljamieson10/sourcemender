@@ -129,13 +129,14 @@ environment access from every other core module, including grouped or direct
 6. **Verification distrusts the receipt.** It re-hashes stored artifacts and
    replays both validator verdicts. Missing or unreadable evidence fails when
    the receipt claimed that evidence existed. The receipt's final lifecycle
-   state must also match the validation and repair frontier it retains, and
-   every completed collector phase must retain its custom Collector ID. An
-   accepted-document identity must retain a passing validation frontier, and an
-   analysis identity must retain the document it consumed, including when a
-   later failure leaves the run `exhausted`. A forged late or anonymous state
+   state must also match the validation and repair frontier it retains. Every
+   retained verdict summary must name the receipt's one contract, and every
+   completed collector phase must retain its custom Collector ID. An accepted
+   document identity must retain a passing validation frontier, and an analysis
+   identity must retain the document it consumed, including when a later
+   failure leaves the run `exhausted`. A forged late or anonymous state
    therefore cannot turn missing earlier evidence into skipped checks, orphan
-   a downstream result, or hide which `c_*` collector actually ran.
+   a downstream result, relabel a verdict, or hide which `c_*` collector ran.
 
 Model output may rank each already validated record once or draft a briefing.
 It cannot approve a repair, manufacture or duplicate a collected record, or

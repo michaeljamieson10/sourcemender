@@ -220,9 +220,11 @@ silently attach one row's explanation or policy to another identity.
 The first check admits the receipt only when its execution mode, run clock,
 document identity, analysis identity, and lifecycle state tell one coherent
 top-level story. Its compact validation summaries must also agree on status,
-record count, and whether a named diagnosis exists. The staged repair claim is
-checked in request → proposal → decision → result order, including its budget,
-proposal identity, decision time, and approval outcome.
+record count, named contract, and whether a named diagnosis exists. A verdict
+therefore cannot be relabeled under another contract in the receipt that cites
+it. The staged repair claim is checked in request → proposal → decision → result
+order, including its budget, proposal identity, decision time, and approval
+outcome.
 Product identities retain their dependency chain even after a later failure:
 an `exhausted` receipt may preserve work completed before that failure, but an
 accepted document cannot survive without its passing validation frontier, and

@@ -35,6 +35,9 @@ pub(super) fn problem(receipt: &RunReceipt) -> Option<&'static str> {
     .into_iter()
     .flatten()
     {
+        if summary.contract_id != receipt.contract_id {
+            return Some("receipt validation summary names a different contract");
+        }
         if let Some(problem) = validation_problem(summary) {
             return Some(problem);
         }

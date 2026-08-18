@@ -689,9 +689,14 @@ fn a_changed_contract_after_repair_fails_schema_stability() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
     receipt.final_validation.as_mut().unwrap().contract_id = "a-different-contract".to_owned();
-    fixture.receipt = receipt.to_canonical_json().unwrap();
+    // Bypass the safe writer to model a receipt edited on disk.
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
     let report = verify_run(&evidence(&fixture), &contract(), now());
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
     assert_eq!(
         status_of(&report, CheckId::SchemaStability),
         CheckStatus::Failed
@@ -704,9 +709,14 @@ fn verdict_contracts_must_match_the_receipt_contract() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
     receipt.contract_id = "a-different-contract".to_owned();
-    fixture.receipt = receipt.to_canonical_json().unwrap();
+    // Bypass the safe writer to model a receipt edited on disk.
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
     let report = verify_run(&evidence(&fixture), &contract(), now());
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
     assert_eq!(
         status_of(&report, CheckId::SchemaStability),
         CheckStatus::Failed

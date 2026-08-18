@@ -553,6 +553,17 @@ fn receipt_shape_admission_names_envelope_and_verdict_contradictions() {
         "receipt source origin is not the canonical public projection",
     );
 
+    let mut wrong_contract = baseline.clone();
+    wrong_contract
+        .initial_validation
+        .as_mut()
+        .unwrap()
+        .contract_id = "opportunity-baseline".to_owned();
+    assert_shape_problem(
+        &wrong_contract,
+        "receipt validation summary names a different contract",
+    );
+
     let mut empty_pass = baseline.clone();
     empty_pass.final_validation.as_mut().unwrap().record_count = 0;
     assert_shape_problem(
