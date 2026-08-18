@@ -114,6 +114,28 @@ class CandidatePreservationTests(unittest.TestCase):
         self.assertFalse(self.candidate.exists())
         self.assertFalse(provenance.exists())
 
+    def test_missing_lineage_fails_before_either_output_is_created(self) -> None:
+        missing = self.root / "evidence" / "missing-source"
+
+        with self.assertRaises(FileNotFoundError):
+            write_json_candidate(
+                payload={"metric": 7},
+                authoritative=self.authoritative,
+                candidate=self.candidate,
+                repository_root=self.root,
+                generator=self.generator,
+                generated_at="2026-08-18T00:00:00Z",
+                reason="test recomputation",
+                relationship="candidate of authoritative metrics",
+                source_lineage=[missing],
+                generation_settings={"model_profile": None},
+                generator_dependencies=[self.generator_dependency],
+            )
+
+        provenance = self.candidate.with_name(f"{self.candidate.stem}.provenance.json")
+        self.assertFalse(self.candidate.exists())
+        self.assertFalse(provenance.exists())
+
 
 class AnalyzerImportTests(unittest.TestCase):
     def test_analyzers_share_the_policy_without_running_their_entry_points(

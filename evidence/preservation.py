@@ -24,6 +24,14 @@ def _relative_path(path: Path, repository_root: Path) -> str:
     return path.resolve().relative_to(repository_root.resolve()).as_posix()
 
 
+def _source_lineage_path(path: Path, repository_root: Path) -> str:
+    """Admit one existing repository-local source into candidate lineage."""
+    relative = _relative_path(path, repository_root)
+    if not path.exists():
+        raise FileNotFoundError(f"source-lineage path does not exist: {path}")
+    return relative
+
+
 def write_json_candidate(
     *,
     payload: Any,
@@ -77,7 +85,7 @@ def write_json_candidate(
             for dependency in generator_dependencies
         ],
         "source_lineage": [
-            _relative_path(path, repository_root) for path in source_lineage
+            _source_lineage_path(path, repository_root) for path in source_lineage
         ],
         "generation_settings": dict(generation_settings),
     }
