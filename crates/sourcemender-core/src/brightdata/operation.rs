@@ -109,8 +109,8 @@ pub enum ScraperOperation {
         verify_url: SourceUrl,
     },
     /// Rank public pages by AI-evaluated intent, to find sources worth
-    /// building a collector against. A read: it creates nothing and bills no
-    /// collector run.
+    /// building a collector against. It creates or edits no collector, so the
+    /// local remote-effects policy classifies it as a read.
     Discover {
         /// Bounded public-page search query.
         query: BoundedPrompt,
@@ -145,7 +145,11 @@ impl ScraperOperation {
         }
     }
 
-    /// Whether this operation changes state Bright Data will bill or keep.
+    /// Whether this operation changes durable Scraper Studio configuration.
+    ///
+    /// `Run` and `Discover` may still consume remote service usage; `false`
+    /// means only that they do not create, repair, approve, or reject a stored
+    /// collector configuration.
     #[must_use]
     pub const fn mutates_remote_state(&self) -> bool {
         matches!(
