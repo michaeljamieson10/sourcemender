@@ -566,6 +566,31 @@ fn a_parseable_receipt_with_private_material_fails_privacy_verification() {
 }
 
 #[test]
+fn escaped_private_material_fails_receipt_privacy_verification() {
+    let mut fixture = fixture();
+    let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    receipt.brightdata_cli_version = Some("sk-abcdefghijklmnop".to_owned());
+    // Model an on-disk edit that hides the credential prefix from a raw scan
+    // while remaining a valid, typed receipt after JSON decoding.
+    let encoded = serde_json::to_string(&receipt).unwrap();
+    fixture.receipt = encoded
+        .replacen("sk-abcdefghijklmnop", r"\u0073k-abcdefghijklmnop", 1)
+        .into_bytes();
+    let decoded: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    assert_eq!(
+        decoded.brightdata_cli_version.as_deref(),
+        Some("sk-abcdefghijklmnop")
+    );
+
+    let report = verify_run(&evidence(&fixture), &contract(), now());
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptPrivacy),
+        CheckStatus::Failed
+    );
+    assert!(!report.passed());
+}
+
+#[test]
 fn a_receipt_cannot_claim_more_repairs_than_its_recorded_budget() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();

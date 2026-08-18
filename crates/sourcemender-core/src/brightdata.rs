@@ -26,9 +26,9 @@ mod redaction;
 pub use binary::{environment_allowlist, BinarySource, ResolvedBinary};
 pub use input::{AdapterError, BoundedPrompt, CollectorId, ScraperName};
 pub use operation::{ApprovalDecision, ScraperOperation, TimeoutClass};
-pub(crate) use redaction::secret_prefix_outside_url;
 #[cfg(test)]
 pub(crate) use redaction::SECRET_TOKEN_PREFIXES;
+pub(crate) use redaction::{secret_prefix_outside_url, LeakScan};
 pub use redaction::{Redactor, REDACTION_PLACEHOLDER};
 
 /// The npm package that provides the official CLI.

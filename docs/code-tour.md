@@ -239,9 +239,11 @@ document identity, analysis identity, and lifecycle state tell one coherent
 top-level story. Its compact validation summaries must also agree on status,
 record count, named contract, and whether a named diagnosis exists. A verdict
 therefore cannot be relabeled under another contract in the receipt that cites
-it. The staged repair claim is checked in request → proposal → decision → result
-order, including its budget, proposal identity, decision time, and approval
-outcome.
+it. Receipt privacy scans both the raw evidence bytes and every decoded JSON
+string and key, so Unicode escapes cannot conceal credentials or private paths;
+the complete tree means fields added later inherit the same gate. The staged
+repair claim is checked in request → proposal → decision → result order,
+including its budget, proposal identity, decision time, and approval outcome.
 Product identities retain their dependency chain even after a later failure:
 an `exhausted` receipt may preserve work completed before that failure, but an
 accepted document cannot survive without its passing validation frontier, and

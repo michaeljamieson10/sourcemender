@@ -347,8 +347,9 @@ impl RunReceipt {
 
     /// Reject encoded receipt bytes that carry private or credential-shaped text.
     ///
-    /// Runs over the *encoded* form rather than the struct so a field added
-    /// later is covered automatically instead of needing a new check.
+    /// Scans both raw bytes and decoded JSON strings/keys so escaped spellings
+    /// cannot hide a leak. Inspecting the complete encoded form rather than a
+    /// field list also covers fields added later without needing a new check.
     ///
     /// # Errors
     ///

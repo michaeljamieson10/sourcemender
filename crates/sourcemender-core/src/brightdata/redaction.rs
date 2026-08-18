@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 
+use serde_json::Value;
 use sourcemender_foundation::secret_prefix_is_inside_url;
 
 use super::API_KEY_ENV;
@@ -74,6 +75,57 @@ pub(crate) const SECRET_TOKEN_PREFIXES: [&str; 8] = [
     "AKIA",
     "-----BEGIN",
 ];
+
+/// Accumulated privacy findings across raw and decoded structured text.
+///
+/// Callers own diagnostic precedence: collector validation reports a
+/// credential before a private path, while receipt replay retains its
+/// established private-path-first error. Sharing the traversal keeps both
+/// persistence boundaries equally resistant to JSON escape spelling.
+#[derive(Default)]
+pub(crate) struct LeakScan {
+    secret_prefix: Option<&'static str>,
+    private_path: bool,
+}
+
+impl LeakScan {
+    /// Inspect one decoded string or a complete raw document.
+    pub(crate) fn inspect_text(&mut self, text: &str) {
+        if self.secret_prefix.is_none() {
+            self.secret_prefix = secret_prefix_outside_url(text);
+        }
+        self.private_path |= sourcemender_foundation::contains_private_path(text);
+    }
+
+    /// Inspect every string value and object key in a parsed JSON tree.
+    pub(crate) fn inspect_json(&mut self, value: &Value) {
+        match value {
+            Value::String(text) => self.inspect_text(text),
+            Value::Array(items) => {
+                for item in items {
+                    self.inspect_json(item);
+                }
+            }
+            Value::Object(object) => {
+                for (key, value) in object {
+                    self.inspect_text(key);
+                    self.inspect_json(value);
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+
+    /// First credential-shaped prefix observed, if any.
+    pub(crate) const fn secret_prefix(&self) -> Option<&'static str> {
+        self.secret_prefix
+    }
+
+    /// Whether any inspected text contained a private absolute path.
+    pub(crate) const fn contains_private_path(&self) -> bool {
+        self.private_path
+    }
+}
 
 /// Mask prefixed tokens and `Bearer` headers wherever they appear.
 fn redact_generic_secrets(text: &str) -> String {

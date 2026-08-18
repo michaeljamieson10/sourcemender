@@ -1,9 +1,9 @@
 //! Admission of untrusted collector bytes into a list of record objects.
 
 use serde_json::{Map, Value};
-use sourcemender_foundation::contains_private_path;
 
 use super::{has_issue_capacity, json_kind, MAX_PAYLOAD_BYTES};
+use crate::brightdata::LeakScan;
 use crate::contract::{FieldName, MAX_CONTRACT_RECORDS};
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::text::{
@@ -287,54 +287,17 @@ pub(super) fn scan_for_leaks(
     let mut scan = LeakScan::default();
     scan.inspect_text(text);
     if let Some(value) = decoded {
-        scan.inspect_value(value);
+        scan.inspect_json(value);
     }
-    scan.report(issues);
-}
-
-#[derive(Default)]
-struct LeakScan {
-    secret_prefix: Option<&'static str>,
-    private_path: bool,
-}
-
-impl LeakScan {
-    fn inspect_text(&mut self, text: &str) {
-        if self.secret_prefix.is_none() {
-            self.secret_prefix = crate::brightdata::secret_prefix_outside_url(text);
-        }
-        self.private_path |= contains_private_path(text);
-    }
-
-    fn inspect_value(&mut self, value: &Value) {
-        match value {
-            Value::String(text) => self.inspect_text(text),
-            Value::Array(items) => {
-                for item in items {
-                    self.inspect_value(item);
-                }
-            }
-            Value::Object(object) => {
-                for (key, value) in object {
-                    self.inspect_text(key);
-                    self.inspect_value(value);
-                }
-            }
-            Value::Null | Value::Bool(_) | Value::Number(_) => {}
-        }
-    }
-
-    fn report(self, issues: &mut Vec<ValidationIssue>) {
-        if let Some(prefix) = self.secret_prefix {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchSecretLeak,
-                format!("payload contains a `{prefix}` credential-shaped token"),
-            ));
-        } else if self.private_path {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchPrivatePath,
-                "payload contains a private absolute filesystem path",
-            ));
-        }
+    if let Some(prefix) = scan.secret_prefix() {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchSecretLeak,
+            format!("payload contains a `{prefix}` credential-shaped token"),
+        ));
+    } else if scan.contains_private_path() {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchPrivatePath,
+            "payload contains a private absolute filesystem path",
+        ));
     }
 }

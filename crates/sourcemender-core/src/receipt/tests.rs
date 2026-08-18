@@ -336,6 +336,40 @@ fn a_public_slug_does_not_hide_a_later_secret() {
 }
 
 #[test]
+fn json_escapes_cannot_hide_receipt_secrets_or_private_paths() {
+    for (text, expected) in [
+        (
+            r#"{"metadata":"\u0073k-abcdefghijklmnop"}"#,
+            ReceiptError::SecretLeak,
+        ),
+        (
+            r#"{"metadata":"\u002fhome/michael/private.json"}"#,
+            ReceiptError::PrivatePath,
+        ),
+        (
+            r#"{"\u0073k-abcdefghijklmnop":"ordinary"}"#,
+            ReceiptError::SecretLeak,
+        ),
+    ] {
+        assert_eq!(
+            RunReceipt::verify_privacy(text.as_bytes()).unwrap_err(),
+            expected,
+            "privacy scan admitted {text}",
+        );
+    }
+}
+
+#[test]
+fn receipt_privacy_keeps_private_path_precedence_after_decoding() {
+    let text = r#"{"secret":"\u0073k-abcdefghijklmnop","path":"\u002fhome/michael/private"}"#;
+
+    assert_eq!(
+        RunReceipt::verify_privacy(text.as_bytes()).unwrap_err(),
+        ReceiptError::PrivatePath,
+    );
+}
+
+#[test]
 fn an_ordinary_receipt_encodes_and_round_trips() {
     let receipt = healed_receipt();
     let bytes = receipt.to_canonical_json().unwrap();

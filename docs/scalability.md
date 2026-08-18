@@ -205,6 +205,10 @@ Privacy scanning borrows both the bounded raw payload and its already parsed
 JSON tree, catching encoded strings without allocating a second decoded tree or
 lowercase copies. Malformed JSON still receives the raw scan before refusal. It
 allocates a scrubbed view only when a project-artifact route actually appears.
+Receipt replay applies the same shared string/key traversal after raw-byte
+scanning. Its extra decoded tree remains inside the verifier's separate 4 MiB
+structured-evidence ceiling, and keeps newly added receipt fields behind the
+same privacy gate without a field-by-field allowlist.
 Filesystem-token admission checks the
 second Unicode scalar directly and scans home-path separators once rather than
 recounting a long rejected token. Canonical project-artifact routes scan percent-encoded
