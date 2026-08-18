@@ -73,8 +73,10 @@ stable machine-readable rejection identity and `issue.rs` attaches record and
 field context. Every rule receives one copied `RecordView` that binds the JSON
 object, its payload index, and its contract; the mutable issue list stays a
 separate argument, so expanding the schema cannot silently mix same-shaped
-record context while each rule's observable effect remains explicit. Payload
-privacy scans cover both the raw envelope and decoded
+record context while each rule's observable effect remains explicit. Its typed
+issue constructor also owns the record index plus registered field identity;
+only an actually unknown JSON key uses the lower-level dynamic-field path.
+Payload privacy scans cover both the raw envelope and decoded
 JSON keys and strings, so Unicode escapes cannot hide credential or private-path
 shapes. Contract requiredness applies at those typed readers too: a required
 key must contain meaningful text or a recognized vocabulary value, not merely
