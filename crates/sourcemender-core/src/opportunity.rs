@@ -82,19 +82,21 @@ pub enum LocationType {
     Unknown,
 }
 
+const REMOTE_LOCATION_ALIASES: [&str; 3] = ["remote", "online", "virtual"];
+const IN_PERSON_LOCATION_ALIASES: [&str; 5] =
+    ["in_person", "onsite", "on_site", "offline", "physical"];
+const HYBRID_LOCATION_ALIASES: [&str; 1] = ["hybrid"];
+
 impl LocationType {
     /// Normalize common source spellings into the stable location vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
         let value = value.trim();
-        if equals_any_location_alias(value, &["remote", "online", "virtual"]) {
+        if equals_any_location_alias(value, &REMOTE_LOCATION_ALIASES) {
             Self::Remote
-        } else if equals_any_location_alias(
-            value,
-            &["in_person", "onsite", "on_site", "offline", "physical"],
-        ) {
+        } else if equals_any_location_alias(value, &IN_PERSON_LOCATION_ALIASES) {
             Self::InPerson
-        } else if equals_any_location_alias(value, &["hybrid"]) {
+        } else if equals_any_location_alias(value, &HYBRID_LOCATION_ALIASES) {
             Self::Hybrid
         } else {
             Self::Unknown
@@ -134,20 +136,26 @@ pub enum PrizeType {
     Unknown,
 }
 
+const HARDWARE_PRIZE_ALIASES: [&str; 3] = ["hardware", "device", "gpu"];
+const CASH_PRIZE_ALIASES: [&str; 3] = ["cash", "money", "prize_money"];
+const CREDIT_PRIZE_ALIASES: [&str; 3] = ["credits", "credit", "cloud_credits"];
+const MIXED_PRIZE_ALIASES: [&str; 2] = ["mixed", "combination"];
+const UNKNOWN_PRIZE_ALIASES: [&str; 3] = ["", "unknown", "none"];
+
 impl PrizeType {
     /// Normalize common source spellings into the stable prize vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
         let trimmed = value.trim();
-        if equals_any_ascii_case(trimmed, &["hardware", "device", "gpu"]) {
+        if equals_any_ascii_case(trimmed, &HARDWARE_PRIZE_ALIASES) {
             Self::Hardware
-        } else if equals_any_ascii_case(trimmed, &["cash", "money", "prize_money"]) {
+        } else if equals_any_ascii_case(trimmed, &CASH_PRIZE_ALIASES) {
             Self::Cash
-        } else if equals_any_ascii_case(trimmed, &["credits", "credit", "cloud_credits"]) {
+        } else if equals_any_ascii_case(trimmed, &CREDIT_PRIZE_ALIASES) {
             Self::Credits
-        } else if equals_any_ascii_case(trimmed, &["mixed", "combination"]) {
+        } else if equals_any_ascii_case(trimmed, &MIXED_PRIZE_ALIASES) {
             Self::Mixed
-        } else if equals_any_ascii_case(trimmed, &["", "unknown", "none"]) {
+        } else if equals_any_ascii_case(trimmed, &UNKNOWN_PRIZE_ALIASES) {
             Self::Unknown
         } else {
             Self::Other
