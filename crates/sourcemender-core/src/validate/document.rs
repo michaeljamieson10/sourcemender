@@ -160,24 +160,19 @@ fn admit_document_envelope(
             return None;
         }
     }
-    let collected_at = match object.get("collected_at").and_then(Value::as_str) {
-        Some(value) => match UtcTimestamp::parse(value) {
-            Ok(timestamp) => timestamp,
-            Err(_) => {
-                issues.push(ValidationIssue::new(
-                    IssueCode::ResearchUnexpectedShape,
-                    "document collected_at is not an RFC 3339 UTC timestamp",
-                ));
-                return None;
-            }
-        },
-        None => {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchUnexpectedShape,
-                "document has no collected_at timestamp",
-            ));
-            return None;
-        }
+    let Some(collected_at) = object.get("collected_at").and_then(Value::as_str) else {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            "document has no collected_at timestamp",
+        ));
+        return None;
+    };
+    let Ok(collected_at) = UtcTimestamp::parse(collected_at) else {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            "document collected_at is not an RFC 3339 UTC timestamp",
+        ));
+        return None;
     };
     Some(AdmittedDocumentEnvelope {
         records: object.remove("records").unwrap_or(Value::Null),
