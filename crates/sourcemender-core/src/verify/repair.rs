@@ -174,7 +174,7 @@ fn issue_codes(codes: &[crate::issue::IssueCode]) -> String {
     comma_separated(codes.iter().map(|code| code.as_str()))
 }
 
-/// Anchor a parsed proposal to the exact envelope Bright Data returned.
+/// Anchor a parsed proposal to the exact response envelope stored beside it.
 ///
 /// Re-deriving only the proposal's own fingerprint would prove internal
 /// consistency, not that it describes the third-party response on disk.

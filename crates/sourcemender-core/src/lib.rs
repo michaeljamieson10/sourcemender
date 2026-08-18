@@ -90,8 +90,8 @@
 //! acceptable (`contract`), find sources (`discover`), talk to Bright Data
 //! (`brightdata`), judge what came back (`opportunity`, `issue`, `validate`),
 //! ask for a repair (`heal`), track where the run stands (`run`), reason about
-//! what survived (`analysis`), and prove afterwards that all of it happened
-//! (`receipt`, `verify`, `report`).
+//! what survived (`analysis`), and prove afterwards that the persisted workflow
+//! chain is internally consistent and replayable (`receipt`, `verify`, `report`).
 
 mod analysis;
 mod brightdata;

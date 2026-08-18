@@ -1,10 +1,10 @@
 //! Independent verification of a persisted run.
 //!
 //! A receipt that only its own author can check is a claim, not evidence. This
-//! module re-reads the bytes a run left behind and re-derives every identity
-//! from scratch: each payload is re-hashed, each heal fingerprint is
-//! recomputed from its own contents, and the approval is re-checked against
-//! the proposal it names.
+//! module re-reads the bytes a run left behind and re-derives every registered
+//! identity in the collection, repair, and accepted-document chain: each
+//! payload is re-hashed, each heal fingerprint is recomputed from its own
+//! contents, and the approval is re-checked against the proposal it names.
 //!
 //! The load-bearing check is [`CheckId::Validation1Determinism`]: the stored
 //! collector payload is fed back through the *same* deterministic validator,
@@ -52,7 +52,7 @@ pub struct RunEvidence<'a> {
     pub validation_1: Option<&'a [u8]>,
     /// Repair request derived from the initial rejection.
     pub heal_request: Option<&'a [u8]>,
-    /// The raw envelope Bright Data returned for the heal.
+    /// Raw envelope stored as the Bright Data heal response.
     pub heal_response: Option<&'a [u8]>,
     /// Admitted proposal derived from the Bright Data response.
     pub heal_proposal: Option<&'a [u8]>,
