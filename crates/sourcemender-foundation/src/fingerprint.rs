@@ -1,3 +1,5 @@
+//! Exact SHA-256 identities and allocation-conscious streaming digest support.
+
 use std::{fmt, io::Read, io::Write, str::FromStr};
 
 use serde::{de::Visitor, Deserialize, Deserializer, Serialize, Serializer};

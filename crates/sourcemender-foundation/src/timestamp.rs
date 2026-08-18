@@ -1,3 +1,9 @@
+//! UTC-only RFC 3339 timestamps with canonical formatting.
+//!
+//! The primitive can read the wall clock for effect-layer callers. The
+//! deterministic core's layering tests forbid that ambient constructor inside
+//! its source tree, where every decision receives an explicit timestamp.
+
 use std::{fmt, str::FromStr};
 
 use serde::{de::Visitor, Deserialize, Deserializer, Serialize, Serializer};

@@ -1,3 +1,5 @@
+//! Portable project-relative paths and shared private-path detection.
+
 use std::{fmt, path::PathBuf, str::FromStr};
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};

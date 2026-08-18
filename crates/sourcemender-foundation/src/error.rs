@@ -1,3 +1,5 @@
+//! Closed error vocabulary for the shared validated primitives.
+
 use thiserror::Error;
 
 /// Validation failures for `SourceMender`'s portable value types.
