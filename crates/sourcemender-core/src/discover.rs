@@ -18,6 +18,7 @@ use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
+use crate::text::collapse_whitespace;
 
 /// Schema identifier written into every admitted discovery report.
 pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
@@ -197,10 +198,7 @@ fn aliased_u64(object: &serde_json::Map<String, Value>, aliases: &[&str]) -> Opt
 /// escape sequence in a third party's page title should not be able to move the
 /// cursor or repaint the screen of whoever is reading the results.
 fn bounded_text(value: &str, max: usize) -> String {
-    value
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    collapse_whitespace(value)
         .chars()
         .filter(|c| !c.is_control())
         .take(max)

@@ -44,6 +44,7 @@ mod receipt;
 #[allow(missing_docs)]
 mod report;
 mod run;
+mod text;
 mod validate;
 mod verify;
 

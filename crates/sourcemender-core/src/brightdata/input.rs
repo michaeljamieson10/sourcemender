@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS};
+use crate::text::collapse_whitespace;
 
 /// Why an operation could not be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -104,7 +105,7 @@ impl BoundedPrompt {
     /// Returns [`AdapterError`] when the normalized value is blank, too long,
     /// contains control characters, or begins with an option-shaped dash.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
-        let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+        let normalized = collapse_whitespace(value);
         if normalized.is_empty() {
             return Err(AdapterError::Blank { field });
         }

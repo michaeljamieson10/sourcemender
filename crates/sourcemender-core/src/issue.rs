@@ -6,6 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::text::collapse_whitespace;
+
 mod code;
 
 pub use code::IssueCode;
@@ -90,7 +92,7 @@ const MAX_DETAIL_CHARS: usize = 240;
 
 /// Bound the detail text so a hostile payload cannot inflate a receipt.
 fn bounded_detail(detail: String) -> String {
-    let collapsed = detail.split_whitespace().collect::<Vec<_>>().join(" ");
+    let collapsed = collapse_whitespace(&detail);
     if collapsed.chars().count() <= MAX_DETAIL_CHARS {
         return collapsed;
     }

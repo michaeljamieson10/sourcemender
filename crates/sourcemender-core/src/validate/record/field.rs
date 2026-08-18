@@ -13,6 +13,7 @@ use crate::opportunity::{
     parse_timestamp, CalendarDate, SourceEvidence, SourceUrl, UrlProblem, MAX_EVIDENCE_ENTRIES,
     MAX_EXCERPT_CHARS,
 };
+use crate::text::collapse_whitespace;
 
 /// A required, non-blank, bounded string.
 pub(super) fn text_field(
@@ -41,7 +42,7 @@ pub(super) fn text_field(
             None
         }
         Some(Value::String(value)) => {
-            let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+            let normalized = collapse_whitespace(value);
             if normalized.is_empty() {
                 if required {
                     issues.push(ValidationIssue::field(
@@ -106,7 +107,7 @@ pub(super) fn optional_text(
             None
         }
         Some(Value::String(value)) => {
-            let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+            let normalized = collapse_whitespace(value);
             if normalized.chars().count() > max_chars {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldTooLong,

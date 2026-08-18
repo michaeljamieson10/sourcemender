@@ -4,6 +4,7 @@ use serde::Serialize;
 use sourcemender_foundation::Fingerprint;
 
 use crate::opportunity::ResearchDocument;
+use crate::text::collapse_whitespace;
 
 /// The instruction handed to the local model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -102,7 +103,7 @@ impl AnalysisRequest {
 }
 
 fn truncate(value: &str, max: usize) -> String {
-    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let normalized = collapse_whitespace(value);
     if normalized.chars().count() <= max {
         return normalized;
     }

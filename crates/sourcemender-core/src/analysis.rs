@@ -14,6 +14,8 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
+use crate::text::collapse_whitespace;
+
 #[cfg(test)]
 use crate::opportunity::ResearchDocument;
 
@@ -238,12 +240,11 @@ fn bounded_prose(
     field: &'static str,
     max: usize,
 ) -> Result<String, AnalysisError> {
-    let text = value
-        .and_then(serde_json::Value::as_str)
-        .ok_or(AnalysisError::MissingField { field })?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let text = collapse_whitespace(
+        value
+            .and_then(serde_json::Value::as_str)
+            .ok_or(AnalysisError::MissingField { field })?,
+    );
     if text.is_empty() {
         return Err(AnalysisError::Blank { field });
     }
@@ -255,11 +256,7 @@ fn bounded_prose(
 }
 
 fn normalize_title(value: &str) -> String {
-    value
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_ascii_lowercase()
+    collapse_whitespace(value).to_ascii_lowercase()
 }
 
 #[cfg(test)]
