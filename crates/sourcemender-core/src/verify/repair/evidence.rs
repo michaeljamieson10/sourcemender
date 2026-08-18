@@ -80,8 +80,8 @@ pub(super) fn unusable_evidence(
     }
 }
 
-/// Of a pair that must both be present, the state that explains the failure.
-pub(super) fn weaker(first: EvidenceState, second: EvidenceState) -> EvidenceState {
+/// Return the first non-present state from a pair that must both be present.
+pub(super) fn first_unusable(first: EvidenceState, second: EvidenceState) -> EvidenceState {
     if first == EvidenceState::Present {
         second
     } else {

@@ -13,7 +13,7 @@ use crate::text::comma_separated;
 
 mod evidence;
 
-use evidence::{unusable_evidence, weaker, Evidence};
+use evidence::{first_unusable, unusable_evidence, Evidence};
 
 pub(super) fn verify_repair_chain(
     evidence: &RunEvidence<'_>,
@@ -361,7 +361,7 @@ fn verify_proposal_answers_request(
         }
         (request, proposal) => unusable_evidence(
             CheckId::HealProposalAnswersRequest,
-            weaker(request.state(), proposal.state()),
+            first_unusable(request.state(), proposal.state()),
             claimed,
             "this run has no request/proposal pair",
         ),
@@ -434,7 +434,7 @@ fn verify_approval_binding(
         }
         (approval, proposal, recorded) => unusable_evidence(
             CheckId::ApprovalBinding,
-            weaker(approval.state(), proposal.state()),
+            first_unusable(approval.state(), proposal.state()),
             recorded.is_some(),
             "this run approved nothing",
         ),
