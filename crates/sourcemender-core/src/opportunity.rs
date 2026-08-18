@@ -258,10 +258,23 @@ fn update_collapsed_ascii_lowercase(writer: &mut FingerprintWriter, value: &str)
 
 /// Feed an ASCII-lowercase view while preserving every non-ASCII scalar.
 fn update_ascii_lowercase(writer: &mut FingerprintWriter, value: &str) {
+    // Hash the same byte stream in bounded batches. Calling the digest once per
+    // scalar makes a maximum-length URL pay thousands of hasher dispatches.
+    let mut batch = [0_u8; 256];
+    let mut batch_len = 0_usize;
     let mut encoded = [0_u8; 4];
     for character in value.chars() {
         let lowered = character.to_ascii_lowercase();
-        writer.update(lowered.encode_utf8(&mut encoded).as_bytes());
+        let bytes = lowered.encode_utf8(&mut encoded).as_bytes();
+        if bytes.len() > batch.len() - batch_len {
+            writer.update(&batch[..batch_len]);
+            batch_len = 0;
+        }
+        batch[batch_len..batch_len + bytes.len()].copy_from_slice(bytes);
+        batch_len += bytes.len();
+    }
+    if batch_len != 0 {
+        writer.update(&batch[..batch_len]);
     }
 }
 
