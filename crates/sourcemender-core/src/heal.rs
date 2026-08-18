@@ -6,7 +6,7 @@
 //! produces the same prompt — so the request has a stable fingerprint that an
 //! approval can be bound to.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::brightdata::{AdapterError, BoundedPrompt, CollectorId, MAX_HEAL_PROMPT_CHARS};
@@ -15,16 +15,48 @@ use crate::issue::IssueCode;
 use crate::opportunity::SourceUrl;
 use crate::validate::ValidationReport;
 
+mod persistence;
+pub(crate) mod proposal;
+
+pub use proposal::HealProposal;
+pub(crate) use proposal::{PROPOSAL_NEXT_STEP_FIELD, PROPOSAL_STATUS_FIELD};
+
+/// Fixed protocol used when the validator could not reduce output to fields.
+const STRUCTURAL_REPAIR_PREFIX: &str = "The scraper is not returning usable structured data: ";
+const STRUCTURAL_REPAIR_SUFFIX: &str = ". Return a JSON array of objects, one per opportunity, using the existing output field names. \
+             Do not return HTML, an error page, or an empty result.";
+
+/// Fixed protocol surrounding a validator-derived field repair scope.
+const FIELD_REPAIR_PREFIX: &str =
+    "The scraper output is incomplete. Recover these fields for every record, \
+         using the values visible on the page: ";
+// The suffix is the load-bearing half: a repair that renames or drops working
+// fields could satisfy the requested additions while breaking every consumer.
+const FIELD_REPAIR_SUFFIX: &str = ". Keep every field that already works exactly as it is, \
+     keep the existing output field names, and do not remove fields from the schema.";
+const FIELD_SEPARATOR: &str = "; ";
+const FIELD_SEPARATOR_CHARS: usize = FIELD_SEPARATOR.len();
+/// Characters contributed by ` (`, then `)` around one field description.
+const FIELD_DESCRIPTION_WRAPPER_CHARS: usize = 3;
+/// Compatibility headroom retained by the established v1 prompt budget.
+const FIELD_PROMPT_HEADROOM_CHARS: usize = 8;
+
 /// A bounded repair request, derived from a rejection.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct HealRequest {
+    /// Custom Scraper Studio collector to repair.
     pub collector_id: CollectorId,
+    /// Extraction contract whose rejection triggered this request.
     pub contract_id: String,
     /// The fields the validator named. Empty when the failure was structural.
     pub failing_fields: Vec<FieldName>,
+    /// Stable validation reasons that explain the rejection.
     pub issue_codes: Vec<IssueCode>,
+    /// Normalized, size-bounded instruction sent to Scraper Studio.
     pub prompt: BoundedPrompt,
+    /// Public page used to verify the repaired collector.
     pub verify_url: SourceUrl,
+    /// UTC time at which the request was prepared.
     pub requested_at: UtcTimestamp,
 }
 
@@ -33,6 +65,13 @@ impl HealRequest {
     ///
     /// Returns `None` when the report passed — there is deliberately no way to
     /// request a repair for something that validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AdapterError::InvalidRepairDiagnosis`] when the failed report
+    /// uses another schema or contract, carries no named issue, or postdates
+    /// the request. Returns another [`AdapterError`] if the deterministic
+    /// repair prompt does not satisfy the Bright Data text boundary.
     pub fn from_report(
         report: &ValidationReport,
         contract: &ExtractionContract,
@@ -43,14 +82,33 @@ impl HealRequest {
         if report.status.passed() {
             return Ok(None);
         }
-        let failing_fields = report.failing_fields();
-        let issue_codes = report.codes();
-        let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, contract, &failing_fields))?;
+        let invalid_diagnosis = |reason| AdapterError::InvalidRepairDiagnosis { reason };
+        if report.schema_version != crate::validate::REPORT_SCHEMA_VERSION {
+            return Err(invalid_diagnosis("validation schema is not supported"));
+        }
+        if report.contract_id != contract.contract_id {
+            return Err(invalid_diagnosis(
+                "verdict contract does not match the requested repair contract",
+            ));
+        }
+        if report.issues.is_empty() {
+            return Err(invalid_diagnosis("failed verdict carries no named issue"));
+        }
+        if report.validated_at > requested_at {
+            return Err(invalid_diagnosis(
+                "validation verdict is newer than the repair request",
+            ));
+        }
+        let diagnosis = report.diagnosis();
+        let prompt = BoundedPrompt::heal_prompt_from_string(build_prompt(
+            diagnosis.issue_codes.first().copied(),
+            &diagnosis.failing_fields,
+        ))?;
         Ok(Some(Self {
             collector_id,
             contract_id: contract.contract_id.clone(),
-            failing_fields,
-            issue_codes,
+            failing_fields: diagnosis.failing_fields,
+            issue_codes: diagnosis.issue_codes,
             prompt,
             verify_url,
             requested_at,
@@ -64,28 +122,45 @@ impl HealRequest {
     /// the prompt actually sent to Bright Data. Editing any of those in a stored
     /// request breaks this identity.
     ///
-    /// Two fields sit outside it, deliberately. `requested_at`, so that retrying
-    /// the same repair for the same failure produces the same fingerprint and an
-    /// approval survives a resume at a different time. And `issue_codes` /
-    /// `verify_url`, which are descriptive: the codes restate the diagnosis the
-    /// `failing_fields` already carry, and the URL is woven into a next-step
-    /// hint rather than sent to the heal call. Widening the definition would
-    /// invalidate every receipt written before the change, which is a worse
-    /// property for an evidence format than the narrow gap it closes.
+    /// Three fields sit outside the v1 wire identity. `requested_at`
+    /// stays situational, so retrying the same repair for the same failure keeps
+    /// one identity across a resume. `issue_codes` carry the stable diagnosis
+    /// alongside field scope and may also name a structural failure when
+    /// `failing_fields` is empty; the v1 identity did not include them.
+    /// `verify_url` travels separately as `--url` context rather than inside the
+    /// AI repair prompt. Widening the definition would invalidate v1 receipts,
+    /// so independent verification binds the codes and URL back to the recorded
+    /// rejection and source and confines the timestamp to the run's recorded
+    /// lifetime.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
-        let mut payload = String::new();
-        payload.push_str(self.collector_id.as_str());
-        payload.push('\n');
-        payload.push_str(&self.contract_id);
-        payload.push('\n');
-        for field in &self.failing_fields {
-            payload.push_str(field.as_str());
-            payload.push(',');
-        }
-        payload.push('\n');
-        payload.push_str(self.prompt.as_str());
-        Fingerprint::sha256_namespaced("research-heal-request", payload)
+        let prefix: [&[u8]; 4] = [
+            self.collector_id.as_str().as_bytes(),
+            b"\n",
+            self.contract_id.as_bytes(),
+            b"\n",
+        ];
+        let fields = self
+            .failing_fields
+            .iter()
+            .flat_map(|field| [field.as_str().as_bytes(), &b","[..]]);
+        let suffix: [&[u8]; 2] = [b"\n", self.prompt.as_str().as_bytes()];
+
+        Fingerprint::sha256_namespaced_parts(
+            "research-heal-request",
+            prefix.into_iter().chain(fields).chain(suffix),
+        )
+    }
+
+    /// Whether the persisted prompt is exactly the instruction implied by its
+    /// named diagnosis.
+    ///
+    /// The request fingerprint proves that prompt bytes were not changed in
+    /// isolation. Independent verification also needs this semantic check so a
+    /// coordinated edit cannot replace both the prompt and its receipt hash.
+    pub(crate) fn prompt_is_derived_from_diagnosis(&self) -> bool {
+        self.prompt.as_str()
+            == build_prompt(self.issue_codes.first().copied(), &self.failing_fields)
     }
 }
 
@@ -94,277 +169,51 @@ impl HealRequest {
 /// Bounded by construction: the field list is truncated before the prompt can
 /// exceed Bright Data's documented 1000-character limit, and structural
 /// failures fall back to a short description of what came back instead.
-fn build_prompt(
-    report: &ValidationReport,
-    contract: &ExtractionContract,
-    failing_fields: &[FieldName],
-) -> String {
-    let mut prompt = String::new();
+fn build_prompt(first_issue: Option<IssueCode>, failing_fields: &[FieldName]) -> String {
+    let mut prompt = String::with_capacity(MAX_HEAL_PROMPT_CHARS);
 
     if failing_fields.is_empty() {
         // Nothing field-scoped failed, so the result was structurally wrong.
         // Describe the observed shape rather than inventing a field to blame.
-        let observed = report
-            .codes()
-            .first()
-            .copied()
-            .map_or("the result was unusable", IssueCode::summary);
-        prompt.push_str(&format!(
-            "The scraper is not returning usable structured data: {observed}. \
-             Return a JSON array of objects, one per opportunity, using the existing output field names. \
-             Do not return HTML, an error page, or an empty result."
-        ));
+        let observed = first_issue.map_or("the result was unusable", IssueCode::summary);
+        prompt.push_str(STRUCTURAL_REPAIR_PREFIX);
+        prompt.push_str(observed);
+        prompt.push_str(STRUCTURAL_REPAIR_SUFFIX);
         return prompt;
     }
 
-    prompt.push_str(
-        "The scraper output is incomplete. Recover these fields for every record, \
-         using the values visible on the page: ",
-    );
+    prompt.push_str(FIELD_REPAIR_PREFIX);
 
-    let mut described = Vec::new();
+    let fixed_chars =
+        prompt.chars().count() + FIELD_REPAIR_SUFFIX.chars().count() + FIELD_PROMPT_HEADROOM_CHARS;
+    let mut described_any = false;
+    let mut budgeted_clause_chars = 0;
     for field in failing_fields {
-        let clause = format!("{} ({})", field.as_str(), field.description());
+        let name = field.as_str();
+        let description = field.description();
+        let clause_chars =
+            name.chars().count() + description.chars().count() + FIELD_DESCRIPTION_WRAPPER_CHARS;
         // Reserve room for the trailing instruction so the prompt can never
-        // exceed the documented limit.
-        let projected = prompt.chars().count()
-            + described
-                .iter()
-                .map(|c: &String| c.chars().count() + 2)
-                .sum::<usize>()
-            + clause.chars().count()
-            + TRAILER.chars().count()
-            + 8;
+        // exceed the documented limit. Reserving one separator per accepted
+        // clause preserves the established conservative allowance, including
+        // for the first clause where no separator is emitted.
+        let projected = fixed_chars + budgeted_clause_chars + clause_chars;
         if projected > MAX_HEAL_PROMPT_CHARS {
             break;
         }
-        described.push(clause);
+        if described_any {
+            prompt.push_str(FIELD_SEPARATOR);
+        }
+        prompt.push_str(name);
+        prompt.push_str(" (");
+        prompt.push_str(description);
+        prompt.push(')');
+        described_any = true;
+        budgeted_clause_chars += clause_chars + FIELD_SEPARATOR_CHARS;
     }
-    prompt.push_str(&described.join("; "));
-    prompt.push_str(TRAILER);
-
-    let _ = contract;
+    prompt.push_str(FIELD_REPAIR_SUFFIX);
     prompt
 }
 
-/// Appended to every field-scoped repair request.
-///
-/// The stability clause is the important half: a repair that renames fields or
-/// drops working ones would satisfy the letter of the request while breaking
-/// every downstream consumer.
-const TRAILER: &str = ". Keep every field that already works exactly as it is, \
-     keep the existing output field names, and do not remove fields from the schema.";
-
-/// What Bright Data proposed in response to a heal request.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HealProposal {
-    pub collector_id: CollectorId,
-    /// The status Bright Data reported, verbatim.
-    pub status: String,
-    /// Redacted next-step hint from the CLI envelope, when present.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub next_step: Option<String>,
-    /// Fingerprint of the redacted response envelope.
-    pub response_fingerprint: Fingerprint,
-    /// Fingerprint of the request this answers.
-    pub request_fingerprint: Fingerprint,
-    pub proposed_at: UtcTimestamp,
-}
-
-impl HealProposal {
-    /// The identity an approval must match.
-    ///
-    /// Binds the request *and* the response: approving a proposal you reviewed
-    /// must not silently apply to a different one produced later.
-    #[must_use]
-    pub fn fingerprint(&self) -> Fingerprint {
-        Fingerprint::sha256_namespaced(
-            "research-heal-proposal",
-            format!(
-                "{}\n{}\n{}\n{}",
-                self.collector_id.as_str(),
-                self.status,
-                self.request_fingerprint.to_hex(),
-                self.response_fingerprint.to_hex()
-            ),
-        )
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::validate::validate_payload;
-    use serde_json::json;
-
-    fn now() -> UtcTimestamp {
-        UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()
-    }
-
-    fn url() -> SourceUrl {
-        SourceUrl::parse("https://www.wemakedevs.org/hackathons/scrape-verse").unwrap()
-    }
-
-    fn collector() -> CollectorId {
-        CollectorId::parse("c_mpohus372o5tmid1jk").unwrap()
-    }
-
-    fn baseline_shaped_payload() -> Vec<u8> {
-        serde_json::to_vec(&json!([{
-            "title": "Into the Scrape-Verse",
-            "organizer": "WeMakeDevs",
-            "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-            "extracted_at": "2026-08-17T11:59:00Z"
-        }]))
-        .unwrap()
-    }
-
-    fn failed_report() -> (ValidationReport, ExtractionContract) {
-        let contract = ExtractionContract::hardware_grade();
-        let report = validate_payload(&baseline_shaped_payload(), &contract, now()).report;
-        assert!(!report.status.passed());
-        (report, contract)
-    }
-
-    #[test]
-    fn a_passing_report_can_never_request_a_repair() {
-        let contract = ExtractionContract::baseline();
-        let report = validate_payload(&baseline_shaped_payload(), &contract, now()).report;
-        assert!(report.status.passed());
-        let request =
-            HealRequest::from_report(&report, &contract, collector(), url(), now()).unwrap();
-        assert!(request.is_none());
-    }
-
-    #[test]
-    fn the_prompt_names_exactly_the_fields_the_validator_rejected() {
-        let (report, contract) = failed_report();
-        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .expect("a failed report yields a request");
-        let prompt = request.prompt.as_str();
-        assert!(prompt.contains("hardware_prize"));
-        assert!(prompt.contains("submission_deadline"));
-        assert!(prompt.contains("source_evidence"));
-        // Fields that were fine must not be dragged into the repair.
-        assert!(!prompt.contains("organizer"));
-    }
-
-    #[test]
-    fn the_prompt_always_demands_schema_stability() {
-        let (report, contract) = failed_report();
-        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-        let prompt = request.prompt.as_str();
-        assert!(prompt.contains("keep the existing output field names"));
-        assert!(prompt.contains("do not remove fields"));
-    }
-
-    #[test]
-    fn the_prompt_stays_within_the_documented_limit_even_with_every_field_failing() {
-        let mut contract = ExtractionContract::hardware_grade();
-        contract.required_fields = FieldName::all().to_vec();
-        let report = validate_payload(b"[{}]", &contract, now()).report;
-        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-        assert!(request.prompt.as_str().chars().count() <= MAX_HEAL_PROMPT_CHARS);
-        assert!(request.prompt.as_str().contains("Keep every field"));
-    }
-
-    #[test]
-    fn a_structural_failure_asks_for_structure_rather_than_a_field() {
-        let contract = ExtractionContract::hardware_grade();
-        let report = validate_payload(b"<html><body>hi</body></html>", &contract, now()).report;
-        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-        let prompt = request.prompt.as_str();
-        assert!(prompt.contains("JSON array of objects"));
-        assert!(prompt.contains("Do not return HTML"));
-        assert!(request.failing_fields.is_empty());
-    }
-
-    #[test]
-    fn the_same_failure_always_fingerprints_the_same_way() {
-        let (report, contract) = failed_report();
-        let first = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-        // A later retry of the same repair, at a different instant.
-        let later = UtcTimestamp::parse("2026-08-17T13:30:00Z").unwrap();
-        let second = HealRequest::from_report(&report, &contract, collector(), url(), later)
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint(),
-            "an approval must survive a resume at a different time"
-        );
-    }
-
-    /// Pins the documented scope in both directions, so neither half can drift
-    /// without a test noticing.
-    #[test]
-    fn the_identity_covers_what_was_sent_and_nothing_situational() {
-        let (report, contract) = failed_report();
-        let base = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-
-        // Inside identity: the prompt Bright Data was actually given.
-        let mut rewritten = base.clone();
-        rewritten.prompt = BoundedPrompt::heal_prompt("do something else entirely").unwrap();
-        assert_ne!(base.fingerprint(), rewritten.fingerprint());
-
-        // Inside identity: the fields the validator named.
-        let mut narrowed = base.clone();
-        narrowed.failing_fields = vec![FieldName::Title];
-        assert_ne!(base.fingerprint(), narrowed.fingerprint());
-
-        // Outside identity, on purpose: a resume at a different instant must
-        // still match the approval that was issued.
-        let mut later = base.clone();
-        later.requested_at = UtcTimestamp::parse("2026-08-17T18:00:00Z").unwrap();
-        assert_eq!(base.fingerprint(), later.fingerprint());
-    }
-
-    #[test]
-    fn a_different_failure_fingerprints_differently() {
-        let (report, contract) = failed_report();
-        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-
-        let structural = validate_payload(b"<html><body>hi</body></html>", &contract, now()).report;
-        let other = HealRequest::from_report(&structural, &contract, collector(), url(), now())
-            .unwrap()
-            .unwrap();
-        assert_ne!(request.fingerprint(), other.fingerprint());
-    }
-
-    #[test]
-    fn a_proposal_fingerprint_binds_both_the_request_and_the_response() {
-        let base = HealProposal {
-            collector_id: collector(),
-            status: "awaiting_approval".to_owned(),
-            next_step: Some("verify with scraper run".to_owned()),
-            response_fingerprint: Fingerprint::sha256(b"response-a"),
-            request_fingerprint: Fingerprint::sha256(b"request-a"),
-            proposed_at: now(),
-        };
-        let mut different_response = base.clone();
-        different_response.response_fingerprint = Fingerprint::sha256(b"response-b");
-        let mut different_request = base.clone();
-        different_request.request_fingerprint = Fingerprint::sha256(b"request-b");
-
-        assert_ne!(base.fingerprint(), different_response.fingerprint());
-        assert_ne!(base.fingerprint(), different_request.fingerprint());
-        // The timestamp is not part of identity, so a resume still matches.
-        let mut later = base.clone();
-        later.proposed_at = UtcTimestamp::parse("2026-08-17T14:00:00Z").unwrap();
-        assert_eq!(base.fingerprint(), later.fingerprint());
-    }
-}
+mod tests;

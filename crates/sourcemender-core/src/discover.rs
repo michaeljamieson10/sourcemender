@@ -12,26 +12,49 @@
 //! reconfigures a collector.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
+use crate::brightdata::MAX_CAPTURED_OUTPUT_BYTES;
+use crate::opportunity::SourceUrl;
 
+mod error;
+mod persistence;
+mod response;
+
+pub use error::DiscoveryError;
+pub use response::parse_discovery;
+
+/// Schema identifier written into every admitted discovery report.
 pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
 
 /// More candidates than this is noise for a human to choose from.
 pub const MAX_DISCOVERED_SOURCES: usize = 25;
-pub const MAX_SNIPPET_CHARS: usize = 400;
+/// Largest raw discovery response admitted by either parser or worker.
+pub const MAX_DISCOVERY_RESPONSE_BYTES: usize = MAX_CAPTURED_OUTPUT_BYTES;
+const MAX_SNIPPET_CHARS: usize = 400;
 
 /// One candidate page worth pointing a collector at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DiscoveredSource {
+    /// Validated public page URL.
     pub url: SourceUrl,
+    /// Bounded display title, with a deterministic fallback when absent.
+    #[serde(deserialize_with = "persistence::deserialize_title")]
     pub title: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Optional bounded excerpt supplied by Bright Data.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_snippet"
+    )]
     pub snippet: Option<String>,
     /// Bright Data's relevance score when it supplied one, 0-100.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_relevance"
+    )]
     pub relevance: Option<u32>,
 }
 
@@ -43,152 +66,32 @@ impl DiscoveredSource {
     }
 }
 
+/// Canonical report order: relevance descending, then title ascending.
+fn compare_source_rank(left: &DiscoveredSource, right: &DiscoveredSource) -> std::cmp::Ordering {
+    right
+        .relevance
+        .unwrap_or(0)
+        .cmp(&left.relevance.unwrap_or(0))
+        .then_with(|| left.title.cmp(&right.title))
+}
+
 /// The validated result of one discovery request.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DiscoveryReport {
+    /// Version of the persisted discovery report shape.
     pub schema_version: String,
+    /// Normalized search query sent to Bright Data.
     pub query: String,
+    /// Normalized ranking intent sent with the query.
     pub intent: String,
+    /// Admitted, deduplicated candidates in deterministic rank order.
     pub sources: Vec<DiscoveredSource>,
-    /// Candidates dropped because their URL was unusable or duplicated.
+    /// Candidates dropped as unusable or duplicate before the source ceiling.
     pub rejected: usize,
+    /// SHA-256 identity of the exact remote response bytes.
     pub response_fingerprint: Fingerprint,
+    /// UTC time at which `SourceMender` admitted the response.
     pub discovered_at: UtcTimestamp,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum DiscoveryError {
-    #[error("discovery did not return JSON: {0}")]
-    NotJson(String),
-    #[error("discovery returned no usable public sources")]
-    Empty,
-    #[error("discovery returned a shape this build does not recognise")]
-    UnexpectedShape,
-}
-
-/// Parse and validate a Bright Data discovery response.
-///
-/// Tolerant about the envelope (the CLI may wrap rows), strict about every
-/// individual candidate: an entry whose URL is not an allowlisted absolute
-/// public URL is counted as rejected rather than passed through.
-pub fn parse_discovery(
-    raw: &[u8],
-    query: &str,
-    intent: &str,
-    discovered_at: UtcTimestamp,
-) -> Result<DiscoveryReport, DiscoveryError> {
-    let value: Value =
-        serde_json::from_slice(raw).map_err(|error| DiscoveryError::NotJson(error.to_string()))?;
-    let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
-
-    let mut sources: Vec<DiscoveredSource> = Vec::new();
-    let mut rejected = 0_usize;
-    for row in rows {
-        let Some(object) = row.as_object() else {
-            rejected += 1;
-            continue;
-        };
-        // The CLI has used more than one spelling across versions; accept the
-        // documented aliases rather than guessing a single one.
-        let raw_url = ["url", "link", "page_url", "pageUrl"]
-            .iter()
-            .find_map(|key| object.get(*key).and_then(Value::as_str))
-            .unwrap_or_default();
-        let Ok(url) = SourceUrl::parse(raw_url) else {
-            rejected += 1;
-            continue;
-        };
-        // One entry per origin: ten pages of the same site is one source.
-        if sources
-            .iter()
-            .any(|existing| existing.origin() == url.display_origin())
-        {
-            rejected += 1;
-            continue;
-        }
-        let title = bounded_text(
-            ["title", "name", "headline"]
-                .iter()
-                .find_map(|key| object.get(*key).and_then(Value::as_str))
-                .unwrap_or_default(),
-            MAX_TITLE_CHARS,
-        );
-        let snippet = ["snippet", "description", "summary", "content"]
-            .iter()
-            .find_map(|key| object.get(*key).and_then(Value::as_str))
-            .map(|text| bounded_text(text, MAX_SNIPPET_CHARS))
-            .filter(|text| !text.is_empty());
-        let relevance = ["relevance", "score", "rank_score"]
-            .iter()
-            .find_map(|key| object.get(*key).and_then(Value::as_u64))
-            .and_then(|value| u32::try_from(value.min(100)).ok());
-
-        sources.push(DiscoveredSource {
-            url,
-            title: if title.is_empty() {
-                "(untitled page)".to_owned()
-            } else {
-                title
-            },
-            snippet,
-            relevance,
-        });
-        if sources.len() >= MAX_DISCOVERED_SOURCES {
-            break;
-        }
-    }
-
-    if sources.is_empty() {
-        return Err(DiscoveryError::Empty);
-    }
-    // Highest relevance first; ties fall back to title so the order is stable.
-    sources.sort_by(|a, b| {
-        b.relevance
-            .unwrap_or(0)
-            .cmp(&a.relevance.unwrap_or(0))
-            .then_with(|| a.title.cmp(&b.title))
-    });
-
-    Ok(DiscoveryReport {
-        schema_version: DISCOVERY_SCHEMA_VERSION.to_owned(),
-        query: query.to_owned(),
-        intent: intent.to_owned(),
-        sources,
-        rejected,
-        response_fingerprint: Fingerprint::sha256(raw),
-        discovered_at,
-    })
-}
-
-/// Normalize, strip, and bound one piece of text from a remote worker.
-///
-/// Control characters go first: this text is printed to a terminal, and an
-/// escape sequence in a third party's page title should not be able to move the
-/// cursor or repaint the screen of whoever is reading the results.
-fn bounded_text(value: &str, max: usize) -> String {
-    value
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(max)
-        .collect()
-}
-
-fn extract_rows(value: &Value) -> Option<Vec<Value>> {
-    match value {
-        Value::Array(items) => Some(items.clone()),
-        Value::Object(object) => {
-            for key in ["results", "data", "items", "sources", "rows"] {
-                if let Some(Value::Array(items)) = object.get(key) {
-                    return Some(items.clone());
-                }
-            }
-            None
-        }
-        _ => None,
-    }
 }
 
 /// The default intent for the shipped vertical.
@@ -203,123 +106,4 @@ pub const fn default_intent() -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn at() -> UtcTimestamp {
-        UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()
-    }
-
-    fn parse(value: &Value) -> Result<DiscoveryReport, DiscoveryError> {
-        parse_discovery(
-            &serde_json::to_vec(value).unwrap(),
-            "ai hardware hackathons",
-            default_intent(),
-            at(),
-        )
-    }
-
-    #[test]
-    fn candidates_are_ranked_by_relevance() {
-        let report = parse(&json!([
-            {"url": "https://example.org/b", "title": "Beta", "relevance": 40},
-            {"url": "https://example.com/a", "title": "Alpha", "relevance": 95},
-        ]))
-        .unwrap();
-        assert_eq!(report.sources[0].title, "Alpha");
-        assert_eq!(report.sources[0].relevance, Some(95));
-        assert_eq!(report.rejected, 0);
-    }
-
-    #[test]
-    fn an_unusable_url_is_rejected_rather_than_passed_through() {
-        let report = parse(&json!([
-            {"url": "https://good.example/x", "title": "Good"},
-            {"url": "file:///etc/passwd", "title": "Local file"},
-            {"url": "not a url", "title": "Junk"},
-        ]))
-        .unwrap();
-        assert_eq!(report.sources.len(), 1);
-        assert_eq!(report.rejected, 2);
-    }
-
-    #[test]
-    fn ten_pages_of_one_site_count_as_one_source() {
-        let report = parse(&json!([
-            {"url": "https://example.com/events/one", "title": "One"},
-            {"url": "https://example.com/events/two", "title": "Two"},
-            {"url": "https://other.example/events/three", "title": "Three"},
-        ]))
-        .unwrap();
-        assert_eq!(report.sources.len(), 2);
-        assert_eq!(report.rejected, 1);
-    }
-
-    #[test]
-    fn envelope_spellings_are_unwrapped() {
-        for key in ["results", "data", "items", "sources", "rows"] {
-            let report = parse(&json!({key: [{"url": "https://example.com/x", "title": "X"}]}));
-            assert!(report.is_ok(), "{key} was not unwrapped");
-        }
-    }
-
-    #[test]
-    fn alias_field_names_are_accepted() {
-        let report = parse(&json!([
-            {"link": "https://example.com/x", "headline": "Aliased", "description": "text", "score": 70}
-        ]))
-        .unwrap();
-        assert_eq!(report.sources[0].title, "Aliased");
-        assert_eq!(report.sources[0].snippet.as_deref(), Some("text"));
-        assert_eq!(report.sources[0].relevance, Some(70));
-    }
-
-    #[test]
-    fn terminal_escapes_in_third_party_text_are_stripped() {
-        let report = parse(&json!([
-            {"url": "https://example.com/x", "title": "Clear\u{1b}[2J screen", "snippet": "bell\u{7}"}
-        ]))
-        .unwrap();
-        assert!(!report.sources[0].title.contains('\u{1b}'));
-        assert!(!report.sources[0]
-            .snippet
-            .as_ref()
-            .unwrap()
-            .contains('\u{7}'));
-    }
-
-    #[test]
-    fn text_from_a_remote_worker_is_bounded() {
-        let report = parse(&json!([
-            {"url": "https://example.com/x", "title": "t".repeat(5_000), "snippet": "s".repeat(5_000)}
-        ]))
-        .unwrap();
-        assert!(report.sources[0].title.chars().count() <= MAX_TITLE_CHARS);
-        assert!(report.sources[0].snippet.as_ref().unwrap().chars().count() <= MAX_SNIPPET_CHARS);
-    }
-
-    #[test]
-    fn a_response_with_nothing_usable_fails_loudly() {
-        assert_eq!(
-            parse(&json!([{"url": "file:///etc/passwd"}])).unwrap_err(),
-            DiscoveryError::Empty
-        );
-        assert_eq!(
-            parse(&json!("a string")).unwrap_err(),
-            DiscoveryError::UnexpectedShape
-        );
-        assert!(matches!(
-            parse_discovery(b"not json", "q", "i", at()).unwrap_err(),
-            DiscoveryError::NotJson(_)
-        ));
-    }
-
-    #[test]
-    fn the_report_fingerprints_the_exact_response() {
-        let raw =
-            serde_json::to_vec(&json!([{"url": "https://example.com/x", "title": "X"}])).unwrap();
-        let report = parse_discovery(&raw, "q", "i", at()).unwrap();
-        assert_eq!(report.response_fingerprint, Fingerprint::sha256(&raw));
-    }
-}
+mod tests;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompute competition metrics from preserved SourceMender/Bright Data evidence."""
+"""Recompute competition metrics into a new provenance-linked candidate."""
 
 from __future__ import annotations
 
@@ -7,12 +7,16 @@ import hashlib
 import json
 import statistics
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from evidence.preservation import write_json_candidate
+
 EVIDENCE = ROOT / "evidence" / "live-bright-data"
 STRICT = EVIDENCE / "2026-08-17-competition-run-01" / "sourcemender" / "signal"
 SAFETY = EVIDENCE / "2026-08-17-competition-heal-proof-01" / "sourcemender" / "signal"
@@ -75,7 +79,10 @@ def without_volatile(value: Any) -> Any:
 
 def semantic_fingerprint(record: dict[str, Any]) -> str:
     canonical = json.dumps(
-        without_volatile(record), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        without_volatile(record),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
     ).encode("utf-8")
     return hashlib.sha256(canonical).hexdigest()
 
@@ -104,7 +111,12 @@ def verification_counts(run_dir: Path) -> dict[str, int]:
 
 
 def doctor() -> dict[str, Any]:
-    command = [str(ROOT / "target" / "release" / "sourcemender"), "signal", "doctor", "--json"]
+    command = [
+        str(ROOT / "target" / "release" / "sourcemender"),
+        "signal",
+        "doctor",
+        "--json",
+    ]
     result = subprocess.run(
         command,
         cwd=ROOT,
@@ -115,6 +127,31 @@ def doctor() -> dict[str, Any]:
     return json.loads(result.stdout)
 
 
+def write_candidate(metrics: dict[str, Any], generated_at: str) -> Path:
+    """Write a provenance-linked sibling without replacing audited metrics."""
+    authoritative = EVIDENCE / "metrics.json"
+    stamp = generated_at.replace("-", "").replace(":", "")
+    candidate = EVIDENCE / f"metrics.recomputed-{stamp}.candidate.json"
+    return write_json_candidate(
+        payload=metrics,
+        authoritative=authoritative,
+        candidate=candidate,
+        repository_root=ROOT,
+        generator=Path(__file__).resolve(),
+        generated_at=generated_at,
+        reason="recompute audited metrics without replacing preserved evidence",
+        relationship="candidate recomputation of the authoritative metrics artifact",
+        source_lineage=[STRICT, SAFETY, HEAL],
+        generation_settings={
+            "required_fields": REQUIRED_FIELDS,
+            "semantic_fingerprint_omits": ["extracted_at"],
+            "fixture_runs_included": 0,
+            "model_profile": None,
+        },
+        generator_dependencies=[ROOT / "evidence" / "preservation.py"],
+    )
+
+
 def main() -> None:
     discovery = read_json(STRICT / "discovery.json")
     discovery_accepted = len(discovery["sources"])
@@ -123,15 +160,22 @@ def main() -> None:
 
     strict_dirs = run_dirs(STRICT)
     strict_receipts = [read_json(path / "receipt.json") for path in strict_dirs]
-    strict_records = [records(read_json(path / "collect-1.json"))[0] for path in strict_dirs]
-    strict_latencies = [receipt["durations"]["collect_ms"] for receipt in strict_receipts]
+    strict_records = [
+        records(read_json(path / "collect-1.json"))[0] for path in strict_dirs
+    ]
+    strict_latencies = [
+        receipt["durations"]["collect_ms"] for receipt in strict_receipts
+    ]
     strict_filled = sum(
-        present(record.get(field)) for record in strict_records for field in REQUIRED_FIELDS
+        present(record.get(field))
+        for record in strict_records
+        for field in REQUIRED_FIELDS
     )
     strict_slots = len(strict_records) * len(REQUIRED_FIELDS)
     strict_semantic_hashes = [semantic_fingerprint(record) for record in strict_records]
     strict_payload_hashes = [
-        receipt["initial_validation"]["payload_fingerprint"] for receipt in strict_receipts
+        receipt["initial_validation"]["payload_fingerprint"]
+        for receipt in strict_receipts
     ]
 
     safety_run = SAFETY / "runs" / "run-20260817-181943"
@@ -153,7 +197,12 @@ def main() -> None:
     persistence_record = records(read_json(persistence_run / "collect-1.json"))[0]
 
     readiness = doctor()
-    generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    generated_at = (
+        datetime.now(timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
     metrics = {
         "schema_version": "sourcemender.live-evidence-metrics.v1",
         "generated_at": generated_at,
@@ -189,7 +238,10 @@ def main() -> None:
                 for receipt in strict_receipts
             )
             / len(strict_receipts),
-            "records_per_run": [receipt["initial_validation"]["record_count"] for receipt in strict_receipts],
+            "records_per_run": [
+                receipt["initial_validation"]["record_count"]
+                for receipt in strict_receipts
+            ],
             "validation_issue_count": sum(
                 len(receipt["initial_validation"]["issue_codes"])
                 for receipt in strict_receipts
@@ -209,8 +261,11 @@ def main() -> None:
             "semantic_fingerprints_distinct_without_extracted_at": len(
                 set(strict_semantic_hashes)
             ),
-            "semantically_stable_without_extracted_at": len(set(strict_semantic_hashes)) == 1,
-            "collector_creation_ms": read_json(STRICT / "source-create.json")["elapsed_ms"],
+            "semantically_stable_without_extracted_at": len(set(strict_semantic_hashes))
+            == 1,
+            "collector_creation_ms": read_json(STRICT / "source-create.json")[
+                "elapsed_ms"
+            ],
         },
         "approval_safety": {
             "initial_required_fields_missing": len(
@@ -236,8 +291,12 @@ def main() -> None:
             "fields_recovered": heal_receipt["initial_validation"]["failing_fields"],
             "source_evidence_entries_before": len(before.get("source_evidence", [])),
             "source_evidence_entries_after": len(after.get("source_evidence", [])),
-            "payload_bytes_before": read_json(heal_run / "validation-1.json")["payload_bytes"],
-            "payload_bytes_after": read_json(heal_run / "validation-2.json")["payload_bytes"],
+            "payload_bytes_before": read_json(heal_run / "validation-1.json")[
+                "payload_bytes"
+            ],
+            "payload_bytes_after": read_json(heal_run / "validation-2.json")[
+                "payload_bytes"
+            ],
             "initial_collect_ms": heal_receipt["durations"]["collect_ms"],
             "heal_proposal_ms": heal_receipt["durations"]["heal_ms"],
             "approval_ms": heal_receipt["durations"]["approve_ms"],
@@ -262,9 +321,11 @@ def main() -> None:
         },
     }
 
-    output = EVIDENCE / "metrics.json"
-    output.write_text(json.dumps(metrics, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    output = write_candidate(metrics, generated_at)
     print(json.dumps(metrics, indent=2, ensure_ascii=False))
+    print(
+        f"wrote preserved sibling candidate {output.relative_to(ROOT)}", file=sys.stderr
+    )
 
 
 if __name__ == "__main__":

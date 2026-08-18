@@ -14,459 +14,154 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::opportunity::ResearchDocument;
+use crate::opportunity::MAX_TITLE_CHARS;
+use crate::text::{is_canonical_single_line, is_lowercase_registry_key, strings_are_unique};
 
+mod error;
+mod persistence;
+mod request;
+mod response;
+
+pub use error::AnalysisError;
+pub(crate) use persistence::{deserialize_model, deserialize_optional_model_revision};
+pub use request::AnalysisRequest;
+pub use response::parse_analysis;
+
+/// Schema identifier written into every admitted analysis document.
 pub const ANALYSIS_SCHEMA_VERSION: &str = "sourcemender.research-analysis.v1";
 
 /// Ranked entries beyond this are noise for a briefing.
 pub const MAX_RANKED_ENTRIES: usize = 25;
-pub const MAX_RATIONALE_CHARS: usize = 400;
-pub const MAX_BRIEFING_CHARS: usize = 2_000;
-pub const MAX_NARRATION_CHARS: usize = 2_500;
+const MAX_RATIONALE_CHARS: usize = 400;
+const MAX_BRIEFING_CHARS: usize = 2_000;
+const MAX_NARRATION_CHARS: usize = 2_500;
+const MAX_MODEL_ID_CHARS: usize = 256;
+const MAX_MODEL_REVISION_CHARS: usize = 128;
+/// Largest local-model response admitted before JSON parsing.
+pub const MAX_ANALYSIS_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 /// A local model that has not answered in this long is not going to.
 pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
 
-/// The instruction handed to the local model.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct AnalysisRequest {
-    pub system_prompt: String,
-    pub user_prompt: String,
-    /// Titles the model is allowed to rank. Anything else is a hallucination.
-    pub permitted_titles: Vec<String>,
-    pub document_fingerprint: Fingerprint,
-}
+/// Model-response member containing the ranked opportunity array.
+const RESPONSE_RANKED_KEY: &str = "ranked";
+/// Model-response member containing the concise written briefing.
+const RESPONSE_BRIEFING_KEY: &str = "briefing";
+/// Model-response member containing narration-ready prose.
+const RESPONSE_NARRATION_KEY: &str = "narration";
+/// Complete model-authored response envelope understood by the parser.
+const RESPONSE_KEYS: [&str; 3] = [
+    RESPONSE_RANKED_KEY,
+    RESPONSE_BRIEFING_KEY,
+    RESPONSE_NARRATION_KEY,
+];
+/// Ranked-row member naming an admitted opportunity.
+const RANKED_TITLE_KEY: &str = "title";
+/// Ranked-row member carrying the model's bounded score.
+const RANKED_SCORE_KEY: &str = "score";
+/// Ranked-row member explaining the score.
+const RANKED_WHY_KEY: &str = "why";
+/// Complete model-authored member vocabulary for one ranked row.
+const RANKED_ENTRY_KEYS: [&str; 3] = [RANKED_TITLE_KEY, RANKED_SCORE_KEY, RANKED_WHY_KEY];
 
-impl AnalysisRequest {
-    /// Build the request from a validated document.
-    ///
-    /// Only validated records are ever described to the model — the DGX never
-    /// sees a rejected payload, a raw page, or a filesystem path.
-    pub fn from_document(document: &ResearchDocument) -> Result<Self, serde_json::Error> {
-        let permitted_titles = document
-            .records
-            .iter()
-            .map(|record| record.title.clone())
-            .collect::<Vec<_>>();
-
-        let mut described = String::new();
-        for (index, record) in document.records.iter().enumerate() {
-            described.push_str(&format!(
-                "\n{}. title: {}\n   organizer: {}\n   prize: {} ({:?}{})\n   deadline: {}\n   solo allowed: {}\n   requirements: {}\n   source: {}\n",
-                index + 1,
-                record.title,
-                record.organizer,
-                if record.hardware_prize.is_empty() {
-                    "not specified"
-                } else {
-                    record.hardware_prize.as_str()
-                },
-                record.prize_type,
-                record
-                    .estimated_prize_value_usd
-                    .map_or_else(String::new, |value| format!(", about ${value} USD")),
-                record
-                    .submission_deadline
-                    .map_or_else(|| "unknown".to_owned(), |deadline| deadline.to_rfc3339()),
-                record.solo_allowed.map_or("unknown", |allowed| if allowed {
-                    "yes"
-                } else {
-                    "no"
-                }),
-                truncate(&record.requirements_summary, 240),
-                record.source_url.display_origin(),
-            ));
-        }
-
-        let system_prompt = "You are a research analyst for a solo developer who builds AI video \
-             tooling on local hardware. Rank opportunities by how worth entering they are. \
-             Weigh prize value, whether a solo entrant can win, how close the deadline is, and \
-             how well the requirements match local-AI and web-data engineering. Answer with JSON \
-             only. Never invent an opportunity that is not in the list."
-            .to_owned();
-
-        let user_prompt = format!(
-            "Here are {count} verified opportunities:\n{described}\n\
-             Return JSON with exactly this shape:\n\
-             {{\"ranked\": [{{\"title\": \"<must match a title above exactly>\", \"score\": <0-100>, \
-             \"why\": \"<one or two sentences>\"}}], \
-             \"briefing\": \"<a short sourced paragraph a busy developer can act on>\", \
-             \"narration\": \"<the same briefing written to be read aloud in about 45 seconds, \
-             in complete spoken sentences, with no bullet points, no markdown, and no URLs>\"}}\n\
-             Rank every opportunity. Use the titles exactly as written above.",
-            count = document.records.len(),
-        );
-
-        Ok(Self {
-            system_prompt,
-            user_prompt,
-            permitted_titles,
-            document_fingerprint: document.fingerprint()?,
-        })
+const _: () = {
+    assert!(strings_are_unique(&RESPONSE_KEYS));
+    assert!(strings_are_unique(&RANKED_ENTRY_KEYS));
+    let mut index = 0;
+    while index < RESPONSE_KEYS.len() {
+        assert!(is_lowercase_registry_key(RESPONSE_KEYS[index]));
+        assert!(is_lowercase_registry_key(RANKED_ENTRY_KEYS[index]));
+        index += 1;
     }
-
-    /// Stable identity of the request, for the receipt.
-    #[must_use]
-    pub fn fingerprint(&self) -> Fingerprint {
-        Fingerprint::sha256_namespaced(
-            "research-analysis-request",
-            format!("{}\n{}", self.system_prompt, self.user_prompt),
-        )
-    }
-}
+};
 
 /// One ranked opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RankedOpportunity {
+    /// Collected title, admitted against the request allowlist.
+    #[serde(deserialize_with = "persistence::deserialize_ranked_title")]
     pub title: String,
+    /// Model-authored priority from 0 through 100.
+    #[serde(deserialize_with = "persistence::deserialize_score")]
     pub score: u32,
+    /// Bounded rationale for the score.
+    #[serde(deserialize_with = "persistence::deserialize_rationale")]
     pub why: String,
 }
 
 /// The validated analysis, safe to hand downstream.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResearchAnalysis {
+    /// Version of the persisted analysis shape.
     pub schema_version: String,
+    /// Model identifier reported by the local service.
     pub model: String,
+    /// Model revision reported by the local service, when supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_revision: Option<String>,
+    /// Admitted entries ordered by descending score and then title.
     pub ranked: Vec<RankedOpportunity>,
+    /// Bounded action-oriented prose for a reader.
     pub briefing: String,
-    /// Narration-ready prose for the existing Fish S2 path.
+    /// Narration-ready prose for the optional Fish S2 voiceover.
     pub narration: String,
+    /// SHA-256 identity of the exact prompt pair.
     pub request_fingerprint: Fingerprint,
+    /// SHA-256 identity of the exact model response bytes.
     pub response_fingerprint: Fingerprint,
+    /// UTC time at which `SourceMender` admitted the response.
     pub analyzed_at: UtcTimestamp,
 }
 
-/// Why a model response was rejected.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum AnalysisError {
-    #[error("the model did not return JSON: {0}")]
-    NotJson(String),
-    #[error("the model response is missing {field}")]
-    MissingField { field: &'static str },
-    #[error("the model returned no ranked opportunities")]
-    EmptyRanking,
-    #[error("the model returned {actual} ranked entries; the limit is {MAX_RANKED_ENTRIES}")]
-    TooManyRanked { actual: usize },
-    #[error(
-        "the model ranked {title:?}, which was never collected -- refusing a hallucinated opportunity"
-    )]
-    HallucinatedTitle { title: String },
-    #[error("{field} is {actual} characters; the limit is {max}")]
-    TooLong {
-        field: &'static str,
-        max: usize,
-        actual: usize,
-    },
-    #[error("score {actual} for {title:?} is outside 0..=100")]
-    ScoreOutOfRange { title: String, actual: u64 },
-    #[error("{field} must not be blank")]
-    Blank { field: &'static str },
+/// Canonical analysis order: descending score, then ascending title.
+fn compare_ranked(left: &RankedOpportunity, right: &RankedOpportunity) -> std::cmp::Ordering {
+    right
+        .score
+        .cmp(&left.score)
+        .then_with(|| left.title.cmp(&right.title))
 }
 
-/// Validate a model response against the request that produced it.
-///
-/// This is the last Rust gate in the pipeline. It permits the model to rank and
-/// to write prose, and refuses to let it introduce an opportunity that no
-/// collector ever returned.
-pub fn parse_analysis(
-    raw: &[u8],
-    request: &AnalysisRequest,
-    model: &str,
-    model_revision: Option<String>,
-    analyzed_at: UtcTimestamp,
-) -> Result<ResearchAnalysis, AnalysisError> {
-    let value: serde_json::Value =
-        serde_json::from_slice(raw).map_err(|error| AnalysisError::NotJson(error.to_string()))?;
-    let object = value
-        .as_object()
-        .ok_or(AnalysisError::MissingField { field: "ranked" })?;
-
-    let ranked_value = object
-        .get("ranked")
-        .and_then(serde_json::Value::as_array)
-        .ok_or(AnalysisError::MissingField { field: "ranked" })?;
-    if ranked_value.is_empty() {
-        return Err(AnalysisError::EmptyRanking);
-    }
-    if ranked_value.len() > MAX_RANKED_ENTRIES {
-        return Err(AnalysisError::TooManyRanked {
-            actual: ranked_value.len(),
+/// Admit the title shape shared by live model output and persisted replay.
+fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
+    let title = source.trim();
+    if title.is_empty() {
+        return Err(AnalysisError::Blank {
+            field: RANKED_TITLE_KEY,
         });
     }
-
-    let mut ranked = Vec::with_capacity(ranked_value.len());
-    for entry in ranked_value {
-        let title = entry
-            .get("title")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default()
-            .trim()
-            .to_owned();
-        if title.is_empty() {
-            return Err(AnalysisError::Blank { field: "title" });
-        }
-        // Titles are compared after whitespace and case normalization so a
-        // cosmetic difference is not treated as a hallucination, but an
-        // opportunity the collector never returned always is.
-        if !request
-            .permitted_titles
-            .iter()
-            .any(|permitted| normalize_title(permitted) == normalize_title(&title))
-        {
-            return Err(AnalysisError::HallucinatedTitle { title });
-        }
-        // A missing or non-numeric score used to become 0, which is a ranking
-        // this code invented rather than one the model returned.
-        let score = entry
-            .get("score")
-            .and_then(serde_json::Value::as_u64)
-            .ok_or(AnalysisError::MissingField { field: "score" })?;
-        if score > 100 {
-            return Err(AnalysisError::ScoreOutOfRange {
-                title,
-                actual: score,
-            });
-        }
-        // The rationale is the model's justification; an empty one is not a
-        // ranking anyone can review, so it gets the same treatment as the other
-        // prose fields.
-        let why = bounded_prose(entry.get("why"), "why", MAX_RATIONALE_CHARS)?;
-        ranked.push(RankedOpportunity {
-            title,
-            score: u32::try_from(score).unwrap_or(0),
-            why,
+    let actual = title.chars().count();
+    if actual > MAX_TITLE_CHARS {
+        return Err(AnalysisError::TooLong {
+            field: RANKED_TITLE_KEY,
+            max: MAX_TITLE_CHARS,
+            actual,
         });
     }
-    ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
-
-    let briefing = bounded_prose(object.get("briefing"), "briefing", MAX_BRIEFING_CHARS)?;
-    let narration = bounded_prose(object.get("narration"), "narration", MAX_NARRATION_CHARS)?;
-
-    Ok(ResearchAnalysis {
-        schema_version: ANALYSIS_SCHEMA_VERSION.to_owned(),
-        model: model.to_owned(),
-        model_revision,
-        ranked,
-        briefing,
-        narration,
-        request_fingerprint: request.fingerprint(),
-        response_fingerprint: Fingerprint::sha256(raw),
-        analyzed_at,
-    })
+    if title
+        .chars()
+        .any(|character| character.is_control() && !character.is_whitespace())
+    {
+        return Err(AnalysisError::NonCanonical {
+            field: RANKED_TITLE_KEY,
+        });
+    }
+    Ok(title)
 }
 
-fn bounded_prose(
-    value: Option<&serde_json::Value>,
-    field: &'static str,
-    max: usize,
-) -> Result<String, AnalysisError> {
-    let text = value
-        .and_then(serde_json::Value::as_str)
-        .ok_or(AnalysisError::MissingField { field })?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if text.is_empty() {
+/// Validate service-authored identity text before it becomes provenance.
+fn admit_metadata(value: &str, field: &'static str, max: usize) -> Result<(), AnalysisError> {
+    if value.trim().is_empty() {
         return Err(AnalysisError::Blank { field });
     }
-    let actual = text.chars().count();
+    let actual = value.chars().count();
     if actual > max {
         return Err(AnalysisError::TooLong { field, max, actual });
     }
-    Ok(text)
-}
-
-fn normalize_title(value: &str) -> String {
-    value
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_ascii_lowercase()
-}
-
-fn truncate(value: &str, max: usize) -> String {
-    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
-    if normalized.chars().count() <= max {
-        return normalized;
+    if !is_canonical_single_line(value, max) {
+        return Err(AnalysisError::NonCanonical { field });
     }
-    normalized.chars().take(max).collect()
+    Ok(())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::contract::ExtractionContract;
-    use crate::validate::validate_payload;
-    use serde_json::json;
-
-    fn at() -> UtcTimestamp {
-        UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()
-    }
-
-    fn document() -> ResearchDocument {
-        let payload = serde_json::to_vec(&json!([{
-            "title": "Into the Scrape-Verse",
-            "organizer": "WeMakeDevs",
-            "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-            "submission_deadline": "2026-08-23T23:59:59Z",
-            "prize_type": "hardware",
-            "hardware_prize": "NVIDIA DGX Spark",
-            "estimated_prize_value_usd": 5000,
-            "solo_allowed": true,
-            "requirements_summary": "Build a self-healing web-data application.",
-            "source_evidence": [{
-                "field": "hardware_prize",
-                "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-                "source_excerpt": "NVIDIA DGX Spark"
-            }],
-            "extracted_at": "2026-08-17T11:59:00Z"
-        }]))
-        .unwrap();
-        validate_payload(&payload, &ExtractionContract::hardware_grade(), at())
-            .document
-            .expect("the fixture satisfies the contract")
-    }
-
-    fn request() -> AnalysisRequest {
-        AnalysisRequest::from_document(&document()).unwrap()
-    }
-
-    #[test]
-    fn the_request_describes_only_validated_records() {
-        let request = request();
-        assert!(request.user_prompt.contains("Into the Scrape-Verse"));
-        assert!(request.user_prompt.contains("NVIDIA DGX Spark"));
-        // Never a filesystem path, and never the full URL with its query string.
-        assert!(!request.user_prompt.contains("/home/"));
-        assert!(request.user_prompt.contains("wemakedevs.org/hackathons"));
-        assert_eq!(request.permitted_titles, vec!["Into the Scrape-Verse"]);
-    }
-
-    #[test]
-    fn a_well_formed_response_is_accepted() {
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "Solo eligible, high value hardware prize, closes soon."}],
-            "briefing": "One opportunity stands out this week.",
-            "narration": "One opportunity stands out this week, and the deadline is close."
-        }))
-        .unwrap();
-        let analysis = parse_analysis(&raw, &request(), "llama3.3:latest", None, at()).unwrap();
-        assert_eq!(analysis.ranked.len(), 1);
-        assert_eq!(analysis.ranked[0].score, 95);
-        assert_eq!(analysis.schema_version, ANALYSIS_SCHEMA_VERSION);
-    }
-
-    #[test]
-    fn a_hallucinated_opportunity_is_refused() {
-        // The whole point of the last gate: a model may rank, it may not invent.
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [
-                {"title": "Into the Scrape-Verse", "score": 95, "why": "real"},
-                {"title": "Totally Real GPU Giveaway", "score": 99, "why": "invented"}
-            ],
-            "briefing": "b",
-            "narration": "n"
-        }))
-        .unwrap();
-        let error = parse_analysis(&raw, &request(), "llama3.3:latest", None, at()).unwrap_err();
-        assert_eq!(
-            error,
-            AnalysisError::HallucinatedTitle {
-                title: "Totally Real GPU Giveaway".to_owned()
-            }
-        );
-    }
-
-    #[test]
-    fn cosmetic_title_differences_are_tolerated() {
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [{"title": "  into the   SCRAPE-VERSE ", "score": 90, "why": "same event"}],
-            "briefing": "b",
-            "narration": "n"
-        }))
-        .unwrap();
-        assert!(parse_analysis(&raw, &request(), "m", None, at()).is_ok());
-    }
-
-    #[test]
-    fn a_non_json_response_is_refused() {
-        let error =
-            parse_analysis(b"Sure! Here is my analysis:", &request(), "m", None, at()).unwrap_err();
-        assert!(matches!(error, AnalysisError::NotJson(_)));
-    }
-
-    #[test]
-    fn missing_prose_fields_are_refused() {
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [{"title": "Into the Scrape-Verse", "score": 1, "why": "x"}]
-        }))
-        .unwrap();
-        assert_eq!(
-            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
-            AnalysisError::MissingField { field: "briefing" }
-        );
-    }
-
-    #[test]
-    fn an_empty_ranking_is_refused() {
-        let raw =
-            serde_json::to_vec(&json!({"ranked": [], "briefing": "b", "narration": "n"})).unwrap();
-        assert_eq!(
-            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
-            AnalysisError::EmptyRanking
-        );
-    }
-
-    #[test]
-    fn an_out_of_range_score_is_refused() {
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [{"title": "Into the Scrape-Verse", "score": 900, "why": "x"}],
-            "briefing": "b", "narration": "n"
-        }))
-        .unwrap();
-        assert!(matches!(
-            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
-            AnalysisError::ScoreOutOfRange { .. }
-        ));
-    }
-
-    #[test]
-    fn runaway_prose_is_bounded() {
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [{"title": "Into the Scrape-Verse", "score": 50, "why": "x"}],
-            "briefing": "b",
-            "narration": "word ".repeat(2_000)
-        }))
-        .unwrap();
-        assert!(matches!(
-            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
-            AnalysisError::TooLong {
-                field: "narration",
-                ..
-            }
-        ));
-    }
-
-    #[test]
-    fn the_ranking_is_sorted_deterministically() {
-        let raw = serde_json::to_vec(&json!({
-            "ranked": [
-                {"title": "Into the Scrape-Verse", "score": 40, "why": "a"},
-                {"title": "Into the Scrape-Verse", "score": 90, "why": "b"}
-            ],
-            "briefing": "b", "narration": "n"
-        }))
-        .unwrap();
-        let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
-        assert_eq!(analysis.ranked[0].score, 90);
-        assert_eq!(analysis.ranked[1].score, 40);
-    }
-
-    #[test]
-    fn the_request_fingerprint_is_stable_for_the_same_document() {
-        assert_eq!(request().fingerprint(), request().fingerprint());
-    }
-}
+mod tests;
