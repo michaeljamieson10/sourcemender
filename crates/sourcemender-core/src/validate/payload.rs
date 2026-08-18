@@ -118,7 +118,7 @@ fn records_from_array(
 
 /// Append either one domain record or the rows inside a per-input envelope.
 fn append_object_records(
-    object: Map<String, Value>,
+    mut object: Map<String, Value>,
     issues: &mut Vec<ValidationIssue>,
     records: &mut Vec<Map<String, Value>>,
 ) {
@@ -126,28 +126,28 @@ fn append_object_records(
     // extractions that can mean an outer array whose item is itself an envelope
     // such as `{ "hackathons": [...], "input": {...} }`. The exact live bytes
     // remain untouched and fingerprinted; only validation's view is normalized.
-    let Some(nested) = known_record_envelope(&object) else {
+    // Root admission already bounded, leak-scanned, and parsed these bytes, so
+    // moving the nested array avoids a clone/serialize/parse cycle without
+    // skipping a trust boundary.
+    let Some(nested) = take_known_record_envelope(&mut object) else {
         records.push(object);
         return;
     };
-    let wrapped = Value::Array(nested.clone());
-    let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
-    if let Some(mut extracted) = extract_records(&bytes, issues) {
+    if let Some(mut extracted) = records_from_array(nested, issues) {
         records.append(&mut extracted);
     }
 }
 
 /// Interpret a root object as a known envelope or one domain record.
 fn records_from_object(
-    object: Map<String, Value>,
+    mut object: Map<String, Value>,
     issues: &mut Vec<ValidationIssue>,
 ) -> Option<Vec<Map<String, Value>>> {
     // A collector may wrap its rows in an envelope. Accept the common
-    // spellings, then fall back to treating the object as one record.
-    if let Some(items) = known_record_envelope(&object) {
-        let wrapped = Value::Array(items.clone());
-        let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
-        return extract_records(&bytes, issues);
+    // spellings, then fall back to treating the object as one record. Taking
+    // ownership keeps peak memory proportional to the admitted payload.
+    if let Some(items) = take_known_record_envelope(&mut object) {
+        return records_from_array(items, issues);
     }
     if object.is_empty() {
         issues.push(ValidationIssue::new(
@@ -177,8 +177,8 @@ fn records_from_object(
 /// of them either at the root or inside its per-input result array. Keeping the
 /// allowlist explicit avoids interpreting an arbitrary array-valued field such
 /// as `source_evidence` as another record set.
-fn known_record_envelope(object: &Map<String, Value>) -> Option<&Vec<Value>> {
-    [
+fn take_known_record_envelope(object: &mut Map<String, Value>) -> Option<Vec<Value>> {
+    let key = [
         "data",
         "results",
         "records",
@@ -189,7 +189,11 @@ fn known_record_envelope(object: &Map<String, Value>) -> Option<&Vec<Value>> {
         "opportunities",
     ]
     .into_iter()
-    .find_map(|key| object.get(key).and_then(Value::as_array))
+    .find(|key| object.get(*key).is_some_and(Value::is_array))?;
+    match object.remove(key)? {
+        Value::Array(items) => Some(items),
+        _ => None,
+    }
 }
 
 /// Recognise the "success page instead of data" family of failures.
