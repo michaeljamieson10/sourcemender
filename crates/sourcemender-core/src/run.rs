@@ -568,6 +568,40 @@ mod tests {
     }
 
     #[test]
+    fn every_route_to_recollection_crosses_the_approval_boundary() {
+        // Check the whole lifecycle graph, not just today's obvious direct
+        // shortcuts. A future transition added anywhere in the table must not
+        // create an indirect route around the operator decision.
+        assert!(!path_exists_without(
+            RunState::ValidationFailed,
+            RunState::Recollected,
+            RunState::AwaitingApproval,
+        ));
+        assert!(path_exists_without(
+            RunState::ValidationFailed,
+            RunState::Recollected,
+            RunState::Exhausted,
+        ));
+    }
+
+    fn path_exists_without(start: RunState, target: RunState, blocked: RunState) -> bool {
+        let mut frontier = vec![start];
+        let mut visited = Vec::new();
+
+        while let Some(state) = frontier.pop() {
+            if state == blocked || visited.contains(&state) {
+                continue;
+            }
+            if state == target {
+                return true;
+            }
+            visited.push(state);
+            frontier.extend_from_slice(state.allowed_next());
+        }
+        false
+    }
+
+    #[test]
     fn the_happy_path_never_touches_the_repair_states() {
         let mut journal = journal();
         for (state, moment) in [
