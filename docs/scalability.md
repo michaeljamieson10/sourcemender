@@ -13,7 +13,7 @@ not claim distributed production throughput.
 | Structured verification metadata | 4 MiB per artifact | `verify::MAX_VERIFICATION_METADATA_BYTES` | Refuse before core JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
-| Persisted source origin | Public URL ceiling, first path segment only | `opportunity::SourceUrl` | Refuse malformed or over-specific origins during replay |
+| Resumable source origin | Public URL ceiling, first path segment only | `run::persistence`, `opportunity::SourceUrl` | Refuse malformed or over-specific journals on resume |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |
 | Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Normalize and truncate before persistence |
 | Receipt diagnosis | 26 codes / 18 fields | `receipt::persistence` | Refuse unknown or duplicate vocabulary during replay |
