@@ -48,6 +48,22 @@ pub const MAX_PAYLOAD_BYTES: usize = 16 * 1024 * 1024;
 /// binary verdict and must not let hostile input dictate controller memory.
 pub const MAX_VALIDATION_ISSUES: usize = 1_024;
 
+/// Size and SHA-256 identity of the exact serialized payload being judged.
+#[derive(Clone, Copy)]
+struct PayloadIdentity {
+    bytes: usize,
+    fingerprint: Fingerprint,
+}
+
+impl PayloadIdentity {
+    fn from_bytes(raw: &[u8]) -> Self {
+        Self {
+            bytes: raw.len(),
+            fingerprint: Fingerprint::sha256(raw),
+        }
+    }
+}
+
 /// Validate a raw collector payload against an extraction contract.
 ///
 /// `now` is injected rather than read so staleness checks are testable and the
@@ -59,17 +75,16 @@ pub fn validate_payload(
     now: UtcTimestamp,
 ) -> ValidationOutcome {
     let mut issues = Vec::new();
-    let fingerprint = Fingerprint::sha256(raw);
+    let payload = PayloadIdentity::from_bytes(raw);
 
     let records = extract_records(raw, &mut issues);
-    validate_records(records, raw.len(), fingerprint, issues, contract, now)
+    validate_records(records, payload, issues, contract, now)
 }
 
 /// Finish validation after the outer byte/value admission boundary.
 fn validate_records(
     records: Option<Vec<serde_json::Map<String, Value>>>,
-    payload_bytes: usize,
-    payload_fingerprint: Fingerprint,
+    payload: PayloadIdentity,
     mut issues: Vec<ValidationIssue>,
     contract: &ExtractionContract,
     now: UtcTimestamp,
@@ -115,8 +130,8 @@ fn validate_records(
         contract_id: contract.contract_id.clone(),
         status,
         record_count,
-        payload_bytes,
-        payload_fingerprint,
+        payload_bytes: payload.bytes,
+        payload_fingerprint: payload.fingerprint,
         issues,
         validated_at: now,
     };
@@ -146,7 +161,7 @@ pub fn validate_document_bytes(
     contract: &ExtractionContract,
     now: UtcTimestamp,
 ) -> ValidationOutcome {
-    let fingerprint = Fingerprint::sha256(raw);
+    let document_identity = PayloadIdentity::from_bytes(raw);
     let mut issues = Vec::new();
 
     if raw.len() > MAX_PAYLOAD_BYTES {
@@ -157,7 +172,7 @@ pub fn validate_document_bytes(
                 raw.len()
             ),
         ));
-        return rejected_document(raw.len(), fingerprint, issues, contract, now);
+        return rejected_document(document_identity, issues, contract, now);
     }
 
     let Ok(text) = std::str::from_utf8(raw) else {
@@ -165,14 +180,14 @@ pub fn validate_document_bytes(
             IssueCode::ResearchNotJson,
             "persisted document is not valid UTF-8",
         ));
-        return rejected_document(raw.len(), fingerprint, issues, contract, now);
+        return rejected_document(document_identity, issues, contract, now);
     };
     let Ok(mut value) = serde_json::from_str::<Value>(text) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchNotJson,
             "persisted document is not valid JSON",
         ));
-        return rejected_document(raw.len(), fingerprint, issues, contract, now);
+        return rejected_document(document_identity, issues, contract, now);
     };
     // Scan the complete envelope, not only `records`: provenance metadata or
     // an unknown top-level member must not become a place to hide private data.
@@ -182,7 +197,7 @@ pub fn validate_document_bytes(
         collected_at,
     }) = admit_document_envelope(&mut value, contract, &mut issues)
     else {
-        return rejected_document(raw.len(), fingerprint, issues, contract, now);
+        return rejected_document(document_identity, issues, contract, now);
     };
 
     let mut payload_identity = FingerprintWriter::new();
@@ -191,20 +206,18 @@ pub fn validate_document_bytes(
             IssueCode::ResearchUnexpectedShape,
             "persisted records could not be normalized as JSON",
         ));
-        return rejected_document(raw.len(), fingerprint, issues, contract, now);
+        return rejected_document(document_identity, issues, contract, now);
     }
-    let payload_bytes = payload_identity.bytes_written();
-    let payload_fingerprint = payload_identity.finish();
-    let records =
-        payload::extract_records_from_serialized_value(records_value, payload_bytes, &mut issues);
-    let mut outcome = validate_records(
-        records,
-        payload_bytes,
-        payload_fingerprint,
-        issues,
-        contract,
-        now,
+    let records_payload = PayloadIdentity {
+        bytes: payload_identity.bytes_written(),
+        fingerprint: payload_identity.finish(),
+    };
+    let records = payload::extract_records_from_serialized_value(
+        records_value,
+        records_payload.bytes,
+        &mut issues,
     );
+    let mut outcome = validate_records(records, records_payload, issues, contract, now);
     if let Some(document) = outcome.document.as_mut() {
         document.collected_at = collected_at;
     }
@@ -308,8 +321,7 @@ fn admit_document_envelope(
 }
 
 fn rejected_document(
-    payload_bytes: usize,
-    payload_fingerprint: Fingerprint,
+    payload: PayloadIdentity,
     issues: Vec<ValidationIssue>,
     contract: &ExtractionContract,
     validated_at: UtcTimestamp,
@@ -320,8 +332,8 @@ fn rejected_document(
             contract_id: contract.contract_id.clone(),
             status: ValidationStatus::Failed,
             record_count: 0,
-            payload_bytes,
-            payload_fingerprint,
+            payload_bytes: payload.bytes,
+            payload_fingerprint: payload.fingerprint,
             issues,
             validated_at,
         },
