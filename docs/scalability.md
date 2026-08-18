@@ -202,6 +202,10 @@ evidence-sized byte vector on failure paths. Ordered issue-code and field lists
 likewise join borrowed labels directly into their diagnostic string rather than
 building a temporary vector of references first.
 
+Canonical fingerprint display and Serde encoding write the 64 lowercase hex
+digits directly. Receipt and verifier JSON therefore do not allocate a
+stand-alone digest string for every fingerprint field they serialize.
+
 Those choices keep transient memory proportional to the admitted payload and
 its bounded normalized result. A future streaming parser could lower the
 constant further, but it must preserve exact raw-byte fingerprinting, envelope

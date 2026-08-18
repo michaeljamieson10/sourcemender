@@ -7,6 +7,7 @@ use crate::FoundationError;
 
 /// Heap buffer used while hashing streams.
 const READER_BUFFER_BYTES: usize = 64 * 1024;
+const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 /// An exact SHA-256 digest with deterministic lowercase hexadecimal encoding.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -152,7 +153,6 @@ impl Fingerprint {
 
     /// Encode only the requested leading hexadecimal characters.
     fn hex_prefix(self, characters: usize) -> String {
-        const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
         let mut output = String::with_capacity(characters);
         for byte in self.0 {
             if output.len() == characters {
@@ -170,7 +170,11 @@ impl Fingerprint {
 
 impl fmt::Display for Fingerprint {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.to_hex())
+        for byte in self.0 {
+            fmt::Write::write_char(formatter, char::from(HEX_DIGITS[usize::from(byte >> 4)]))?;
+            fmt::Write::write_char(formatter, char::from(HEX_DIGITS[usize::from(byte & 0x0f)]))?;
+        }
+        Ok(())
     }
 }
 
@@ -196,7 +200,7 @@ impl Serialize for Fingerprint {
     where
         S: Serializer,
     {
-        serializer.serialize_str(&self.to_hex())
+        serializer.collect_str(self)
     }
 }
 
