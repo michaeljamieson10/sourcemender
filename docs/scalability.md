@@ -251,6 +251,9 @@ measured once so the final joined string needs only one allocation.
 Successful deterministic replay reuses the already-built receipt-sized verdict
 projection when it names identical issue codes; it does not rescan and allocate
 the same code list solely for presentation.
+Repair requests and receipt summaries project distinct issue codes and field
+names together in one bounded traversal, preserving first-occurrence order for
+both parts of the diagnosis.
 
 Canonical fingerprint display and Serde encoding write the 64 lowercase hex
 digits directly. Receipt and verifier JSON therefore do not allocate a

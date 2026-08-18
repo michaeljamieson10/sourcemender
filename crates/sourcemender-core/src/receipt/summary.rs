@@ -32,14 +32,15 @@ impl ValidationSummary {
     /// Reduce a full validation report to its privacy-safe receipt identity.
     #[must_use]
     pub fn from_report(report: &ValidationReport) -> Self {
+        let diagnosis = report.diagnosis();
         Self {
             status: report.status,
             contract_id: report.contract_id.clone(),
             record_count: report.record_count,
             payload_fingerprint: report.payload_fingerprint,
-            issue_codes: report.codes(),
-            failing_fields: report
-                .failing_fields()
+            issue_codes: diagnosis.issue_codes,
+            failing_fields: diagnosis
+                .failing_fields
                 .into_iter()
                 .map(|field| field.as_str().to_owned())
                 .collect(),

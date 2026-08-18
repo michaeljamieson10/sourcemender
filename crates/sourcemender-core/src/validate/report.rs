@@ -48,6 +48,12 @@ pub struct ValidationReport {
     pub validated_at: UtcTimestamp,
 }
 
+/// The two stable, privacy-safe dimensions downstream repair evidence needs.
+pub(crate) struct ValidationDiagnosis {
+    pub(crate) issue_codes: Vec<IssueCode>,
+    pub(crate) failing_fields: Vec<FieldName>,
+}
+
 impl ValidationReport {
     /// Distinct issue codes in deterministic first-occurrence order.
     ///
@@ -57,9 +63,7 @@ impl ValidationReport {
     pub fn codes(&self) -> Vec<IssueCode> {
         let mut seen = Vec::with_capacity(self.issues.len().min(IssueCode::all().len()));
         for issue in &self.issues {
-            if !seen.contains(&issue.code) {
-                seen.push(issue.code);
-            }
+            push_distinct(&mut seen, Some(issue.code));
         }
         seen
     }
@@ -69,14 +73,29 @@ impl ValidationReport {
     pub fn failing_fields(&self) -> Vec<FieldName> {
         let mut fields = Vec::with_capacity(self.issues.len().min(FieldName::all().len()));
         for issue in &self.issues {
-            let Some(name) = issue.field.as_deref().and_then(FieldName::from_wire) else {
-                continue;
-            };
-            if !fields.contains(&name) {
-                fields.push(name);
-            }
+            push_distinct(
+                &mut fields,
+                issue.field.as_deref().and_then(FieldName::from_wire),
+            );
         }
         fields
+    }
+
+    /// Project the complete repair diagnosis in one bounded issue traversal.
+    pub(crate) fn diagnosis(&self) -> ValidationDiagnosis {
+        let mut issue_codes = Vec::with_capacity(self.issues.len().min(IssueCode::all().len()));
+        let mut failing_fields = Vec::with_capacity(self.issues.len().min(FieldName::all().len()));
+        for issue in &self.issues {
+            push_distinct(&mut issue_codes, Some(issue.code));
+            push_distinct(
+                &mut failing_fields,
+                issue.field.as_deref().and_then(FieldName::from_wire),
+            );
+        }
+        ValidationDiagnosis {
+            issue_codes,
+            failing_fields,
+        }
     }
 
     /// One-line verdict with counts for each distinct problem.
@@ -103,6 +122,14 @@ impl ValidationReport {
             "rejected against contract `{}`: {summary}",
             self.contract_id
         )
+    }
+}
+
+fn push_distinct<T: PartialEq>(values: &mut Vec<T>, candidate: Option<T>) {
+    if let Some(candidate) = candidate {
+        if !values.contains(&candidate) {
+            values.push(candidate);
+        }
     }
 }
 
@@ -141,5 +168,43 @@ mod tests {
             "rejected against contract `opportunity.v1`: RESEARCH_NOT_JSON x2, \
              RESEARCH_UNEXPECTED_SHAPE x1"
         );
+    }
+
+    #[test]
+    fn combined_diagnosis_matches_the_public_ordered_projections() {
+        let report = ValidationReport {
+            schema_version: "validation.v1".to_owned(),
+            contract_id: "opportunity.v1".to_owned(),
+            status: ValidationStatus::Failed,
+            record_count: 1,
+            payload_bytes: 10,
+            payload_fingerprint: Fingerprint::sha256(b"rejected"),
+            issues: vec![
+                ValidationIssue::field(
+                    IssueCode::ResearchFieldMissing,
+                    0,
+                    "hardware_prize",
+                    "missing",
+                ),
+                ValidationIssue::field(
+                    IssueCode::ResearchFieldType,
+                    0,
+                    "hardware_prize",
+                    "wrong type",
+                ),
+                ValidationIssue::field(
+                    IssueCode::ResearchFieldMissing,
+                    0,
+                    "submission_deadline",
+                    "missing",
+                ),
+            ],
+            validated_at: UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap(),
+        };
+
+        let diagnosis = report.diagnosis();
+
+        assert_eq!(diagnosis.issue_codes, report.codes());
+        assert_eq!(diagnosis.failing_fields, report.failing_fields());
     }
 }

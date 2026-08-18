@@ -79,14 +79,16 @@ impl HealRequest {
                 reason: "validation verdict is newer than the repair request",
             });
         }
-        let failing_fields = report.failing_fields();
-        let issue_codes = report.codes();
-        let prompt = BoundedPrompt::heal_prompt_from_string(build_prompt(report, &failing_fields))?;
+        let diagnosis = report.diagnosis();
+        let prompt = BoundedPrompt::heal_prompt_from_string(build_prompt(
+            report,
+            &diagnosis.failing_fields,
+        ))?;
         Ok(Some(Self {
             collector_id,
             contract_id: contract.contract_id.clone(),
-            failing_fields,
-            issue_codes,
+            failing_fields: diagnosis.failing_fields,
+            issue_codes: diagnosis.issue_codes,
             prompt,
             verify_url,
             requested_at,
