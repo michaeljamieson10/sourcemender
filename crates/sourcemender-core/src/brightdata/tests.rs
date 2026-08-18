@@ -602,12 +602,16 @@ fn incomplete_secret_shapes_remain_readable_prose() {
 
 #[test]
 fn heal_status_recognises_the_documented_approval_gate() {
-    assert_eq!(
-        HealStatus::from_wire("awaiting_approval"),
-        HealStatus::AwaitingApproval
-    );
-    assert_eq!(HealStatus::from_wire("DONE"), HealStatus::Done);
-    assert_eq!(HealStatus::from_wire("failed"), HealStatus::Failed);
+    for alias in AWAITING_APPROVAL_STATUS_ALIASES {
+        assert_eq!(HealStatus::from_wire(alias), HealStatus::AwaitingApproval);
+    }
+    for alias in DONE_STATUS_ALIASES {
+        assert_eq!(HealStatus::from_wire(alias), HealStatus::Done);
+    }
+    for alias in FAILED_STATUS_ALIASES {
+        assert_eq!(HealStatus::from_wire(alias), HealStatus::Failed);
+    }
+    assert_eq!(HealStatus::from_wire(" DONE "), HealStatus::Done);
     assert_eq!(
         HealStatus::from_wire("  QuEuEd  "),
         HealStatus::Other("queued".to_owned())
