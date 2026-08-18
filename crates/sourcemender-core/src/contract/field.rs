@@ -172,26 +172,18 @@ const FIELD_SPECS: [FieldSpec; 18] = [
     },
 ];
 
-const ALL_FIELDS: [FieldName; 18] = [
-    FieldName::Title,
-    FieldName::Organizer,
-    FieldName::EventUrl,
-    FieldName::SourceUrl,
-    FieldName::AnnouncementDate,
-    FieldName::SubmissionDeadline,
-    FieldName::LocationType,
-    FieldName::LocationName,
-    FieldName::SoloAllowed,
-    FieldName::TeamMinimum,
-    FieldName::TeamMaximum,
-    FieldName::PrizeType,
-    FieldName::HardwarePrize,
-    FieldName::EstimatedPrizeValueUsd,
-    FieldName::RequirementsSummary,
-    FieldName::EligibilitySummary,
-    FieldName::SourceEvidence,
-    FieldName::ExtractedAt,
-];
+const ALL_FIELDS: [FieldName; FIELD_SPECS.len()] = fields_from_specs();
+
+/// Project the ordered public vocabulary from its authoritative registry.
+const fn fields_from_specs() -> [FieldName; FIELD_SPECS.len()] {
+    let mut fields = [FieldName::Title; FIELD_SPECS.len()];
+    let mut index = 0;
+    while index < FIELD_SPECS.len() {
+        fields[index] = FIELD_SPECS[index].field;
+        index += 1;
+    }
+    fields
+}
 
 impl FieldName {
     const fn spec(self) -> &'static FieldSpec {
@@ -248,6 +240,7 @@ mod tests {
 
     #[test]
     fn field_names_round_trip_through_their_wire_spelling() {
+        assert_eq!(FieldName::all().len(), FIELD_SPECS.len());
         for (index, field) in FieldName::all().iter().enumerate() {
             assert_eq!(FIELD_SPECS[index].field, *field);
             assert_eq!(FieldName::from_wire(field.as_str()), Some(*field));
