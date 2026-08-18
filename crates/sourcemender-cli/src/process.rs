@@ -77,13 +77,13 @@ pub(crate) fn run_bounded_capture(
     let capture = StreamCapture::start(&mut child, output_limit);
 
     let result = supervise_child(&mut child, timeout, &capture);
-    let (stdout, stderr) = capture.finish()?;
+    let streams = capture.finish()?;
     let status = result?;
 
     Ok(CapturedOutput {
         status,
-        stdout,
-        stderr,
+        stdout: streams.stdout,
+        stderr: streams.stderr,
     })
 }
 
@@ -156,6 +156,12 @@ struct StreamCapture {
     readers: Vec<thread::JoinHandle<std::io::Result<()>>>,
 }
 
+/// Completed output channels kept named so they cannot be swapped by position.
+struct CapturedStreams {
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
 impl StreamCapture {
     fn start(child: &mut std::process::Child, output_limit: usize) -> Self {
         let output_bytes = Arc::new(AtomicUsize::new(0));
@@ -204,7 +210,7 @@ impl StreamCapture {
         self.capture_failed.load(Ordering::Acquire)
     }
 
-    fn finish(self) -> Result<(Vec<u8>, Vec<u8>), WorkerProcessError> {
+    fn finish(self) -> Result<CapturedStreams, WorkerProcessError> {
         let Self {
             stdout,
             stderr,
@@ -230,10 +236,10 @@ impl StreamCapture {
             return Err(WorkerProcessError::OutputTooLarge(output_limit));
         }
 
-        Ok((
-            take_output(stdout, "stdout")?,
-            take_output(stderr, "stderr")?,
-        ))
+        Ok(CapturedStreams {
+            stdout: take_output(stdout, "stdout")?,
+            stderr: take_output(stderr, "stderr")?,
+        })
     }
 }
 
