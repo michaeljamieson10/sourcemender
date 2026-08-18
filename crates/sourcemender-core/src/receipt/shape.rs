@@ -199,14 +199,11 @@ fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
         RunState::HealProposed | RunState::AwaitingApproval => {
             !initial_failed || !has_request || !has_proposal || has_approval || has_result
         }
-        RunState::HealApproved => {
+        RunState::HealApproved | RunState::Recollected => {
             !initial_failed || !has_request || !has_proposal || !approved || has_result
         }
         RunState::HealRejected => {
             !initial_failed || !has_request || !has_proposal || !rejected || has_result
-        }
-        RunState::Recollected => {
-            !initial_failed || !has_request || !has_proposal || !approved || has_result
         }
         RunState::Validated | RunState::Accepted | RunState::Analyzed | RunState::Produced => {
             let direct_pass = initial_passed && !claims_repair;

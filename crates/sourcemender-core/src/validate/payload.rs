@@ -61,16 +61,13 @@ pub(super) fn extract_records(
         issues.push(ValidationIssue::new(code, non_structured_detail(code)));
         return None;
     }
-    let value = match serde_json::from_str::<Value>(text) {
-        Ok(value) => value,
-        Err(_) => {
-            scan_for_leaks(text, None, issues);
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchNotJson,
-                "payload did not parse as JSON",
-            ));
-            return None;
-        }
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        scan_for_leaks(text, None, issues);
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchNotJson,
+            "payload did not parse as JSON",
+        ));
+        return None;
     };
     scan_for_leaks(text, Some(&value), issues);
 

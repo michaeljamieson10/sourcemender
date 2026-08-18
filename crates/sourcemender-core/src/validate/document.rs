@@ -47,16 +47,13 @@ pub fn validate_document_bytes(
         ));
         return rejected_document(document_identity, issues, contract, now);
     };
-    let mut value = match serde_json::from_str::<Value>(text) {
-        Ok(value) => value,
-        Err(_) => {
-            payload::scan_for_leaks(text, None, &mut issues);
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchNotJson,
-                "persisted document is not valid JSON",
-            ));
-            return rejected_document(document_identity, issues, contract, now);
-        }
+    let Ok(mut value) = serde_json::from_str::<Value>(text) else {
+        payload::scan_for_leaks(text, None, &mut issues);
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchNotJson,
+            "persisted document is not valid JSON",
+        ));
+        return rejected_document(document_identity, issues, contract, now);
     };
     // Scan the complete envelope, not only `records`: provenance metadata or
     // an unknown top-level member must not become a place to hide private data.
