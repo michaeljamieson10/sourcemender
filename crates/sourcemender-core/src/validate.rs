@@ -101,8 +101,6 @@ fn validate_records(
         }
     }
     issues.truncate(MAX_VALIDATION_ISSUES);
-    let normalized: Vec<ResearchOpportunity> =
-        normalized.into_iter().map(|(_, record)| record).collect();
 
     let status = if issues.is_empty() {
         ValidationStatus::Passed
@@ -119,12 +117,17 @@ fn validate_records(
         issues,
         validated_at: now,
     };
-    let document = status.passed().then(|| ResearchDocument {
-        schema_version: crate::opportunity::SCHEMA_VERSION.to_owned(),
-        contract_id: contract.contract_id.clone(),
-        collected_at: now,
-        records: normalized,
-    });
+    let document = if status.passed() {
+        let records = normalized.into_iter().map(|(_, record)| record).collect();
+        Some(ResearchDocument {
+            schema_version: crate::opportunity::SCHEMA_VERSION.to_owned(),
+            contract_id: contract.contract_id.clone(),
+            collected_at: now,
+            records,
+        })
+    } else {
+        None
+    };
     ValidationOutcome { report, document }
 }
 

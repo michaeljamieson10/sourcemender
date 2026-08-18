@@ -491,7 +491,7 @@ fn parse_evidence_entry(
         .get("source_url")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    if cited_field.trim().is_empty() || excerpt.trim().is_empty() {
+    if cited_field.is_empty() || excerpt.trim().is_empty() {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchSourceEvidenceMissing,
             index,

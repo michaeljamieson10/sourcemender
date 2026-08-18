@@ -117,6 +117,10 @@ also moves its already-parsed `records` subtree into admission. It retains one
 temporary serialized view only to preserve the established byte count and
 fingerprint; the complete original envelope is privacy-scanned before the move,
 and no second JSON tree is parsed.
+Typed survivors retain their original payload indices while duplicate checks
+run. They are projected into a downstream document only after the complete
+verdict passes, so a rejected collection does not allocate a second record
+vector that can never be returned.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an

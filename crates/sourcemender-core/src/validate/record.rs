@@ -206,7 +206,9 @@ fn read_prize(
 
     // A hardware prize that names no hardware is the exact failure mode this
     // project exists to catch: structurally present, semantically empty.
-    if prize_type.requires_hardware_description() && hardware_prize.trim().is_empty() {
+    // `text_field` already collapsed whitespace, so emptiness is the complete
+    // semantic test here rather than another normalization pass.
+    if prize_type.requires_hardware_description() && hardware_prize.is_empty() {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchHardwarePrizeUndescribed,
             index,
