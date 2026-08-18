@@ -1151,6 +1151,35 @@ mod tests {
     }
 
     #[test]
+    fn a_claimed_payload_fails_identity_and_replay_when_its_bytes_are_missing() {
+        let fixture = fixture();
+
+        for (missing_initial, fingerprint_check, replay_check) in [
+            (
+                true,
+                CheckId::Collect1Fingerprint,
+                CheckId::Validation1Determinism,
+            ),
+            (
+                false,
+                CheckId::Collect2Fingerprint,
+                CheckId::Validation2Determinism,
+            ),
+        ] {
+            let mut evidence = evidence(&fixture);
+            if missing_initial {
+                evidence.collect_1 = None;
+            } else {
+                evidence.collect_2 = None;
+            }
+
+            let report = verify_run(&evidence, &contract(), now());
+            assert_eq!(status_of(&report, fingerprint_check), CheckStatus::Failed);
+            assert_eq!(status_of(&report, replay_check), CheckStatus::Failed);
+        }
+    }
+
+    #[test]
     fn forged_issue_codes_are_caught_even_when_status_and_count_match() {
         let mut fixture = fixture();
         let mut forged = validate_payload(&fixture.collect_1, &contract(), now()).report;
