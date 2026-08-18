@@ -5,7 +5,7 @@
 
 use sourcemender_foundation::Fingerprint;
 
-use super::{CheckId, RunEvidence, VerificationCheck};
+use super::{CheckId, RunEvidence, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::heal::{HealProposal, HealRequest};
 use crate::receipt::{ApprovalRecord, RunReceipt};
 
@@ -384,6 +384,7 @@ impl<T: serde::de::DeserializeOwned> Evidence<T> {
     fn parse(bytes: Option<&[u8]>) -> Self {
         match bytes {
             None => Self::Absent,
+            Some(raw) if raw.len() > MAX_VERIFICATION_METADATA_BYTES => Self::Unreadable,
             Some(raw) => serde_json::from_slice(raw).map_or(Self::Unreadable, Self::Present),
         }
     }

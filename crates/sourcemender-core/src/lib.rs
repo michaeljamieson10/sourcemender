@@ -117,5 +117,5 @@ pub use validate::{
 };
 pub use verify::{
     verify_run, CheckId, CheckStatus, RunEvidence, VerificationCheck, VerificationReport,
-    VERIFICATION_SCHEMA_VERSION,
+    MAX_VERIFICATION_METADATA_BYTES, VERIFICATION_SCHEMA_VERSION,
 };

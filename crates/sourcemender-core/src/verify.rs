@@ -31,6 +31,12 @@ use repair::verify_repair_chain;
 /// Schema identifier written into each verification report.
 pub const VERIFICATION_SCHEMA_VERSION: &str = "sourcemender.research-verification.v1";
 
+/// Largest structured proof artifact admitted to JSON parsing.
+///
+/// Raw collector payloads retain the validator's separate 16 MiB ceiling, and
+/// the Bright Data response is hashed as opaque bytes rather than parsed here.
+pub const MAX_VERIFICATION_METADATA_BYTES: usize = 4 * 1024 * 1024;
+
 /// The bytes a run left on disk. The caller reads files; this module stays pure.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RunEvidence<'a> {
@@ -115,8 +121,15 @@ pub fn verify_run(
     contract: &ExtractionContract,
     now: UtcTimestamp,
 ) -> VerificationReport {
+    if evidence.receipt_bytes.len() > MAX_VERIFICATION_METADATA_BYTES {
+        return unreadable_receipt_report(
+            now,
+            "the receipt exceeds the bounded verification metadata limit",
+            format!("{} bytes", evidence.receipt_bytes.len()),
+        );
+    }
     let Some(receipt) = serde_json::from_slice::<RunReceipt>(evidence.receipt_bytes).ok() else {
-        return unreadable_receipt_report(now);
+        return unreadable_receipt_report(now, "the receipt could not be parsed", "unreadable");
     };
 
     let mut checks = Vec::with_capacity(CheckId::all().len());
@@ -147,16 +160,23 @@ pub fn verify_run(
     }
 }
 
-fn unreadable_receipt_report(now: UtcTimestamp) -> VerificationReport {
+fn unreadable_receipt_report(
+    now: UtcTimestamp,
+    detail: impl Into<String>,
+    actual: impl Into<String>,
+) -> VerificationReport {
     VerificationReport {
         schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
         run_id: String::new(),
         mode: RunMode::Unknown,
         checks: vec![VerificationCheck::failed(
             CheckId::ReceiptSchema,
-            "the receipt could not be parsed",
-            crate::receipt::RECEIPT_SCHEMA_VERSION,
-            "unreadable",
+            detail,
+            format!(
+                "{} (at most {MAX_VERIFICATION_METADATA_BYTES} bytes)",
+                crate::receipt::RECEIPT_SCHEMA_VERSION
+            ),
+            actual,
         )],
         verified_at: now,
     }
@@ -1190,6 +1210,36 @@ mod tests {
         assert!(!report.passed());
         assert_eq!(
             status_of(&report, CheckId::ReceiptSchema),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn oversized_structured_evidence_is_refused_before_json_parsing() {
+        let oversized = vec![b' '; MAX_VERIFICATION_METADATA_BYTES + 1];
+        let receipt_evidence = RunEvidence {
+            receipt_bytes: &oversized,
+            ..RunEvidence::default()
+        };
+        let report = verify_run(&receipt_evidence, &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ReceiptSchema),
+            CheckStatus::Failed
+        );
+
+        let mut verdict_fixture = fixture();
+        verdict_fixture.validation_1 = oversized.clone();
+        let report = verify_run(&evidence(&verdict_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+
+        let mut proposal_fixture = fixture();
+        proposal_fixture.heal_proposal = oversized;
+        let report = verify_run(&evidence(&proposal_fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealProposalFingerprint),
             CheckStatus::Failed
         );
     }

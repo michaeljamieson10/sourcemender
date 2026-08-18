@@ -10,6 +10,7 @@ not claim distributed production throughput.
 | Resource | Bound | Enforced in | Failure behavior |
 | --- | ---: | --- | --- |
 | Raw collector payload or persisted document | 16 MiB | `validate::MAX_PAYLOAD_BYTES` | Reject before JSON parsing |
+| Structured verification metadata | 4 MiB per artifact | `verify::MAX_VERIFICATION_METADATA_BYTES` | Refuse before core JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |

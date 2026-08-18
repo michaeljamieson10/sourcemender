@@ -2,7 +2,7 @@
 
 use sourcemender_foundation::Fingerprint;
 
-use super::{missing_bytes, CheckId, VerificationCheck};
+use super::{missing_bytes, CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::contract::ExtractionContract;
 use crate::receipt::ValidationSummary;
 use crate::validate::{validate_payload, ValidationReport};
@@ -128,6 +128,14 @@ fn determinism_check(
             "missing",
         );
     };
+    if stored.len() > MAX_VERIFICATION_METADATA_BYTES {
+        return VerificationCheck::failed(
+            id,
+            "the stored verdict exceeds the bounded verification metadata limit",
+            format!("at most {MAX_VERIFICATION_METADATA_BYTES} bytes"),
+            format!("{} bytes", stored.len()),
+        );
+    }
     let Ok(recorded) = serde_json::from_slice::<ValidationReport>(stored) else {
         return VerificationCheck::failed(
             id,
