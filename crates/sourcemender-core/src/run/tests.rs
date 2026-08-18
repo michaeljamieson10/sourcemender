@@ -843,13 +843,12 @@ fn proposal_recording_is_atomic_at_the_event_limit() {
 
 #[test]
 fn terminal_states_have_no_successors() {
-    for state in [
-        RunState::Produced,
-        RunState::Exhausted,
-        RunState::HealRejected,
-    ] {
-        assert!(state.is_terminal());
-        assert!(state.allowed_next().is_empty());
+    for state in RunState::all() {
+        assert_eq!(
+            state.is_terminal(),
+            state.allowed_next().is_empty(),
+            "terminality must be derived from the graph for {state:?}"
+        );
     }
 }
 

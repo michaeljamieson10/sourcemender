@@ -134,9 +134,12 @@ impl RunState {
     }
 
     /// Whether the run has finished, successfully or not.
+    ///
+    /// Terminality is derived from the transition registry: a finished state
+    /// is exactly one from which no further event is legal.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(self, Self::Produced | Self::Exhausted | Self::HealRejected)
+        self.allowed_next().is_empty()
     }
 
     /// Whether the run is paused for a human decision.
