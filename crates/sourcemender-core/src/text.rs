@@ -166,11 +166,25 @@ pub(crate) fn collapsed_char_count(value: &str) -> usize {
 /// Empty text is canonical here because several optional domain fields use an
 /// empty string. Callers that require content add that domain rule separately.
 pub(crate) fn is_canonical_collapsed_text(value: &str, max_chars: usize) -> bool {
+    is_canonical_text(value, max_chars, ControlCharacters::Allowed)
+}
+
+#[derive(Clone, Copy)]
+enum ControlCharacters {
+    Allowed,
+    Rejected,
+}
+
+/// Shared one-pass admission for already-collapsed text.
+fn is_canonical_text(value: &str, max_chars: usize, controls: ControlCharacters) -> bool {
     let mut count = 0_usize;
     let mut previous_was_space = false;
     for character in value.chars() {
         count = count.saturating_add(1);
         if count > max_chars {
+            return false;
+        }
+        if matches!(controls, ControlCharacters::Rejected) && character.is_control() {
             return false;
         }
         if character.is_whitespace() {
@@ -206,9 +220,7 @@ pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str)
 /// the check here prevents persisted types from subtly disagreeing about what
 /// "one bounded printable line" means.
 pub(crate) fn is_canonical_single_line(value: &str, max_chars: usize) -> bool {
-    !value.is_empty()
-        && is_canonical_collapsed_text(value, max_chars)
-        && !value.chars().any(char::is_control)
+    !value.is_empty() && is_canonical_text(value, max_chars, ControlCharacters::Rejected)
 }
 
 #[cfg(test)]

@@ -116,7 +116,9 @@ summary, location, prize description, rationale, briefing, and narration only
 to prove that the stored text was already normalized.
 The same non-allocating predicate covers model provenance, discovery text,
 validation diagnostics, and verification rows, while their constructors still
-share the established normalizer for untrusted input.
+share the established normalizer for untrusted input. Its single-line policy
+checks the character ceiling, collapsed whitespace, and terminal-control safety
+in one pass.
 Canonical persisted prompts and ranked titles also retain their JSON-owned
 buffers; legacy whitespace-tolerant prompt and title admission remains
 unchanged for callers that need normalization.
