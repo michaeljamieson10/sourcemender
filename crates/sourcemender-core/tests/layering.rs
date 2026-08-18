@@ -8,7 +8,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sourcemender_core::{CheckId, FieldName, IssueCode};
+use sourcemender_core::{
+    CheckId, FieldName, IssueCode, DEFAULT_MAX_HEAL_ROUNDS, MAX_CAPTURED_OUTPUT_BYTES,
+    MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS, MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES,
+};
 
 fn manifest(relative: &str) -> String {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -148,4 +151,38 @@ fn reviewer_claim_counts_track_the_typed_registries() {
         )),
         "scalability field count drifted from FieldName::all()"
     );
+
+    let mebibytes = |bytes: usize| bytes / (1024 * 1024);
+    assert!(
+        scalability.contains(&format!(
+            "| Raw validation payload | {} MiB |",
+            mebibytes(MAX_PAYLOAD_BYTES)
+        )),
+        "scalability payload ceiling drifted from MAX_PAYLOAD_BYTES"
+    );
+    assert!(
+        scalability.contains(&format!(
+            "| Combined worker stdout and stderr | {} MiB |",
+            mebibytes(MAX_CAPTURED_OUTPUT_BYTES)
+        )),
+        "scalability worker ceiling drifted from MAX_CAPTURED_OUTPUT_BYTES"
+    );
+    assert!(
+        scalability.contains(&format!(
+            "| Raw discovery response | {} MiB |",
+            mebibytes(MAX_DISCOVERY_RESPONSE_BYTES)
+        )),
+        "scalability discovery ceiling drifted from MAX_DISCOVERY_RESPONSE_BYTES"
+    );
+    assert_eq!(
+        MAX_VALIDATION_ISSUES, 1_024,
+        "update the grouped diagnostic count in scalability.md"
+    );
+    assert!(scalability.contains("| Validation diagnostics | 1,024 |"));
+    assert!(scalability.contains(&format!(
+        "| Journal events per run | {MAX_JOURNAL_EVENTS} |"
+    )));
+    assert!(scalability.contains(&format!(
+        "| Automatic repair rounds | {DEFAULT_MAX_HEAL_ROUNDS} by default |"
+    )));
 }
