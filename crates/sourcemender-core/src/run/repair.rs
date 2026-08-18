@@ -29,14 +29,14 @@ impl RunJournal {
                 max: self.max_heal_rounds,
             });
         }
-        self.transition_owned(
+        self.transition_content_owned(
             RunState::HealRequested,
             at,
             format!(
                 "requested repair of {} field(s)",
                 request.failing_fields.len()
             ),
-            Some(request.fingerprint()),
+            request.fingerprint(),
         )?;
         // The round is reserved when intent becomes durable, before the effect
         // layer runs. A transport failure therefore also remains spent; an
@@ -104,17 +104,17 @@ impl RunJournal {
         }
         self.check_proposal_lineage(proposal, at)?;
         let proposal_fingerprint = proposal.fingerprint();
-        self.transition_owned(
+        self.transition_content_owned(
             RunState::HealProposed,
             at,
             format!("Bright Data reported status {}", proposal.status),
-            Some(proposal_fingerprint),
+            proposal_fingerprint,
         )?;
-        self.transition(
+        self.transition_content(
             RunState::AwaitingApproval,
             at,
             "stopped for explicit approval",
-            Some(proposal_fingerprint),
+            proposal_fingerprint,
         )?;
         self.pending_approval = Some(PendingApproval {
             collector_id: proposal.collector_id.clone(),
@@ -221,7 +221,7 @@ impl RunJournal {
         detail: &'static str,
     ) -> Result<PendingApproval, RunError> {
         let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
-        self.transition(next, at, detail, Some(proposal_fingerprint))?;
+        self.transition_content(next, at, detail, proposal_fingerprint)?;
         self.take_pending_after_decision()
     }
 

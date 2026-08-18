@@ -15,6 +15,13 @@ pub enum RunError {
         /// Refused successor state spelling.
         to: &'static str,
     },
+    /// A repair state was offered to the generic transition API instead of its
+    /// content-binding operation.
+    #[error("state {state} must be entered through its typed repair operation")]
+    ContentBoundTransition {
+        /// Repair state that requires request, proposal, or decision lineage.
+        state: &'static str,
+    },
     /// The run has already consumed its configured repair budget.
     #[error("the repair budget of {max} round(s) is exhausted")]
     HealRoundsExhausted {

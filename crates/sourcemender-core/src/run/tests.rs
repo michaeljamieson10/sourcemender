@@ -141,6 +141,81 @@ fn a_repair_can_never_be_applied_without_passing_through_approval() {
 }
 
 #[test]
+fn generic_transitions_cannot_impersonate_content_bound_repair_operations() {
+    let mut journal = journal();
+    journal
+        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .unwrap();
+    journal
+        .transition(
+            RunState::ValidationFailed,
+            at("2026-08-17T12:00:31Z"),
+            "failed",
+            None,
+        )
+        .unwrap();
+    let request = heal_request();
+    let identity = request.fingerprint();
+
+    let before = journal.clone();
+    assert_eq!(
+        journal
+            .transition(
+                RunState::HealRequested,
+                at("2026-08-17T12:01:00Z"),
+                "pretend request",
+                Some(identity),
+            )
+            .unwrap_err(),
+        RunError::ContentBoundTransition {
+            state: "heal_requested"
+        }
+    );
+    assert_eq!(journal, before);
+
+    journal
+        .request_heal(&request, at("2026-08-17T12:01:00Z"))
+        .unwrap();
+    let before = journal.clone();
+    assert_eq!(
+        journal
+            .transition(
+                RunState::HealProposed,
+                at("2026-08-17T12:10:00Z"),
+                "pretend proposal",
+                Some(identity),
+            )
+            .unwrap_err(),
+        RunError::ContentBoundTransition {
+            state: "heal_proposed"
+        }
+    );
+    assert_eq!(journal, before);
+
+    let proposal = proposal(&request, b"response-bytes");
+    journal
+        .propose_heal(&proposal, at("2026-08-17T12:10:00Z"))
+        .unwrap();
+    let before = journal.clone();
+    for state in [RunState::HealApproved, RunState::HealRejected] {
+        assert_eq!(
+            journal
+                .transition(
+                    state,
+                    at("2026-08-17T12:15:00Z"),
+                    "pretend decision",
+                    Some(proposal.fingerprint()),
+                )
+                .unwrap_err(),
+            RunError::ContentBoundTransition {
+                state: state.as_str()
+            }
+        );
+        assert_eq!(journal, before);
+    }
+}
+
+#[test]
 fn every_route_to_recollection_crosses_the_approval_boundary() {
     // Check the whole lifecycle graph, not just today's obvious direct
     // shortcuts. A future transition added anywhere in the table must not

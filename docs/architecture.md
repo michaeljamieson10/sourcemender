@@ -101,6 +101,9 @@ environment access from every other core module, including grouped or direct
    re-checks the closed journal envelope, event order, lifecycle edges, times,
    repair count, final state, and pending proposal lineage—including proposal
    time after request time—before accepting it.
+   The generic transition API also refuses every content-bound repair state;
+   only the typed request, proposal, approval, and rejection operations may
+   enter those states after checking their lineage.
    Event explanations are length-bounded and privacy-admitted on both append
    and resume. The same state registry declares the human-decision pause, which
    phases require request/proposal identity, and when a receipt may or must

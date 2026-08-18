@@ -141,15 +141,20 @@ impl RunJournal {
         }
     }
 
-    /// Move to `next`, recording why.
+    /// Move to an ordinary lifecycle state, recording why.
+    ///
+    /// Content-bound repair states are deliberately excluded. Enter them only
+    /// through [`Self::request_heal`], [`Self::propose_heal`],
+    /// [`Self::approve`], or [`Self::reject`] so the request, proposal, and
+    /// decision lineage is checked before the journal changes.
     ///
     /// # Errors
     ///
     /// Returns [`RunError::InvalidTransition`] when the lifecycle graph has no
-    /// edge to `next`, [`RunError::JournalFull`] at the event ceiling, or
-    /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward,
-    /// or a detail error when the explanation is unbounded or unsafe to
-    /// persist.
+    /// edge to `next`, [`RunError::ContentBoundTransition`] when `next` belongs
+    /// to the typed repair path, [`RunError::JournalFull`] at the event ceiling,
+    /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward, or
+    /// a detail error when the explanation is unbounded or unsafe to persist.
     pub fn transition(
         &mut self,
         next: RunState,
@@ -157,18 +162,34 @@ impl RunJournal {
         detail: impl AsRef<str>,
         fingerprint: Option<Fingerprint>,
     ) -> Result<(), RunError> {
+        if next.requires_content_identity() {
+            return Err(RunError::ContentBoundTransition {
+                state: next.as_str(),
+            });
+        }
         self.transition_detail(next, at, Cow::Borrowed(detail.as_ref()), fingerprint)
     }
 
-    /// Record an internally assembled explanation without copying it again.
-    fn transition_owned(
+    /// Enter a repair state with its already checked content identity.
+    fn transition_content(
+        &mut self,
+        next: RunState,
+        at: UtcTimestamp,
+        detail: &'static str,
+        fingerprint: Fingerprint,
+    ) -> Result<(), RunError> {
+        self.transition_detail(next, at, Cow::Borrowed(detail), Some(fingerprint))
+    }
+
+    /// Enter a repair state while moving its assembled explanation.
+    fn transition_content_owned(
         &mut self,
         next: RunState,
         at: UtcTimestamp,
         detail: String,
-        fingerprint: Option<Fingerprint>,
+        fingerprint: Fingerprint,
     ) -> Result<(), RunError> {
-        self.transition_detail(next, at, Cow::Owned(detail), fingerprint)
+        self.transition_detail(next, at, Cow::Owned(detail), Some(fingerprint))
     }
 
     /// One admission-and-mutation path for borrowed and already owned detail.
