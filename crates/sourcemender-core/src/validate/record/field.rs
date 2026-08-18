@@ -43,6 +43,7 @@ pub(super) fn text_field(
         }
         Some(Value::String(value)) => {
             let normalized = collapse_whitespace(value);
+            let actual = normalized.chars().count();
             if normalized.is_empty() {
                 if required {
                     issues.push(ValidationIssue::field(
@@ -54,15 +55,12 @@ pub(super) fn text_field(
                 }
                 return None;
             }
-            if normalized.chars().count() > max_chars {
+            if actual > max_chars {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldTooLong,
                     index,
                     field.as_str(),
-                    format!(
-                        "{} characters exceeds the {max_chars} limit",
-                        normalized.chars().count()
-                    ),
+                    format!("{actual} characters exceeds the {max_chars} limit"),
                 ));
                 return None;
             }
@@ -108,15 +106,13 @@ pub(super) fn optional_text(
         }
         Some(Value::String(value)) => {
             let normalized = collapse_whitespace(value);
-            if normalized.chars().count() > max_chars {
+            let actual = normalized.chars().count();
+            if actual > max_chars {
                 issues.push(ValidationIssue::field(
                     IssueCode::ResearchFieldTooLong,
                     index,
                     field.as_str(),
-                    format!(
-                        "{} characters exceeds the {max_chars} limit",
-                        normalized.chars().count()
-                    ),
+                    format!("{actual} characters exceeds the {max_chars} limit"),
                 ));
                 return None;
             }
