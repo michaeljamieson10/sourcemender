@@ -80,8 +80,9 @@ checks over the stored artifacts:
 - persisted evidence passes privacy checks.
 
 Even that pre-verification claim is fail-closed: it requires a changed payload,
-an approval made during the run, and an accepted-or-later lifecycle state under
-the current receipt schema.
+a nonempty named diagnosis, an approval made during the run, a nonempty clean
+result, and an accepted-or-later lifecycle state under the current receipt
+schema.
 
 Missing, unreadable, changed, or inconsistent claimed evidence fails the
 verification. A report itself only passes when it retains the current schema

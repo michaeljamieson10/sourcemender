@@ -365,29 +365,36 @@ impl RunReceipt {
             && self.started_at <= self.completed_at
             && self.heal_rounds > 0
             && self.heal_rounds <= self.max_heal_rounds
-            && self
-                .initial_validation
-                .as_ref()
-                .is_some_and(|validation| !validation.status.passed())
             && self.heal_request_fingerprint.is_some()
-            && self.approval.as_ref().is_some_and(|approval| {
-                matches!(approval.decision, ApprovalDecision::Approve)
-                    && self.heal_proposal_fingerprint == Some(approval.proposal_fingerprint)
-                    && approval.decided_at >= self.started_at
-                    && approval.decided_at <= self.completed_at
+            && self.has_consistent_approval()
+            && self.validation_chain_proves_recovery()
+    }
+
+    /// Whether the recorded approval belongs to this run and exact proposal.
+    fn has_consistent_approval(&self) -> bool {
+        self.approval.as_ref().is_some_and(|approval| {
+            matches!(approval.decision, ApprovalDecision::Approve)
+                && self.heal_proposal_fingerprint == Some(approval.proposal_fingerprint)
+                && approval.decided_at >= self.started_at
+                && approval.decided_at <= self.completed_at
+        })
+    }
+
+    /// Whether the compact before/after summaries describe a real recovery.
+    fn validation_chain_proves_recovery(&self) -> bool {
+        self.initial_validation
+            .as_ref()
+            .zip(self.final_validation.as_ref())
+            .is_some_and(|(initial, final_validation)| {
+                !initial.status.passed()
+                    && !initial.issue_codes.is_empty()
+                    && final_validation.status.passed()
+                    && final_validation.record_count > 0
+                    && final_validation.issue_codes.is_empty()
+                    && final_validation.failing_fields.is_empty()
+                    && initial.payload_fingerprint != final_validation.payload_fingerprint
+                    && self.schema_remained_stable()
             })
-            && self
-                .final_validation
-                .as_ref()
-                .is_some_and(|validation| validation.status.passed())
-            && self
-                .initial_validation
-                .as_ref()
-                .zip(self.final_validation.as_ref())
-                .is_some_and(|(initial, final_validation)| {
-                    initial.payload_fingerprint != final_validation.payload_fingerprint
-                })
-            && self.schema_remained_stable()
     }
 
     /// Whether the repaired output kept the same contract as the failed one.
@@ -578,6 +585,43 @@ mod tests {
         let mut never_failed = receipt.clone();
         never_failed.initial_validation.as_mut().unwrap().status = ValidationStatus::Passed;
         assert!(!never_failed.proves_live_self_heal());
+
+        // A bare failed label is not a diagnosis that could drive a repair.
+        let mut unnamed_failure = receipt.clone();
+        unnamed_failure
+            .initial_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .clear();
+        assert!(!unnamed_failure.proves_live_self_heal());
+
+        // A passing summary cannot retain contradictory failure residue.
+        let mut passing_with_issues = receipt.clone();
+        passing_with_issues
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .push(IssueCode::ResearchNotJson);
+        assert!(!passing_with_issues.proves_live_self_heal());
+
+        let mut passing_with_failing_fields = receipt.clone();
+        passing_with_failing_fields
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .failing_fields
+            .push("hardware_prize".to_owned());
+        assert!(!passing_with_failing_fields.proves_live_self_heal());
+
+        let mut passing_without_records = receipt.clone();
+        passing_without_records
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .record_count = 0;
+        assert!(!passing_without_records.proves_live_self_heal());
 
         // A complete content-identity chain is required.
         let mut missing_request = receipt.clone();
