@@ -36,6 +36,11 @@ pub use report::{VerificationReport, VERIFICATION_SCHEMA_VERSION};
 /// metadata is parsed to bind it to the admitted proposal.
 pub const MAX_VERIFICATION_METADATA_BYTES: usize = 4 * 1024 * 1024;
 
+const _: () = assert!(
+    crate::receipt::MAX_RECEIPT_BYTES <= MAX_VERIFICATION_METADATA_BYTES,
+    "receipt encoding must never exceed the verifier's admission ceiling"
+);
+
 /// The bytes a run left on disk. The caller reads files; this module stays pure.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RunEvidence<'a> {
