@@ -44,6 +44,10 @@ entries and titles, report cells, and evidence excerpts have separate
 field-level bounds. Those limits are domain controls rather than substitutes
 for the outer payload and process-output ceilings.
 
+The independent verifier applies the collector byte ceiling once to both the
+fingerprint and deterministic-replay obligations. Over-limit evidence produces
+two explicit failed checks without paying for a redundant hash or JSON replay.
+
 ## Cost of one validation
 
 For `n` records and `f` known fields, validation is approximately `O(n × f)`;

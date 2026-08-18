@@ -82,12 +82,9 @@ fn verify_collection(
         ];
     };
     let fingerprint = match payload {
-        Some(bytes) if bytes.len() > MAX_PAYLOAD_BYTES => VerificationCheck::failed(
-            spec.fingerprint_id,
-            "the stored collector payload exceeds the validation byte limit",
-            format!("at most {MAX_PAYLOAD_BYTES} bytes"),
-            format!("{} bytes", bytes.len()),
-        ),
+        Some(bytes) if bytes.len() > MAX_PAYLOAD_BYTES => {
+            oversized_payload(spec.fingerprint_id, bytes.len())
+        }
         Some(bytes) => {
             let actual = Fingerprint::sha256(bytes);
             if actual == summary.payload_fingerprint {
@@ -103,15 +100,30 @@ fn verify_collection(
         }
         None => missing_bytes(spec.fingerprint_id, false, true, spec.missing_detail),
     };
-    let determinism = determinism_check(
-        spec.determinism_id,
-        payload.unwrap_or_default(),
-        stored_validation,
-        summary,
-        contract,
-    );
+    let payload = payload.unwrap_or_default();
+    let determinism = if payload.len() > MAX_PAYLOAD_BYTES {
+        oversized_payload(spec.determinism_id, payload.len())
+    } else {
+        determinism_check(
+            spec.determinism_id,
+            payload,
+            stored_validation,
+            summary,
+            contract,
+        )
+    };
 
     [fingerprint, determinism]
+}
+
+/// Refuse an oversized payload consistently across both proof obligations.
+fn oversized_payload(id: CheckId, actual_bytes: usize) -> VerificationCheck {
+    VerificationCheck::failed(
+        id,
+        "the stored collector payload exceeds the validation byte limit",
+        format!("at most {MAX_PAYLOAD_BYTES} bytes"),
+        format!("{actual_bytes} bytes"),
+    )
 }
 
 /// Re-run the deterministic validator and compare against what was recorded.

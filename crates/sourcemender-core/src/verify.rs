@@ -1439,6 +1439,13 @@ mod tests {
             .expect("the initial payload proof obligation is registered");
         assert_eq!(collection_check.status, CheckStatus::Failed);
         assert!(collection_check.detail.contains("exceeds"));
+        let replay_check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::Validation1Determinism)
+            .expect("the initial replay proof obligation is registered");
+        assert_eq!(replay_check.status, CheckStatus::Failed);
+        assert!(replay_check.detail.contains("exceeds"));
 
         let mut document_evidence = evidence(&fixture);
         document_evidence.document = Some(&oversized);
