@@ -31,8 +31,10 @@ or printing the credential.
 
 Both metrics analyzers delegate candidate creation to the shared
 `evidence/preservation.py` boundary. `make evidence-test` exercises that policy
-only in temporary directories and proves existing authoritative, candidate, and
-provenance bytes cannot be replaced.
+only in temporary directories. Before writing a byte, the boundary requires
+every lineage input to exist inside this repository and hashes every file named
+in the provenance record. Exclusive creation then proves existing authoritative,
+candidate, and provenance bytes cannot be replaced.
 
 ## Primary evidence
 
