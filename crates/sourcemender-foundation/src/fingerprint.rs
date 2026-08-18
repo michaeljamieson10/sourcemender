@@ -40,6 +40,17 @@ impl FingerprintWriter {
         self.0.update(bytes.as_ref());
     }
 
+    /// Add a fingerprint's canonical lowercase hexadecimal spelling.
+    ///
+    /// Protocols that historically hash the displayed digest can retain those
+    /// exact bytes without materializing a 64-byte `String` first.
+    pub fn update_hex(&mut self, fingerprint: Fingerprint) {
+        for byte in fingerprint.0 {
+            self.update([HEX_DIGITS[usize::from(byte >> 4)]]);
+            self.update([HEX_DIGITS[usize::from(byte & 0x0f)]]);
+        }
+    }
+
     /// Finish the stream and return its exact digest.
     #[must_use]
     pub fn finish(self) -> Fingerprint {
@@ -305,6 +316,15 @@ mod tests {
         writer.write_all(b"stream").unwrap();
 
         assert_eq!(writer.finish(), Fingerprint::sha256(b"canonical stream"));
+    }
+
+    #[test]
+    fn writer_streams_the_canonical_fingerprint_hex_protocol() {
+        let fingerprint = Fingerprint::sha256(b"proposal response");
+        let mut writer = FingerprintWriter::new();
+        writer.update_hex(fingerprint);
+
+        assert_eq!(writer.finish(), Fingerprint::sha256(fingerprint.to_hex()));
     }
 
     #[test]

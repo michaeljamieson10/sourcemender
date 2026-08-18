@@ -1,7 +1,7 @@
 //! Bounded, content-bound repair proposal admitted from Bright Data.
 
 use serde::{Deserialize, Serialize};
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
 use crate::brightdata::CollectorId;
 use crate::text::is_canonical_single_line;
@@ -53,18 +53,15 @@ impl HealProposal {
     /// must not silently apply to a different one produced later.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
-        let request = self.request_fingerprint.to_hex();
-        let response = self.response_fingerprint.to_hex();
-        let parts: [&[u8]; 7] = [
-            self.collector_id.as_str().as_bytes(),
-            b"\n",
-            self.status.as_bytes(),
-            b"\n",
-            request.as_bytes(),
-            b"\n",
-            response.as_bytes(),
-        ];
-        Fingerprint::sha256_namespaced_parts("research-heal-proposal", parts)
+        let mut writer = FingerprintWriter::namespaced("research-heal-proposal");
+        writer.update(self.collector_id.as_str());
+        writer.update(b"\n");
+        writer.update(&self.status);
+        writer.update(b"\n");
+        writer.update_hex(self.request_fingerprint);
+        writer.update(b"\n");
+        writer.update_hex(self.response_fingerprint);
+        writer.finish()
     }
 }
 

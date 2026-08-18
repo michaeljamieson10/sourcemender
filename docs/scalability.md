@@ -248,7 +248,9 @@ measured once so the final joined string needs only one allocation.
 
 Canonical fingerprint display and Serde encoding write the 64 lowercase hex
 digits directly. Receipt and verifier JSON therefore do not allocate a
-stand-alone digest string for every fingerprint field they serialize.
+stand-alone digest string for every fingerprint field they serialize. Proposal
+identities stream the request and response digests in that exact historical hex
+protocol instead of materializing either label before hashing.
 Canonical fingerprint replay likewise parses the decoder's borrowed string
 directly into its fixed 32-byte value. Typed UTC timestamps and calendar dates
 use the same borrowed replay path, so their fixed values do not require a
