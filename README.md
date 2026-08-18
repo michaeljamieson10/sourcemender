@@ -13,7 +13,7 @@ evidence and replays the validator instead of trusting a receipt.
 ## Demo video
 
 Watch the 6:32 Bright Data demonstration,
-[SourceMender: The Scraper That Heals Itself](https://www.youtube.com/watch?v=AQOPufbPO80).
+[SourceMender: The Scraper That Heals Itself](https://www.youtube.com/watch?v=I7_fNpiN6uQ).
 The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
