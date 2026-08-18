@@ -16,6 +16,8 @@ Rust dependencies, the gate makes no project-service or model calls.
    `ScraperOperation`, `RunState`, and `CheckId`.
 3. Add a regression test at the boundary the change affects. Failure tests
    should assert the stable issue or verification code, not incidental prose.
+   Keep substantial unit suites in the feature's adjacent `tests.rs` so the
+   runtime module remains a direct reading path through the invariant.
 4. Run `make check`. Before a release or submission, run
    `make submission-check`; it adds release-mode tests, the exact minimum Rust
    version, dependency policy, and advisory checks. The MSRV gate uses the
