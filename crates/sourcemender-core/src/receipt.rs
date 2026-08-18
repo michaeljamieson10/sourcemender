@@ -10,8 +10,6 @@
 //! the encoded bytes before anything is written, and rejects a receipt that
 //! carries a private absolute path or credential-shaped text.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
 

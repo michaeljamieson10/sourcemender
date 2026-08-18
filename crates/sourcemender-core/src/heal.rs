@@ -6,8 +6,6 @@
 //! produces the same prompt — so the request has a stable fingerprint that an
 //! approval can be bound to.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 

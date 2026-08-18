@@ -11,8 +11,6 @@
 //! structured. Discovery informs a human choice; it never silently
 //! reconfigures a collector.
 
-#![deny(missing_docs)]
-
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};

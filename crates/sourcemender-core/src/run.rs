@@ -13,8 +13,6 @@
 //!    for, so a stale decision cannot be replayed against different collector
 //!    state.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 

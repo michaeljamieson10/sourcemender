@@ -8,8 +8,6 @@
 //! An LLM may rank, summarize, or explain records *after* this returns
 //! [`ValidationStatus::Passed`]. It may never decide whether extraction worked.
 
-#![deny(missing_docs)]
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};

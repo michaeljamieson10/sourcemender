@@ -13,8 +13,6 @@
 //! property rather than a sentence in a README — anyone can run it, and
 //! editing any evidence file makes a named check fail.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 

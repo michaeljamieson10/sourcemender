@@ -4,8 +4,6 @@
 //! is intentionally no raw-command variant: adding a capability means extending
 //! this enum and its security tests.
 
-#![deny(missing_docs)]
-
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};

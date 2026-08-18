@@ -6,8 +6,6 @@
 //! ordinary product event — and it is exactly the event that makes a previously
 //! healthy collector start failing, which is what `scraper heal` exists to fix.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 
 /// Every field the `sourcemender.research-opportunity.v1` schema can carry.

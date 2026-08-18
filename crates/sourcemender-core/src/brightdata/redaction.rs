@@ -4,8 +4,6 @@
 //! matching catches common tokens that arrived inside third-party output and
 //! were never present in the local environment.
 
-#![deny(missing_docs)]
-
 use super::API_KEY_ENV;
 
 /// Removes credential-shaped text from anything that will be persisted or shown.

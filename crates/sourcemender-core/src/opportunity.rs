@@ -6,8 +6,6 @@
 //! version itself. That separation is what lets the extraction contract change
 //! (triggering a heal) without the downstream shape ever moving.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 

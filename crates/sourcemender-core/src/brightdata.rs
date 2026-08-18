@@ -15,8 +15,6 @@
 //! transport (process group, finite deadline, output ceiling, no inherited
 //! stdin).
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]

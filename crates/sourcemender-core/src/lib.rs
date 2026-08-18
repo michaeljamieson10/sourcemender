@@ -10,6 +10,7 @@
         clippy::unwrap_used
     )
 )]
+#![deny(missing_docs)]
 //!
 //! This crate is deliberately pure: no subprocess, no network, no ambient
 //! clock. It owns the versioned record schema, the extraction contract, and the
@@ -35,6 +36,10 @@ mod heal;
 mod issue;
 mod opportunity;
 mod receipt;
+// Fable owns this presentation surface in a separate worktree. Keep the
+// exemption narrow so every other current and future public API is enforced at
+// the crate boundary without modifying its in-flight files.
+#[allow(missing_docs)]
 mod report;
 mod run;
 mod validate;

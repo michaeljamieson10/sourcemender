@@ -11,8 +11,6 @@
 //! produce candidates, Rust verifies" boundary intact all the way to the end of
 //! the pipeline.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 

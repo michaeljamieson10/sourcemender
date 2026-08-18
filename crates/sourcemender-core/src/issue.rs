@@ -4,8 +4,6 @@
 //! the demo progress view. They are part of the public contract: renaming one
 //! invalidates existing receipts, so treat them as append-only.
 
-#![deny(missing_docs)]
-
 use serde::{Deserialize, Serialize};
 
 /// A deterministic reason an extraction result was rejected.
