@@ -528,6 +528,46 @@ mod tests {
     }
 
     #[test]
+    fn every_duration_field_participates_in_incremental_updates() {
+        // Keep every field explicit. Adding a phase should fail this test at
+        // compile time until its merge behavior is consciously included.
+        let mut accumulated = RunDurations {
+            collect_ms: Some(1),
+            validate_ms: None,
+            heal_ms: Some(3),
+            approve_ms: None,
+            recollect_ms: Some(5),
+            analysis_ms: None,
+            narration_ms: Some(7),
+            render_ms: None,
+        };
+        accumulated.merge_from(&RunDurations {
+            collect_ms: None,
+            validate_ms: Some(2),
+            heal_ms: None,
+            approve_ms: Some(4),
+            recollect_ms: None,
+            analysis_ms: Some(6),
+            narration_ms: None,
+            render_ms: Some(8),
+        });
+
+        assert_eq!(
+            accumulated,
+            RunDurations {
+                collect_ms: Some(1),
+                validate_ms: Some(2),
+                heal_ms: Some(3),
+                approve_ms: Some(4),
+                recollect_ms: Some(5),
+                analysis_ms: Some(6),
+                narration_ms: Some(7),
+                render_ms: Some(8),
+            }
+        );
+    }
+
+    #[test]
     fn the_narrative_tells_the_before_failure_heal_success_story() {
         let lines = healed_receipt().narrative();
         let joined = lines.join("\n");
