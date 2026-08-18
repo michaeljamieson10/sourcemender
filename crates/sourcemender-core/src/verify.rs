@@ -24,6 +24,7 @@ mod document;
 mod repair;
 mod report;
 
+use check::CHECK_COUNT;
 pub use check::{CheckId, CheckStatus, VerificationCheck};
 use collection::{verify_initial, verify_repaired};
 use document::verify_document;
@@ -94,32 +95,58 @@ pub fn verify_run(
         return unreadable_receipt_report(now, "the receipt could not be parsed", "unreadable");
     };
 
-    let mut checks = Vec::with_capacity(CheckId::all().len());
-    checks.extend(verify_receipt(&receipt, evidence.receipt_bytes));
-    checks.extend(verify_initial(
-        evidence.collect_1,
-        evidence.validation_1,
-        receipt.initial_validation.as_ref(),
-        contract,
-    ));
-    checks.extend(verify_repair_chain(evidence, &receipt));
-    checks.push(verify_heal_round_budget(&receipt));
-    checks.extend(verify_repaired(
-        evidence.collect_2,
-        evidence.validation_2,
-        receipt.final_validation.as_ref(),
-        contract,
-    ));
-    checks.push(verify_schema_stability(&receipt));
-    checks.push(verify_document(evidence, &receipt, contract));
-
     VerificationReport {
         schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
         run_id: receipt.run_id.as_str().to_owned(),
         mode: receipt.mode,
-        checks,
+        checks: verify_checks(evidence, &receipt, contract).into(),
         verified_at: now,
     }
+}
+
+/// Build the complete readable-receipt proof in registry order.
+///
+/// The fixed-size return type is deliberate: adding a registered obligation
+/// or accidentally omitting a row makes this function fail to compile. The
+/// diagnostic-only unreadable-receipt path remains intentionally partial and
+/// can never pass [`VerificationReport::passed`].
+fn verify_checks(
+    evidence: &RunEvidence<'_>,
+    receipt: &RunReceipt,
+    contract: &ExtractionContract,
+) -> [VerificationCheck; CHECK_COUNT] {
+    let [receipt_schema, receipt_privacy] = verify_receipt(receipt, evidence.receipt_bytes);
+    let [collect_1_fingerprint, validation_1_determinism] = verify_initial(
+        evidence.collect_1,
+        evidence.validation_1,
+        receipt.initial_validation.as_ref(),
+        contract,
+    );
+    let [heal_request_fingerprint, heal_response_fingerprint, heal_proposal_fingerprint, heal_proposal_answers_request, approval_binding] =
+        verify_repair_chain(evidence, receipt);
+    let [collect_2_fingerprint, validation_2_determinism] = verify_repaired(
+        evidence.collect_2,
+        evidence.validation_2,
+        receipt.final_validation.as_ref(),
+        contract,
+    );
+
+    [
+        receipt_schema,
+        receipt_privacy,
+        collect_1_fingerprint,
+        validation_1_determinism,
+        heal_request_fingerprint,
+        heal_response_fingerprint,
+        heal_proposal_fingerprint,
+        heal_proposal_answers_request,
+        approval_binding,
+        verify_heal_round_budget(receipt),
+        collect_2_fingerprint,
+        validation_2_determinism,
+        verify_schema_stability(receipt),
+        verify_document(evidence, receipt, contract),
+    ]
 }
 
 fn unreadable_receipt_report(

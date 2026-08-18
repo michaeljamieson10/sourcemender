@@ -72,7 +72,7 @@ macro_rules! check_spec {
 
 // `DocumentFingerprint` intentionally remains the final proof obligation. Its
 // discriminant makes an omitted registry row fail compilation.
-const CHECK_COUNT: usize = CheckId::DocumentFingerprint as usize + 1;
+pub(super) const CHECK_COUNT: usize = CheckId::DocumentFingerprint as usize + 1;
 const CHECK_SPECS: [CheckSpec; CHECK_COUNT] = [
     check_spec!(
         ReceiptSchema,

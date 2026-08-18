@@ -195,7 +195,8 @@ receipt
 is projected from the stable 14-row `CheckSpec` registry. Each row keeps the
 check identity, dotted diagnostic label, and plain-language title together;
 the persisted verification-v1 identity retains its existing `snake_case`
-spelling. The adjacent
+spelling. The readable-receipt path returns a fixed-size array tied to that
+registry count, so a partial normal verifier cannot compile. The adjacent
 [`verify/check/persistence.rs`](../crates/sourcemender-core/src/verify/check/persistence.rs)
 owns bounded hostile-input admission for the rows stored under those identities.
 Its declaration-order alignment is checked at compile time, as are the field,
