@@ -398,14 +398,12 @@ impl RunJournal {
         reviewed: Fingerprint,
         at: UtcTimestamp,
     ) -> Result<PendingApproval, RunError> {
-        let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
-        self.transition(
-            RunState::HealApproved,
+        self.record_decision(
+            reviewed,
             at,
+            RunState::HealApproved,
             "operator approved the proposed repair",
-            Some(proposal_fingerprint),
-        )?;
-        self.take_pending_after_decision()
+        )
     }
 
     /// Reject the pending repair. The collector is left unchanged.
@@ -420,13 +418,24 @@ impl RunJournal {
         reviewed: Fingerprint,
         at: UtcTimestamp,
     ) -> Result<PendingApproval, RunError> {
-        let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
-        self.transition(
-            RunState::HealRejected,
+        self.record_decision(
+            reviewed,
             at,
+            RunState::HealRejected,
             "operator rejected the proposed repair",
-            Some(proposal_fingerprint),
-        )?;
+        )
+    }
+
+    /// Bind either operator decision to the proposal before recording it.
+    fn record_decision(
+        &mut self,
+        reviewed: Fingerprint,
+        at: UtcTimestamp,
+        next: RunState,
+        detail: &'static str,
+    ) -> Result<PendingApproval, RunError> {
+        let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
+        self.transition(next, at, detail, Some(proposal_fingerprint))?;
         self.take_pending_after_decision()
     }
 
