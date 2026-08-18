@@ -19,8 +19,17 @@ confidence-threshold = 0.8
 ignore = true
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "deny"
 wildcards = "deny"
+skip = [
+  # ICU's synstructure-based derives still require syn 2, while current
+  # serde/thiserror derive macros require syn 3. These major APIs cannot be
+  # unified by Cargo; neither version enters a runtime artifact.
+  { crate = "syn@2.0.119", reason = "transitive proc-macro split between ICU and current derives" },
+  # ring pins the older Windows bindings while ctrlc/rustix use the current
+  # series. Both are target-specific transitive bindings with disjoint owners.
+  { crate = "windows-sys@0.52.0", reason = "ring and current platform crates require incompatible binding versions" },
+]
 
 [sources]
 unknown-registry = "deny"

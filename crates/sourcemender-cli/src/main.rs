@@ -1,3 +1,8 @@
+//! Minimal process entry point for `SourceMender`'s effect-owning CLI.
+//!
+//! Domain decisions remain in the deterministic core; this binary admits
+//! operating-system arguments and delegates the selected workflow.
+
 mod policy;
 mod process;
 mod signal_cli;
@@ -8,13 +13,12 @@ use std::process::ExitCode;
 use serde_json::json;
 
 fn main() -> ExitCode {
-    let args = match env::args_os()
+    let Ok(args) = env::args_os()
         .skip(1)
-        .map(|value| value.into_string())
+        .map(std::ffi::OsString::into_string)
         .collect::<Result<Vec<_>, _>>()
-    {
-        Ok(args) => args,
-        Err(_) => return fail("SOURCEMENDER_USAGE", "arguments must be valid Unicode", 2),
+    else {
+        return fail("SOURCEMENDER_USAGE", "arguments must be valid Unicode", 2);
     };
 
     if args.is_empty() || matches!(args.first().map(String::as_str), Some("-h" | "--help")) {

@@ -1,4 +1,4 @@
-//! The one signed summary that binds a whole run together.
+//! The one content-bound summary that ties a whole run together.
 //!
 //! A receipt is what makes "Bright Data healed the scraper and the data came
 //! back clean" checkable rather than merely claimed. It records the identities
@@ -11,16 +11,42 @@
 //! carries a private absolute path or credential-shaped text.
 
 use serde::{Deserialize, Serialize};
-use sourcemender_foundation::{
-    contains_private_path, Fingerprint, ProjectRelativePath, UtcTimestamp,
-};
+use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
+
+mod claim;
+mod duration;
+mod error;
+mod narrative;
+mod persistence;
+mod privacy;
+mod shape;
+mod summary;
+
+pub use duration::RunDurations;
+pub use error::ReceiptError;
+pub(crate) use shape::RepairClaims;
+pub use summary::ValidationSummary;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
-use crate::issue::IssueCode;
 use crate::run::{RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS};
-use crate::validate::{ValidationReport, ValidationStatus};
+use crate::text::{is_lowercase_registry_key, strings_equal};
 
+/// Schema identifier written into each run receipt.
 pub const RECEIPT_SCHEMA_VERSION: &str = "sourcemender.research-receipt.v1";
+/// Absolute ceiling for one encoded receipt before it reaches disk.
+pub const MAX_RECEIPT_BYTES: usize = 4 * 1024 * 1024;
+/// Repair chains the v1 receipt can represent with complete artifact lineage.
+///
+/// The run journal can model a deliberately raised operating budget, but this
+/// receipt schema has one request/proposal/decision/result slot. A future
+/// multi-round receipt must version those singleton fields into a bounded
+/// ordered sequence before a larger value can become independently provable.
+pub const MAX_RECEIPT_HEAL_ROUNDS: u32 = 1;
+
+const _: () = assert!(
+    DEFAULT_MAX_HEAL_ROUNDS == MAX_RECEIPT_HEAL_ROUNDS,
+    "the default run budget must fit the current receipt proof shape"
+);
 
 /// Whether a run actually talked to Bright Data.
 ///
@@ -40,63 +66,81 @@ pub enum RunMode {
     Unknown,
 }
 
+/// One authoritative row for each execution mode's machine and human meaning.
+struct RunModeSpec {
+    mode: RunMode,
+    wire_name: &'static str,
+    banner: &'static str,
+}
+
+macro_rules! run_mode_spec {
+    ($mode:ident, $wire:literal => $banner:literal) => {
+        RunModeSpec {
+            mode: RunMode::$mode,
+            wire_name: $wire,
+            banner: $banner,
+        }
+    };
+}
+
+const RUN_MODE_COUNT: usize = RunMode::Unknown as usize + 1;
+const RUN_MODE_SPECS: [RunModeSpec; RUN_MODE_COUNT] = [
+    run_mode_spec!(Live, "live" => "LIVE — real Bright Data Scraper Studio"),
+    run_mode_spec!(Fixture, "fixture" => "FIXTURE — replayed offline, no Bright Data call"),
+    run_mode_spec!(Unknown, "unknown" => "UNKNOWN — the receipt does not say"),
+];
+
+const _: () = {
+    let mut index = 0;
+    while index < RUN_MODE_SPECS.len() {
+        assert!(RUN_MODE_SPECS[index].mode as usize == index);
+        assert!(is_lowercase_registry_key(RUN_MODE_SPECS[index].wire_name));
+        assert!(!RUN_MODE_SPECS[index].banner.is_empty());
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                RUN_MODE_SPECS[prior].wire_name,
+                RUN_MODE_SPECS[index].wire_name
+            ));
+            assert!(!strings_equal(
+                RUN_MODE_SPECS[prior].banner,
+                RUN_MODE_SPECS[index].banner
+            ));
+            prior += 1;
+        }
+        index += 1;
+    }
+};
+
 impl RunMode {
+    const fn spec(self) -> &'static RunModeSpec {
+        let spec = &RUN_MODE_SPECS[self as usize];
+        debug_assert!(spec.mode as usize == self as usize);
+        spec
+    }
+
+    /// Stable execution-mode spelling persisted in JSON output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Live => "live",
-            Self::Fixture => "fixture",
-            Self::Unknown => "unknown",
-        }
+        self.spec().wire_name
     }
 
     /// The banner shown in human output so the mode is never ambiguous.
     #[must_use]
     pub const fn banner(self) -> &'static str {
-        match self {
-            Self::Live => "LIVE — real Bright Data Scraper Studio",
-            Self::Fixture => "FIXTURE — replayed offline, no Bright Data call",
-            Self::Unknown => "UNKNOWN — the receipt does not say",
-        }
-    }
-}
-
-/// A compact, privacy-safe restatement of a validation verdict.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ValidationSummary {
-    pub status: ValidationStatus,
-    pub contract_id: String,
-    pub record_count: usize,
-    pub payload_fingerprint: Fingerprint,
-    /// Codes only. The detail text stays in the per-run validation file.
-    pub issue_codes: Vec<IssueCode>,
-    /// The fields a repair had to recover, when the failure was field-scoped.
-    pub failing_fields: Vec<String>,
-}
-
-impl ValidationSummary {
-    #[must_use]
-    pub fn from_report(report: &ValidationReport) -> Self {
-        Self {
-            status: report.status,
-            contract_id: report.contract_id.clone(),
-            record_count: report.record_count,
-            payload_fingerprint: report.payload_fingerprint,
-            issue_codes: report.codes(),
-            failing_fields: report
-                .failing_fields()
-                .into_iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        }
+        self.spec().banner
     }
 }
 
 /// Who decided what, against which proposal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ApprovalRecord {
+    /// Operator's explicit approve or reject decision.
     pub decision: ApprovalDecision,
+    /// Exact proposal identity presented for review.
     pub proposal_fingerprint: Fingerprint,
+    /// UTC time at which the decision was made.
     pub decided_at: UtcTimestamp,
     /// True when `--auto-approve-heal` was used instead of a human decision.
     ///
@@ -107,154 +151,132 @@ pub struct ApprovalRecord {
 
 /// Identity of the DGX-local analysis step.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnalysisIdentity {
+    /// Local model identifier reported by the analysis service.
+    #[serde(deserialize_with = "crate::analysis::deserialize_model")]
     pub model: String,
-    /// Immutable revision, so the analysis is reproducible.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Model revision reported by the local service, when supplied.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::analysis::deserialize_optional_model_revision"
+    )]
     pub model_revision: Option<String>,
+    /// SHA-256 identity of the exact prompt pair.
     pub request_fingerprint: Fingerprint,
+    /// SHA-256 identity of the exact model response bytes.
     pub response_fingerprint: Fingerprint,
+    /// Time spent waiting for local analysis capacity, when measured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue_ms: Option<u64>,
+    /// Time spent executing local analysis, when measured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub execute_ms: Option<u64>,
 }
 
 /// A produced file, referenced by a project-relative locator.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ArtifactRef {
     /// `narration`, `render`, `document`, ...
+    #[serde(deserialize_with = "persistence::deserialize_artifact_kind")]
     pub kind: String,
+    /// Portable locator relative to the project root.
+    #[serde(deserialize_with = "persistence::deserialize_artifact_path")]
     pub path: ProjectRelativePath,
+    /// Content identity when the producer recorded one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<Fingerprint>,
 }
 
-/// Measured wall-clock cost of each phase, for the reliability report.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RunDurations {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub collect_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub validate_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub heal_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub approve_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub recollect_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub analysis_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub narration_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub render_ms: Option<u64>,
-}
-
-impl RunDurations {
-    /// Fold in newly measured timings without erasing earlier ones.
-    ///
-    /// Each verb measures only its own stage, so a whole-run figure only exists
-    /// if the verbs accumulate. Replacing the struct wholesale is what made the
-    /// headline recovery time permanently blank: `approve` overwrote the
-    /// `heal_ms` that `heal` had just recorded.
-    pub fn merge_from(&mut self, other: &Self) {
-        let fields: [(&mut Option<u64>, Option<u64>); 8] = [
-            (&mut self.collect_ms, other.collect_ms),
-            (&mut self.validate_ms, other.validate_ms),
-            (&mut self.heal_ms, other.heal_ms),
-            (&mut self.approve_ms, other.approve_ms),
-            (&mut self.recollect_ms, other.recollect_ms),
-            (&mut self.analysis_ms, other.analysis_ms),
-            (&mut self.narration_ms, other.narration_ms),
-            (&mut self.render_ms, other.render_ms),
-        ];
-        for (slot, measured) in fields {
-            if let Some(value) = measured {
-                *slot = Some(value);
-            }
-        }
-    }
-
-    /// Time from the first rejection to a passing revalidation.
-    ///
-    /// This is the number the submission actually cares about: how long the
-    /// system took to notice it was broken and get itself working again.
-    #[must_use]
-    pub fn total_recovery_ms(&self) -> Option<u64> {
-        let heal = self.heal_ms?;
-        Some(
-            heal.saturating_add(self.approve_ms.unwrap_or(0))
-                .saturating_add(self.recollect_ms.unwrap_or(0))
-                .saturating_add(self.validate_ms.unwrap_or(0)),
-        )
-    }
-}
-
-/// Something in a receipt would have leaked.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum ReceiptError {
-    #[error("receipt would persist a private absolute path")]
-    PrivatePath,
-    #[error("receipt would persist credential-shaped text")]
-    SecretLeak,
-    #[error("receipt could not be encoded: {0}")]
-    Encoding(String),
-}
-
 /// The complete, privacy-safe evidence trail for one run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RunReceipt {
+    /// Version of the persisted receipt shape.
+    #[serde(deserialize_with = "crate::text::deserialize_schema_version")]
     pub schema_version: String,
+    /// Path-safe identity of the run.
     pub run_id: RunId,
+    /// Whether the run used live Scraper Studio or offline fixtures.
     pub mode: RunMode,
+    /// Last lifecycle state recorded by the run.
     pub final_state: RunState,
 
     // --- what produced it ---------------------------------------------
     /// Repository commit the run executed from.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_source_commit"
+    )]
     pub source_commit: Option<String>,
     /// Bright Data CLI version, exactly as reported.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_cli_version"
+    )]
     pub brightdata_cli_version: Option<String>,
+    /// How the Bright Data executable was resolved.
     pub brightdata_binary_source: BinarySource,
 
     // --- what it collected --------------------------------------------
+    /// Extraction contract applied throughout the run.
+    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     pub contract_id: String,
+    /// Custom collector used by the run, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collector_id: Option<CollectorId>,
+    /// SHA-256 identity of the full source URL.
     pub source_url_fingerprint: Fingerprint,
+    /// Recognizable host/path prefix with no query string.
+    #[serde(deserialize_with = "persistence::deserialize_source_origin")]
     pub source_origin: String,
 
     // --- the before/failure/heal/success sequence -----------------------
+    /// Deterministic verdict for the initial collection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub initial_validation: Option<ValidationSummary>,
+    /// Identity of the repair request derived from the rejection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal_request_fingerprint: Option<Fingerprint>,
+    /// Identity of the repair proposal returned for review.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal_proposal_fingerprint: Option<Fingerprint>,
+    /// Content-bound operator decision, when one occurred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<ApprovalRecord>,
+    /// Deterministic verdict for the repaired collection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub final_validation: Option<ValidationSummary>,
+    /// Number of repair requests issued during the run.
     pub heal_rounds: u32,
     /// The budget `heal_rounds` was allowed to spend.
     ///
     /// Recorded rather than assumed: a verifier that re-derives the budget from
-    /// the value it is checking cannot fail, which is no check at all. Older
-    /// receipts predate the field and fall back to the default.
+    /// the value it is checking cannot fail, which is no check at all. V1
+    /// receipts that omit the field fall back to the default.
     #[serde(default = "default_max_heal_rounds")]
     pub max_heal_rounds: u32,
 
     // --- what it produced ----------------------------------------------
+    /// Identity of the accepted canonical document, when produced.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub document_fingerprint: Option<Fingerprint>,
+    /// Local model provenance, when analysis completed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analysis: Option<AnalysisIdentity>,
+    /// Portable references to additional products of the run.
+    #[serde(deserialize_with = "persistence::deserialize_artifacts")]
     pub artifacts: Vec<ArtifactRef>,
 
+    /// Measured wall-clock costs by lifecycle phase.
     pub durations: RunDurations,
+    /// UTC time at which the run journal was created.
     pub started_at: UtcTimestamp,
+    /// UTC time of the final receipt update.
     pub completed_at: UtcTimestamp,
 }
 
@@ -265,8 +287,17 @@ const fn default_max_heal_rounds() -> u32 {
 
 impl RunReceipt {
     /// Seed a receipt from the journal, then fill in the produced identities.
+    ///
+    /// A fixture journal always produces a fixture receipt, even if a caller
+    /// supplies a less conservative mode by mistake. A live journal may still
+    /// be labelled fixture or unknown for conservative reporting.
     #[must_use]
     pub fn from_journal(journal: &RunJournal, mode: RunMode, binary_source: BinarySource) -> Self {
+        let mode = if journal.fixture_mode {
+            RunMode::Fixture
+        } else {
+            mode
+        };
         Self {
             schema_version: RECEIPT_SCHEMA_VERSION.to_owned(),
             run_id: journal.run_id.clone(),
@@ -295,355 +326,50 @@ impl RunReceipt {
         }
     }
 
-    /// Whether this run is evidence of a genuine Bright Data self-heal.
-    ///
-    /// Requires all four: live mode, a real repair round, an approval, and a
-    /// final verdict that passed. Anything less is not the claim.
-    #[must_use]
-    pub fn proves_live_self_heal(&self) -> bool {
-        matches!(self.mode, RunMode::Live)
-            && self.heal_rounds > 0
-            && self
-                .approval
-                .as_ref()
-                .is_some_and(|approval| matches!(approval.decision, ApprovalDecision::Approve))
-            && self
-                .final_validation
-                .as_ref()
-                .is_some_and(|validation| validation.status.passed())
-    }
-
-    /// Whether the repaired output kept the same contract as the failed one.
-    ///
-    /// Schema stability is the promise that lets downstream stages stay
-    /// oblivious to the repair, so it is asserted rather than assumed.
-    #[must_use]
-    pub fn schema_remained_stable(&self) -> bool {
-        match (&self.initial_validation, &self.final_validation) {
-            (Some(initial), Some(final_validation)) => {
-                initial.contract_id == final_validation.contract_id
-            }
-            _ => false,
-        }
+    /// Explain the first contradiction in this receipt's top-level claims.
+    pub(crate) fn shape_problem(&self) -> Option<&'static str> {
+        shape::problem(self)
     }
 
     /// Encode, refusing to emit anything that would leak.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReceiptError::Encoding`] if JSON encoding fails,
+    /// [`ReceiptError::InvalidShape`] when the in-memory claims exceed their
+    /// bounds or would be refused on replay, or a privacy error if the encoded
+    /// receipt contains a secret-shaped token or private filesystem path.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
-        let bytes = serde_json::to_vec_pretty(self)
-            .map_err(|error| ReceiptError::Encoding(error.to_string()))?;
+        let bytes = persistence::encode_pretty(self)?;
+        serde_json::from_slice::<Self>(&bytes)
+            .map_err(|error| ReceiptError::InvalidShape(error.to_string()))?;
         Self::verify_privacy(&bytes)?;
+        if let Some(problem) = self.shape_problem() {
+            return Err(ReceiptError::InvalidShape(problem.to_owned()));
+        }
         Ok(bytes)
     }
 
     /// Reject encoded receipt bytes that carry private or credential-shaped text.
     ///
-    /// Runs over the *encoded* form rather than the struct so a field added
-    /// later is covered automatically instead of needing a new check.
+    /// Scans both raw bytes and decoded JSON strings/keys so escaped spellings
+    /// cannot hide a leak. Inspecting the complete encoded form rather than a
+    /// field list also covers fields added later without needing a new check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReceiptError`] identifying the first prohibited secret shape
+    /// or private path found in `bytes`.
     pub fn verify_privacy(bytes: &[u8]) -> Result<(), ReceiptError> {
-        let text = String::from_utf8_lossy(bytes);
-        if contains_private_path(&text) {
-            return Err(ReceiptError::PrivatePath);
-        }
-        // The shared list, plus the one shape that is a header rather than a
-        // token prefix.
-        for prefix in crate::brightdata::SECRET_TOKEN_PREFIXES
-            .iter()
-            .copied()
-            .chain(std::iter::once("Bearer "))
-        {
-            let mut from = 0;
-            while let Some(offset) = text[from..].find(prefix) {
-                let start = from + offset;
-                if !sourcemender_foundation::secret_prefix_is_inside_url(&text, start) {
-                    return Err(ReceiptError::SecretLeak);
-                }
-                from = start + prefix.len();
-            }
-        }
-        Ok(())
+        privacy::verify(bytes)
     }
 
     /// The human-facing before/failure/heal/success summary for the demo.
     #[must_use]
     pub fn narrative(&self) -> Vec<String> {
-        let mut lines = vec![format!("Mode: {}", self.mode.banner())];
-        if let Some(version) = &self.brightdata_cli_version {
-            lines.push(format!(
-                "Bright Data CLI {version} ({})",
-                self.brightdata_binary_source.as_str()
-            ));
-        }
-        if let Some(collector) = &self.collector_id {
-            lines.push(format!("Collector {}", collector.as_str()));
-        }
-        lines.push(format!("Source {}", self.source_origin));
-        if let Some(initial) = &self.initial_validation {
-            if initial.status.passed() {
-                lines.push(format!(
-                    "First run passed with {} record(s)",
-                    initial.record_count
-                ));
-            } else {
-                lines.push(format!(
-                    "First run REJECTED: {}",
-                    if initial.failing_fields.is_empty() {
-                        initial.issue_codes.first().map_or_else(
-                            || "unusable output".to_owned(),
-                            |code| code.summary().to_owned(),
-                        )
-                    } else {
-                        format!("missing {}", initial.failing_fields.join(", "))
-                    }
-                ));
-            }
-        }
-        if self.heal_rounds > 0 {
-            lines.push(format!(
-                "Self-healing requested ({} round(s))",
-                self.heal_rounds
-            ));
-        }
-        if let Some(approval) = &self.approval {
-            lines.push(format!(
-                "Repair {} at {}{}",
-                match approval.decision {
-                    ApprovalDecision::Approve => "APPROVED",
-                    ApprovalDecision::Reject => "REJECTED",
-                },
-                approval.decided_at,
-                if approval.auto_approved {
-                    " (auto-approved, unattended)"
-                } else {
-                    ""
-                }
-            ));
-        }
-        if let Some(final_validation) = &self.final_validation {
-            lines.push(format!(
-                "Repaired run {} with {} record(s) against the same contract `{}`",
-                if final_validation.status.passed() {
-                    "PASSED"
-                } else {
-                    "still failed"
-                },
-                final_validation.record_count,
-                final_validation.contract_id
-            ));
-        }
-        if let Some(recovery) = self.durations.total_recovery_ms() {
-            lines.push(format!(
-                "Total recovery time {:.1}s",
-                recovery as f64 / 1000.0
-            ));
-        }
-        lines
+        narrative::lines(self)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::contract::ExtractionContract;
-    use crate::opportunity::SourceUrl;
-    use crate::validate::validate_payload;
-    use serde_json::json;
-
-    fn at(value: &str) -> UtcTimestamp {
-        UtcTimestamp::parse(value).unwrap()
-    }
-
-    fn url() -> SourceUrl {
-        SourceUrl::parse("https://www.wemakedevs.org/hackathons/scrape-verse").unwrap()
-    }
-
-    fn journal() -> RunJournal {
-        RunJournal::new(
-            RunId::parse("run-20260817-0001").unwrap(),
-            "opportunity-hardware-grade",
-            &url(),
-            false,
-            at("2026-08-17T12:00:00Z"),
-        )
-    }
-
-    fn failed_summary() -> ValidationSummary {
-        let payload = serde_json::to_vec(&json!([{
-            "title": "Into the Scrape-Verse",
-            "organizer": "WeMakeDevs",
-            "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
-            "extracted_at": "2026-08-17T11:59:00Z"
-        }]))
-        .unwrap();
-        let report = validate_payload(
-            &payload,
-            &ExtractionContract::hardware_grade(),
-            at("2026-08-17T12:00:00Z"),
-        )
-        .report;
-        ValidationSummary::from_report(&report)
-    }
-
-    fn passed_summary() -> ValidationSummary {
-        ValidationSummary {
-            status: ValidationStatus::Passed,
-            contract_id: "opportunity-hardware-grade".to_owned(),
-            record_count: 3,
-            payload_fingerprint: Fingerprint::sha256(b"repaired"),
-            issue_codes: Vec::new(),
-            failing_fields: Vec::new(),
-        }
-    }
-
-    fn healed_receipt() -> RunReceipt {
-        let mut receipt = RunReceipt::from_journal(&journal(), RunMode::Live, BinarySource::Npx);
-        receipt.brightdata_cli_version = Some("0.3.3".to_owned());
-        receipt.collector_id =
-            Some(crate::brightdata::CollectorId::parse("c_mpohus372o5tmid1jk").unwrap());
-        receipt.initial_validation = Some(failed_summary());
-        receipt.heal_request_fingerprint = Some(Fingerprint::sha256(b"request"));
-        receipt.heal_proposal_fingerprint = Some(Fingerprint::sha256(b"proposal"));
-        receipt.approval = Some(ApprovalRecord {
-            decision: ApprovalDecision::Approve,
-            proposal_fingerprint: Fingerprint::sha256(b"proposal"),
-            decided_at: at("2026-08-17T12:15:00Z"),
-            auto_approved: false,
-        });
-        receipt.final_validation = Some(passed_summary());
-        receipt.heal_rounds = 1;
-        receipt.durations = RunDurations {
-            collect_ms: Some(31_000),
-            validate_ms: Some(4),
-            heal_ms: Some(413_000),
-            approve_ms: Some(52_000),
-            recollect_ms: Some(29_000),
-            ..RunDurations::default()
-        };
-        receipt
-    }
-
-    #[test]
-    fn a_receipt_only_claims_a_live_heal_when_all_four_conditions_hold() {
-        let receipt = healed_receipt();
-        assert!(receipt.proves_live_self_heal());
-
-        // Fixture mode is never evidence of live sponsor functionality.
-        let mut fixture = receipt.clone();
-        fixture.mode = RunMode::Fixture;
-        assert!(!fixture.proves_live_self_heal());
-
-        // No repair happened.
-        let mut unhealed = receipt.clone();
-        unhealed.heal_rounds = 0;
-        assert!(!unhealed.proves_live_self_heal());
-
-        // Rejected repairs are not successes.
-        let mut rejected = receipt.clone();
-        rejected.approval.as_mut().unwrap().decision = ApprovalDecision::Reject;
-        assert!(!rejected.proves_live_self_heal());
-
-        // A repair that did not actually fix it is not a success either.
-        let mut still_broken = receipt.clone();
-        still_broken.final_validation.as_mut().unwrap().status = ValidationStatus::Failed;
-        assert!(!still_broken.proves_live_self_heal());
-    }
-
-    #[test]
-    fn schema_stability_across_the_repair_is_asserted_not_assumed() {
-        let receipt = healed_receipt();
-        assert!(receipt.schema_remained_stable());
-
-        let mut drifted = receipt;
-        drifted.final_validation.as_mut().unwrap().contract_id = "something-else".to_owned();
-        assert!(!drifted.schema_remained_stable());
-    }
-
-    #[test]
-    fn a_receipt_refuses_to_encode_a_private_path() {
-        let mut receipt = healed_receipt();
-        receipt.source_origin = "/home/operator/projects/secret".to_owned();
-        assert_eq!(
-            receipt.to_canonical_json().unwrap_err(),
-            ReceiptError::PrivatePath
-        );
-    }
-
-    #[test]
-    fn a_receipt_refuses_to_encode_credential_shaped_text() {
-        let mut receipt = healed_receipt();
-        receipt.brightdata_cli_version = Some(format!("0.3.3 {}{}", "sk-live", "A".repeat(16)));
-        assert_eq!(
-            receipt.to_canonical_json().unwrap_err(),
-            ReceiptError::SecretLeak
-        );
-    }
-
-    #[test]
-    fn an_ordinary_receipt_encodes_and_round_trips() {
-        let receipt = healed_receipt();
-        let bytes = receipt.to_canonical_json().unwrap();
-        let decoded: RunReceipt = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(decoded, receipt);
-        assert_eq!(decoded.schema_version, RECEIPT_SCHEMA_VERSION);
-    }
-
-    #[test]
-    fn encoding_is_deterministic_for_the_same_run() {
-        let receipt = healed_receipt();
-        assert_eq!(
-            receipt.to_canonical_json().unwrap(),
-            receipt.to_canonical_json().unwrap()
-        );
-    }
-
-    #[test]
-    fn the_receipt_never_contains_the_full_source_url() {
-        let bytes = healed_receipt().to_canonical_json().unwrap();
-        let text = String::from_utf8(bytes).unwrap();
-        assert!(!text.contains("https://www.wemakedevs.org/hackathons/scrape-verse"));
-        assert!(text.contains("wemakedevs.org/hackathons"));
-    }
-
-    #[test]
-    fn total_recovery_time_sums_the_repair_phases() {
-        let receipt = healed_receipt();
-        // heal + approve + recollect + validate
-        assert_eq!(
-            receipt.durations.total_recovery_ms(),
-            Some(413_000 + 52_000 + 29_000 + 4)
-        );
-        // A run that never healed has no recovery time to report.
-        assert_eq!(RunDurations::default().total_recovery_ms(), None);
-    }
-
-    #[test]
-    fn the_narrative_tells_the_before_failure_heal_success_story() {
-        let lines = healed_receipt().narrative();
-        let joined = lines.join("\n");
-        assert!(joined.contains("LIVE"));
-        assert!(joined.contains("REJECTED"));
-        assert!(joined.contains("hardware_prize"));
-        assert!(joined.contains("Self-healing requested"));
-        assert!(joined.contains("APPROVED"));
-        assert!(joined.contains("PASSED"));
-        assert!(joined.contains("Total recovery time"));
-    }
-
-    #[test]
-    fn an_auto_approved_repair_says_so_out_loud() {
-        let mut receipt = healed_receipt();
-        receipt.approval.as_mut().unwrap().auto_approved = true;
-        assert!(receipt
-            .narrative()
-            .join("\n")
-            .contains("auto-approved, unattended"));
-    }
-
-    #[test]
-    fn fixture_mode_is_labelled_unmistakably() {
-        let mut receipt = healed_receipt();
-        receipt.mode = RunMode::Fixture;
-        assert!(receipt.narrative()[0].contains("FIXTURE"));
-        assert!(receipt.narrative()[0].contains("no Bright Data call"));
-    }
-}
+mod tests;

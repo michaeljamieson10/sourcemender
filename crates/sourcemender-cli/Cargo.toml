@@ -3,8 +3,13 @@ name = "sourcemender-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
 publish = false
-description = "Public SourceMender command-line interface"
+description = "Bounded Bright Data orchestration and evidence CLI for SourceMender"
+
+[lints]
+workspace = true
 
 [[bin]]
 name = "sourcemender"

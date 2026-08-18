@@ -1,203 +1,81 @@
-//! SourceMender's stable validation issue codes.
+//! `SourceMender`'s stable validation issue codes.
 //!
 //! Every code is a fixed string that appears in receipts, `--json` output, and
 //! the demo progress view. They are part of the public contract: renaming one
 //! invalidates existing receipts, so treat them as append-only.
 
 use serde::{Deserialize, Serialize};
+use sourcemender_foundation::contains_private_path;
 
-/// A deterministic reason an extraction result was rejected.
-///
-/// The variants are exhaustive on purpose. A validator that cannot name why it
-/// rejected a payload is not a gate, it is an opinion.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum IssueCode {
-    /// The worker returned nothing at all.
-    ResearchEmptyResult,
-    /// The payload is not valid JSON.
-    ResearchNotJson,
-    /// The payload is an HTML document rather than structured data.
-    ResearchHtmlResponse,
-    /// The payload looks like a CAPTCHA, login wall, or access-denied page.
-    ResearchBlockedPage,
-    /// The payload is not a usable collector result — a wrong shape, or
-    /// one too large to parse at all.
-    ResearchUnexpectedShape,
-    /// A persisted document is missing its `schema_version`.
-    ResearchSchemaVersionMissing,
-    /// A persisted document declares a `schema_version` this build cannot read.
-    ResearchSchemaVersionInvalid,
-    /// A field required by the configured extraction contract is absent or null.
-    ResearchFieldMissing,
-    /// A required field is present but blank.
-    ResearchFieldEmpty,
-    /// A field is present but has the wrong JSON type.
-    ResearchFieldType,
-    /// A bounded field exceeds its maximum length.
-    ResearchFieldTooLong,
-    /// A URL field is not a well-formed absolute URL.
-    ResearchUrlMalformed,
-    /// A URL field uses a scheme outside the allowlist.
-    ResearchUrlSchemeDisallowed,
-    /// A date or timestamp field could not be parsed.
-    ResearchDateMalformed,
-    /// Dates are individually valid but their ordering is impossible.
-    ResearchDateOrderImpossible,
-    /// A record carries no source attribution.
-    ResearchSourceEvidenceMissing,
-    /// The record claims a hardware prize but never describes the hardware.
-    ResearchHardwarePrizeUndescribed,
-    /// A numeric prize value is negative, non-numeric, or implausibly large.
-    ResearchPrizeValueInvalid,
-    /// Team bounds are inverted, zero, or implausibly large.
-    ResearchTeamSizeInvalid,
-    /// Two records describe the same opportunity.
-    ResearchDuplicateRecord,
-    /// The result set is smaller than the contract's floor.
-    ResearchRecordCountCollapse,
-    /// The result set is larger than the contract's ceiling.
-    ResearchRecordCountExcess,
-    /// The extraction timestamp is older than the contract allows.
-    ResearchStaleExtraction,
-    /// A record carries fields the contract does not know about.
-    ResearchSchemaDrift,
-    /// The payload contains something shaped like a credential.
-    ResearchSecretLeak,
-    /// The payload contains a private absolute filesystem path.
-    ResearchPrivatePath,
-}
+use crate::brightdata::{secret_prefix_outside_url, REDACTION_PLACEHOLDER};
+use crate::text::{bounded_single_line, is_canonical_single_line};
 
-impl IssueCode {
-    /// The stable wire spelling used in receipts and JSON output.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ResearchEmptyResult => "RESEARCH_EMPTY_RESULT",
-            Self::ResearchNotJson => "RESEARCH_NOT_JSON",
-            Self::ResearchHtmlResponse => "RESEARCH_HTML_RESPONSE",
-            Self::ResearchBlockedPage => "RESEARCH_BLOCKED_PAGE",
-            Self::ResearchUnexpectedShape => "RESEARCH_UNEXPECTED_SHAPE",
-            Self::ResearchSchemaVersionMissing => "RESEARCH_SCHEMA_VERSION_MISSING",
-            Self::ResearchSchemaVersionInvalid => "RESEARCH_SCHEMA_VERSION_INVALID",
-            Self::ResearchFieldMissing => "RESEARCH_FIELD_MISSING",
-            Self::ResearchFieldEmpty => "RESEARCH_FIELD_EMPTY",
-            Self::ResearchFieldType => "RESEARCH_FIELD_TYPE",
-            Self::ResearchFieldTooLong => "RESEARCH_FIELD_TOO_LONG",
-            Self::ResearchUrlMalformed => "RESEARCH_URL_MALFORMED",
-            Self::ResearchUrlSchemeDisallowed => "RESEARCH_URL_SCHEME_DISALLOWED",
-            Self::ResearchDateMalformed => "RESEARCH_DATE_MALFORMED",
-            Self::ResearchDateOrderImpossible => "RESEARCH_DATE_ORDER_IMPOSSIBLE",
-            Self::ResearchSourceEvidenceMissing => "RESEARCH_SOURCE_EVIDENCE_MISSING",
-            Self::ResearchHardwarePrizeUndescribed => "RESEARCH_HARDWARE_PRIZE_UNDESCRIBED",
-            Self::ResearchPrizeValueInvalid => "RESEARCH_PRIZE_VALUE_INVALID",
-            Self::ResearchTeamSizeInvalid => "RESEARCH_TEAM_SIZE_INVALID",
-            Self::ResearchDuplicateRecord => "RESEARCH_DUPLICATE_RECORD",
-            Self::ResearchRecordCountCollapse => "RESEARCH_RECORD_COUNT_COLLAPSE",
-            Self::ResearchRecordCountExcess => "RESEARCH_RECORD_COUNT_EXCESS",
-            Self::ResearchStaleExtraction => "RESEARCH_STALE_EXTRACTION",
-            Self::ResearchSchemaDrift => "RESEARCH_SCHEMA_DRIFT",
-            Self::ResearchSecretLeak => "RESEARCH_SECRET_LEAK",
-            Self::ResearchPrivatePath => "RESEARCH_PRIVATE_PATH",
-        }
-    }
+mod code;
+mod persistence;
 
-    /// A short operator-facing sentence for the demo progress view.
-    ///
-    /// The demo has to be understandable without reading logs, so every code
-    /// carries plain language alongside its stable identifier.
-    #[must_use]
-    pub const fn summary(self) -> &'static str {
-        match self {
-            Self::ResearchEmptyResult => "the scraper returned no data",
-            Self::ResearchNotJson => "the scraper returned something that is not JSON",
-            Self::ResearchHtmlResponse => "the scraper returned a web page instead of data",
-            Self::ResearchBlockedPage => "the scraper was served a block or login page",
-            Self::ResearchUnexpectedShape => "the result is not a usable record or list of records",
-            Self::ResearchSchemaVersionMissing => "the document has no schema version",
-            Self::ResearchSchemaVersionInvalid => "the document uses an unreadable schema version",
-            Self::ResearchFieldMissing => "a required field is missing",
-            Self::ResearchFieldEmpty => "a required field is blank",
-            Self::ResearchFieldType => "a field has the wrong type",
-            Self::ResearchFieldTooLong => "a field is longer than the contract allows",
-            Self::ResearchUrlMalformed => "a URL is malformed",
-            Self::ResearchUrlSchemeDisallowed => "a URL uses a disallowed scheme",
-            Self::ResearchDateMalformed => "a date could not be parsed",
-            Self::ResearchDateOrderImpossible => "the dates are in an impossible order",
-            Self::ResearchSourceEvidenceMissing => "the record cites no source",
-            Self::ResearchHardwarePrizeUndescribed => {
-                "the record claims a hardware prize but never names the hardware"
-            }
-            Self::ResearchPrizeValueInvalid => "the prize value is not a plausible amount",
-            Self::ResearchTeamSizeInvalid => "the team size range is impossible",
-            Self::ResearchDuplicateRecord => "two records describe the same opportunity",
-            Self::ResearchRecordCountCollapse => {
-                "the scraper returned far fewer records than expected"
-            }
-            Self::ResearchRecordCountExcess => {
-                "the scraper returned more records than the contract allows"
-            }
-            Self::ResearchStaleExtraction => "the extraction timestamp is too old to trust",
-            Self::ResearchSchemaDrift => "the record carries fields the contract does not know",
-            Self::ResearchSecretLeak => "the payload contains something shaped like a credential",
-            Self::ResearchPrivatePath => "the payload contains a private filesystem path",
-        }
-    }
-}
-
-impl std::fmt::Display for IssueCode {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(self.as_str())
-    }
-}
+pub use code::IssueCode;
+pub(crate) use persistence::{deserialize_diagnosis_codes, deserialize_issue_codes};
 
 /// One deterministic reason a payload failed, with enough context to act on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ValidationIssue {
+    /// Stable machine-readable reason for the rejection.
     pub code: IssueCode,
     /// Index of the offending record, when the issue is record-scoped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub record_index: Option<usize>,
     /// The offending field name, when the issue is field-scoped.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_issue_field"
+    )]
     pub field: Option<String>,
-    /// Redacted, bounded human detail. Never contains payload secrets.
+    /// Bounded, single-line human detail.
+    ///
+    /// Recognized credential shapes and private filesystem paths are redacted
+    /// before the text can enter a persisted report.
+    #[serde(deserialize_with = "deserialize_issue_detail")]
     pub detail: String,
 }
 
 impl ValidationIssue {
+    /// Create a payload-level issue with bounded operator detail.
     #[must_use]
-    pub fn new(code: IssueCode, detail: impl Into<String>) -> Self {
+    pub fn new(code: IssueCode, detail: impl AsRef<str>) -> Self {
         Self {
             code,
             record_index: None,
             field: None,
-            detail: bounded_detail(detail.into()),
+            detail: bounded_detail(detail.as_ref()),
         }
     }
 
+    /// Create an issue scoped to one field of one record.
     #[must_use]
     pub fn field(
         code: IssueCode,
         record_index: usize,
-        field: impl Into<String>,
-        detail: impl Into<String>,
+        field: impl AsRef<str>,
+        detail: impl AsRef<str>,
     ) -> Self {
         Self {
             code,
             record_index: Some(record_index),
-            field: Some(field.into()),
-            detail: bounded_detail(detail.into()),
+            field: Some(bounded_field(field.as_ref())),
+            detail: bounded_detail(detail.as_ref()),
         }
     }
 
+    /// Create an issue scoped to one record but no particular field.
     #[must_use]
-    pub fn record(code: IssueCode, record_index: usize, detail: impl Into<String>) -> Self {
+    pub fn record(code: IssueCode, record_index: usize, detail: impl AsRef<str>) -> Self {
         Self {
             code,
             record_index: Some(record_index),
             field: None,
-            detail: bounded_detail(detail.into()),
+            detail: bounded_detail(detail.as_ref()),
         }
     }
 
@@ -224,90 +102,59 @@ impl ValidationIssue {
 }
 
 const MAX_DETAIL_CHARS: usize = 240;
+const MAX_FIELD_CHARS: usize = 128;
 
-/// Bound the detail text so a hostile payload cannot inflate a receipt.
-fn bounded_detail(detail: String) -> String {
-    let collapsed = detail.split_whitespace().collect::<Vec<_>>().join(" ");
-    if collapsed.chars().count() <= MAX_DETAIL_CHARS {
-        return collapsed;
+/// Make diagnostic text safe and bounded before it can enter a report.
+///
+/// Validation details are usually fixed vocabulary, but envelope identifiers
+/// and unknown field names originate in hostile JSON. Keeping privacy handling
+/// here makes every constructor share the same persistence boundary.
+fn bounded_diagnostic(value: &str, max_chars: usize, fallback: &str) -> String {
+    if diagnostic_is_private(value) {
+        return REDACTION_PLACEHOLDER.to_owned();
     }
-    collapsed
-        .chars()
-        .take(MAX_DETAIL_CHARS.saturating_sub(1))
-        .chain(std::iter::once('…'))
-        .collect()
+    bounded_single_line(value, max_chars, fallback)
+}
+
+fn diagnostic_is_private(value: &str) -> bool {
+    contains_private_path(value) || secret_prefix_outside_url(value).is_some()
+}
+
+fn bounded_detail(detail: &str) -> String {
+    bounded_diagnostic(detail, MAX_DETAIL_CHARS, "(no diagnostic detail)")
+}
+
+fn bounded_field(field: &str) -> String {
+    bounded_diagnostic(field, MAX_FIELD_CHARS, "(unprintable field)")
+}
+
+fn deserialize_issue_field<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let field = Option::<String>::deserialize(deserializer)?;
+    if field.as_deref().is_some_and(|value| {
+        !is_canonical_single_line(value, MAX_FIELD_CHARS) || diagnostic_is_private(value)
+    }) {
+        return Err(D::Error::custom("validation issue field is not canonical"));
+    }
+    Ok(field)
+}
+
+fn deserialize_issue_detail<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let detail = String::deserialize(deserializer)?;
+    if !is_canonical_single_line(&detail, MAX_DETAIL_CHARS) || diagnostic_is_private(&detail) {
+        return Err(D::Error::custom("validation issue detail is not canonical"));
+    }
+    Ok(detail)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn codes_round_trip_through_their_stable_wire_spelling() {
-        let issue = ValidationIssue::field(
-            IssueCode::ResearchFieldMissing,
-            0,
-            "hardware_prize",
-            "required by contract",
-        );
-        let encoded = serde_json::to_value(&issue).unwrap();
-        assert_eq!(encoded["code"], "RESEARCH_FIELD_MISSING");
-        assert_eq!(encoded["field"], "hardware_prize");
-        let decoded: ValidationIssue = serde_json::from_value(encoded).unwrap();
-        assert_eq!(decoded, issue);
-    }
-
-    #[test]
-    fn detail_text_is_bounded_against_hostile_payloads() {
-        let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "x".repeat(10_000));
-        assert!(issue.detail.chars().count() <= MAX_DETAIL_CHARS);
-    }
-
-    #[test]
-    fn detail_text_collapses_whitespace_so_receipts_stay_single_line() {
-        let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "a\n\n  b\tc");
-        assert_eq!(issue.detail, "a b c");
-    }
-
-    #[test]
-    fn every_issue_describes_itself_in_plain_language() {
-        // The demo must be understandable without reading logs, so no code may
-        // ship with an empty summary.
-        for code in ALL_CODES {
-            assert!(!code.summary().is_empty(), "{code} has no summary");
-            assert!(
-                code.as_str().starts_with("RESEARCH_"),
-                "{code} is misprefixed"
-            );
-        }
-    }
-
-    const ALL_CODES: [IssueCode; 26] = [
-        IssueCode::ResearchEmptyResult,
-        IssueCode::ResearchNotJson,
-        IssueCode::ResearchHtmlResponse,
-        IssueCode::ResearchBlockedPage,
-        IssueCode::ResearchUnexpectedShape,
-        IssueCode::ResearchSchemaVersionMissing,
-        IssueCode::ResearchSchemaVersionInvalid,
-        IssueCode::ResearchFieldMissing,
-        IssueCode::ResearchFieldEmpty,
-        IssueCode::ResearchFieldType,
-        IssueCode::ResearchFieldTooLong,
-        IssueCode::ResearchUrlMalformed,
-        IssueCode::ResearchUrlSchemeDisallowed,
-        IssueCode::ResearchDateMalformed,
-        IssueCode::ResearchDateOrderImpossible,
-        IssueCode::ResearchSourceEvidenceMissing,
-        IssueCode::ResearchHardwarePrizeUndescribed,
-        IssueCode::ResearchPrizeValueInvalid,
-        IssueCode::ResearchTeamSizeInvalid,
-        IssueCode::ResearchDuplicateRecord,
-        IssueCode::ResearchRecordCountCollapse,
-        IssueCode::ResearchRecordCountExcess,
-        IssueCode::ResearchStaleExtraction,
-        IssueCode::ResearchSchemaDrift,
-        IssueCode::ResearchSecretLeak,
-        IssueCode::ResearchPrivatePath,
-    ];
-}
+mod tests;
