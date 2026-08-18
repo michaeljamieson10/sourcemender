@@ -153,7 +153,7 @@ class AnalyzerImportTests(unittest.TestCase):
         ]
 
         for index, analyzer in enumerate(analyzers):
-            namespace = runpy.run_path(analyzer, run_name=f"import_check_{index}")
+            namespace = runpy.run_path(str(analyzer), run_name=f"import_check_{index}")
             self.assertIs(namespace["write_json_candidate"], write_json_candidate)
 
 
