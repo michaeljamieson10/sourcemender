@@ -644,6 +644,24 @@ fn exhausted_analysis_cannot_drop_the_document_it_consumed() {
 }
 
 #[test]
+fn exhausted_document_cannot_drop_its_passing_validation() {
+    let mut fixture = fixture();
+    let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    receipt.final_state = RunState::Exhausted;
+    receipt.final_validation = None;
+    // Bypass the safe writer to model a receipt edited on disk.
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
+
+    let report = verify_run(&evidence(&fixture), &contract(), now());
+
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
+    assert!(!report.passed());
+}
+
+#[test]
 fn repair_round_counts_must_agree_with_the_claimed_evidence() {
     let mut zero_rounds = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&zero_rounds.receipt).unwrap();

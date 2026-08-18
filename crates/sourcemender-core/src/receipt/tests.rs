@@ -722,6 +722,14 @@ fn receipt_shape_admission_names_product_stage_contradictions() {
         &orphaned_analysis,
         "receipt records analysis without its accepted document identity",
     );
+
+    let mut unvalidated_document = healed_receipt();
+    unvalidated_document.final_state = RunState::Exhausted;
+    unvalidated_document.final_validation = None;
+    assert_shape_problem(
+        &unvalidated_document,
+        "receipt records a document without a passing validation frontier",
+    );
 }
 
 #[test]
@@ -774,7 +782,10 @@ fn receipt_shape_binds_lifecycle_progress_to_retained_evidence() {
     final_validation
         .issue_codes
         .push(IssueCode::ResearchFieldMissing);
-    assert_shape_problem(&accepted_failure, expected);
+    assert_shape_problem(
+        &accepted_failure,
+        "receipt records a document without a passing validation frontier",
+    );
 }
 
 #[test]
