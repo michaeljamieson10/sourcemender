@@ -219,6 +219,8 @@ const _: () = {
     let mut index = 0;
     while index < ISSUE_SPECS.len() {
         assert!(ISSUE_SPECS[index].code as usize == index);
+        assert!(!ISSUE_SPECS[index].wire_name.is_empty());
+        assert!(!ISSUE_SPECS[index].summary.is_empty());
         index += 1;
     }
 };

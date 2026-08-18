@@ -214,6 +214,7 @@ const _: () = {
     let mut index = 0;
     while index < OPERATION_SPECS.len() {
         assert!(OPERATION_SPECS[index].kind as usize == index);
+        assert!(!OPERATION_SPECS[index].label.is_empty());
         index += 1;
     }
 };

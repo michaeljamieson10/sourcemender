@@ -182,6 +182,11 @@ const _: () = {
     let mut index = 0;
     while index < FIELD_SPECS.len() {
         assert!(FIELD_SPECS[index].field as usize == index);
+        assert!(!FIELD_SPECS[index].wire_name.is_empty());
+        assert!(!FIELD_SPECS[index].description.is_empty());
+        if let Some(hint) = FIELD_SPECS[index].brief_hint {
+            assert!(!hint.is_empty());
+        }
         index += 1;
     }
 };

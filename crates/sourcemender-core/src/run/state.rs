@@ -140,6 +140,8 @@ const _: () = {
     let mut index = 0;
     while index < RUN_STATE_SPECS.len() {
         assert!(RUN_STATE_SPECS[index].state as usize == index);
+        assert!(!RUN_STATE_SPECS[index].wire_name.is_empty());
+        assert!(!RUN_STATE_SPECS[index].summary.is_empty());
         assert!(
             RUN_STATE_SPECS[index].required_products as usize
                 <= RUN_STATE_SPECS[index].permitted_products as usize

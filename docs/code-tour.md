@@ -195,8 +195,11 @@ spelling. The adjacent
 [`verify/check/persistence.rs`](../crates/sourcemender-core/src/verify/check/persistence.rs)
 owns bounded hostile-input admission for the rows stored under those identities.
 Its declaration-order alignment is checked at compile time, as are the field,
-diagnosis, and lifecycle registries; direct lookup cannot silently attach one
-row's explanation or policy to another identity.
+diagnosis, lifecycle, execution-mode, operation, and contract-profile
+registries. Those proofs also reject blank machine labels or human
+explanations, while contract profiles reject duplicate fields and impossible
+bounds; direct lookup cannot silently attach one row's explanation or policy
+to another identity.
 The first check admits the receipt only when its execution mode, run clock,
 document identity, analysis identity, and lifecycle state tell one coherent
 top-level story. Its compact validation summaries must also agree on status,

@@ -138,6 +138,8 @@ const _: () = {
     let mut index = 0;
     while index < CHECK_SPECS.len() {
         assert!(CHECK_SPECS[index].id as usize == index);
+        assert!(!CHECK_SPECS[index].proof_label.is_empty());
+        assert!(!CHECK_SPECS[index].title.is_empty());
         index += 1;
     }
 };

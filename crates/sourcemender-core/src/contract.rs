@@ -66,6 +66,40 @@ const HARDWARE_GRADE_SPEC: ContractSpec = ContractSpec {
 
 const CONTRACT_SPECS: [&ContractSpec; 2] = [&BASELINE_SPEC, &HARDWARE_GRADE_SPEC];
 
+// A shipped profile must be meaningful before it can become selectable. Keep
+// these structural guarantees at compile time; tests separately protect the
+// public ids, ordering, persistence boundary, and relationships between rows.
+const _: () = {
+    let mut spec_index = 0;
+    while spec_index < CONTRACT_SPECS.len() {
+        let spec = CONTRACT_SPECS[spec_index];
+        assert!(!spec.contract_id.is_empty());
+        assert!(!spec.label.is_empty());
+        assert!(spec.min_records >= MIN_CONTRACT_RECORDS);
+        assert!(spec.min_records <= spec.max_records);
+        assert!(spec.max_records <= MAX_CONTRACT_RECORDS);
+        assert!(!spec.required_fields.is_empty());
+        assert!(spec.required_fields.len() <= FieldName::all().len());
+        if let Some(max_age) = spec.max_extraction_age_seconds {
+            assert!(max_age > 0);
+        }
+
+        let mut field_index = 0;
+        while field_index < spec.required_fields.len() {
+            let mut prior_index = 0;
+            while prior_index < field_index {
+                assert!(
+                    spec.required_fields[prior_index] as usize
+                        != spec.required_fields[field_index] as usize
+                );
+                prior_index += 1;
+            }
+            field_index += 1;
+        }
+        spec_index += 1;
+    }
+};
+
 /// What a collector must deliver for a run to be accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ExtractionContract {

@@ -80,6 +80,8 @@ const _: () = {
     let mut index = 0;
     while index < RUN_MODE_SPECS.len() {
         assert!(RUN_MODE_SPECS[index].mode as usize == index);
+        assert!(!RUN_MODE_SPECS[index].wire_name.is_empty());
+        assert!(!RUN_MODE_SPECS[index].banner.is_empty());
         index += 1;
     }
 };
