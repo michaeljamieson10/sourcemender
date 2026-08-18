@@ -7,7 +7,7 @@
 //! (triggering a heal) without the downstream shape ever moving.
 
 use serde::{Deserialize, Serialize};
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
 use crate::text::{collapse_whitespace_ascii_lowercase, equals_any_ascii_case};
 
@@ -298,10 +298,12 @@ impl ResearchDocument {
     ///
     /// # Errors
     ///
-    /// Returns the serialization error from [`Self::to_canonical_json`] rather
-    /// than fingerprinting incomplete bytes.
+    /// Returns the serialization error rather than fingerprinting incomplete
+    /// bytes.
     pub fn fingerprint(&self) -> Result<Fingerprint, serde_json::Error> {
-        Ok(Fingerprint::sha256(self.to_canonical_json()?))
+        let mut writer = FingerprintWriter::new();
+        serde_json::to_writer(&mut writer, self)?;
+        Ok(writer.finish())
     }
 }
 
@@ -609,6 +611,11 @@ mod tests {
             UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap(),
         );
         let first = document.fingerprint().unwrap();
+        assert_eq!(
+            first,
+            Fingerprint::sha256(document.to_canonical_json().unwrap()),
+            "streaming must preserve the established canonical-byte identity"
+        );
         let round_tripped: ResearchDocument =
             serde_json::from_slice(&document.to_canonical_json().unwrap()).unwrap();
         assert_eq!(round_tripped.fingerprint().unwrap(), first);

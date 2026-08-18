@@ -121,6 +121,9 @@ Typed survivors retain their original payload indices while duplicate checks
 run. They are projected into a downstream document only after the complete
 verdict passes, so a rejected collection does not allocate a second record
 vector that can never be returned.
+Canonical document fingerprints stream serializer bytes directly into SHA-256.
+Analysis request construction therefore does not retain another document-sized
+JSON buffer merely to compute the already-defined canonical identity.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an

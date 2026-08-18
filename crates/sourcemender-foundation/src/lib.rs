@@ -23,6 +23,6 @@ mod path;
 mod timestamp;
 
 pub use error::FoundationError;
-pub use fingerprint::Fingerprint;
+pub use fingerprint::{Fingerprint, FingerprintWriter};
 pub use path::{contains_private_path, secret_prefix_is_inside_url, ProjectRelativePath};
 pub use timestamp::UtcTimestamp;

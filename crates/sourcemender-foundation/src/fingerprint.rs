@@ -1,4 +1,4 @@
-use std::{fmt, io::Read, str::FromStr};
+use std::{fmt, io::Read, io::Write, str::FromStr};
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
@@ -11,6 +11,43 @@ const READER_BUFFER_BYTES: usize = 64 * 1024;
 /// An exact SHA-256 digest with deterministic lowercase hexadecimal encoding.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fingerprint([u8; 32]);
+
+/// Streaming SHA-256 sink for serializers and other byte producers.
+///
+/// Use this when bytes already flow through [`Write`] and retaining the whole
+/// payload solely to call [`Fingerprint::sha256`] would duplicate memory.
+pub struct FingerprintWriter(Sha256);
+
+impl FingerprintWriter {
+    /// Start an empty SHA-256 stream.
+    #[must_use]
+    pub fn new() -> Self {
+        Self(Sha256::new())
+    }
+
+    /// Finish the stream and return its exact digest.
+    #[must_use]
+    pub fn finish(self) -> Fingerprint {
+        Fingerprint(self.0.finalize().into())
+    }
+}
+
+impl Default for FingerprintWriter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Write for FingerprintWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.update(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
 
 impl Fingerprint {
     /// Length of a SHA-256 digest in bytes.
@@ -172,7 +209,7 @@ const fn decode_nibble(value: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
+    use std::io::{Cursor, Write as _};
 
     use super::*;
 
@@ -223,6 +260,15 @@ mod tests {
             Fingerprint::sha256_reader(Cursor::new(&bytes)).unwrap(),
             Fingerprint::sha256(&bytes)
         );
+    }
+
+    #[test]
+    fn writer_hash_matches_the_identical_joined_bytes() {
+        let mut writer = FingerprintWriter::new();
+        writer.write_all(b"canonical ").unwrap();
+        writer.write_all(b"stream").unwrap();
+
+        assert_eq!(writer.finish(), Fingerprint::sha256(b"canonical stream"));
     }
 
     #[test]
