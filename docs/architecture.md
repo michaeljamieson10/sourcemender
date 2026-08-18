@@ -68,8 +68,8 @@ environment access from every other core module, including grouped or direct
    subcommand escape hatch exists. Validated inputs, operation semantics,
    executable resolution, redaction, and process supervision live in separate
    modules, so widening one policy cannot silently widen the others.
-   Operation labels, deadline classes, and mutation classifications live in
-   one compile-time-checked registry; each deadline class likewise keeps its
+   Operation labels, deadline classes, and the closed `ReadOnly` / `Mutating`
+   effect policy live in one compile-time-checked registry; each deadline class likewise keeps its
    CLI polling limit beside its larger process-group deadline.
 2. **Validation fails by name.** The validator owns 26 stable failure codes and
    bounds payload size, record count, field size, URLs, evidence count, and the

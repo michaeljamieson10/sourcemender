@@ -106,6 +106,7 @@ The Bright Data boundary is intentionally readable as small, focused policies:
 `input.rs` admits values that are safe to place in argv and names the exact
 field when refusing blank, oversized, control-bearing, or option-shaped input;
 `operation.rs` enumerates the only remote calls SourceMender may make,
+classifies each one with a named read-only or mutating policy,
 `binary.rs` resolves the worker and allowlists its environment, and `process.rs`
 supervises that worker under finite time and output budgets. At the effect layer,
 `policy.rs` reads the

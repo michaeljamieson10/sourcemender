@@ -191,28 +191,35 @@ struct OperationSpec {
     kind: OperationKind,
     label: &'static str,
     timeout_class: TimeoutClass,
-    mutates_remote_state: bool,
+    remote_effect: RemoteEffectPolicy,
+}
+
+/// Whether an allowlisted operation can change durable Scraper Studio state.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RemoteEffectPolicy {
+    ReadOnly,
+    Mutating,
 }
 
 macro_rules! operation_spec {
-    ($kind:ident, $label:literal, $timeout:ident, $mutates:literal) => {
+    ($kind:ident, $label:literal, $timeout:ident, $effect:ident) => {
         OperationSpec {
             kind: OperationKind::$kind,
             label: $label,
             timeout_class: TimeoutClass::$timeout,
-            mutates_remote_state: $mutates,
+            remote_effect: RemoteEffectPolicy::$effect,
         }
     };
 }
 
 pub(super) const OPERATION_KIND_COUNT: usize = OperationKind::Discover as usize + 1;
 const OPERATION_SPECS: [OperationSpec; OPERATION_KIND_COUNT] = [
-    operation_spec!(Version, "version", Immediate, false),
-    operation_spec!(Create, "scraper.create", AiJob, true),
-    operation_spec!(Run, "scraper.run", Collection, false),
-    operation_spec!(Heal, "scraper.heal", AiJob, true),
-    operation_spec!(Approve, "scraper.approve", AiJob, true),
-    operation_spec!(Discover, "discover", Collection, false),
+    operation_spec!(Version, "version", Immediate, ReadOnly),
+    operation_spec!(Create, "scraper.create", AiJob, Mutating),
+    operation_spec!(Run, "scraper.run", Collection, ReadOnly),
+    operation_spec!(Heal, "scraper.heal", AiJob, Mutating),
+    operation_spec!(Approve, "scraper.approve", AiJob, Mutating),
+    operation_spec!(Discover, "discover", Collection, ReadOnly),
 ];
 
 // As above, an out-of-order policy row must fail while compiling the crate.
@@ -272,7 +279,10 @@ impl ScraperOperation {
     /// collector configuration.
     #[must_use]
     pub const fn mutates_remote_state(&self) -> bool {
-        self.kind().spec().mutates_remote_state
+        matches!(
+            self.kind().spec().remote_effect,
+            RemoteEffectPolicy::Mutating
+        )
     }
 
     /// The exact arguments to hand the Bright Data executable.
