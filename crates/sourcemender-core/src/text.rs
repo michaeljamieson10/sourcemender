@@ -136,6 +136,40 @@ pub(crate) const fn strings_are_unique(values: &[&str]) -> bool {
     true
 }
 
+/// Whether two closed vocabularies share no exact spelling.
+#[allow(dead_code)]
+pub(crate) const fn string_sets_are_disjoint(left: &[&str], right: &[&str]) -> bool {
+    let mut left_index = 0;
+    while left_index < left.len() {
+        let mut right_index = 0;
+        while right_index < right.len() {
+            if strings_equal(left[left_index], right[right_index]) {
+                return false;
+            }
+            right_index += 1;
+        }
+        left_index += 1;
+    }
+    true
+}
+
+/// Whether every pair of separately owned vocabularies is disjoint.
+#[allow(dead_code)]
+pub(crate) const fn string_sets_are_pairwise_disjoint(groups: &[&[&str]]) -> bool {
+    let mut index = 0;
+    while index < groups.len() {
+        let mut prior = 0;
+        while prior < index {
+            if !string_sets_are_disjoint(groups[prior], groups[index]) {
+                return false;
+            }
+            prior += 1;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// Whether a stable registry key uses lowercase ASCII words and separators.
 ///
 /// Keys must start and end with a letter or digit. Dots, hyphens, and

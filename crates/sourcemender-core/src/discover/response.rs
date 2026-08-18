@@ -10,7 +10,9 @@ use super::{
 };
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
-use crate::text::{collapse_printable_whitespace_bounded, strings_are_unique};
+use crate::text::{
+    collapse_printable_whitespace_bounded, string_sets_are_pairwise_disjoint, strings_are_unique,
+};
 
 /// Bright Data CLI spellings observed across supported response envelopes.
 pub(super) const RESULT_ARRAY_ALIASES: [&str; 5] = ["results", "data", "items", "sources", "rows"];
@@ -18,6 +20,12 @@ pub(super) const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"]
 pub(super) const TITLE_ALIASES: [&str; 3] = ["title", "name", "headline"];
 pub(super) const SNIPPET_ALIASES: [&str; 4] = ["snippet", "description", "summary", "content"];
 pub(super) const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
+const CANDIDATE_FIELD_ALIAS_GROUPS: [&[&str]; 4] = [
+    &URL_ALIASES,
+    &TITLE_ALIASES,
+    &SNIPPET_ALIASES,
+    &RELEVANCE_ALIASES,
+];
 
 const _: () = {
     assert!(strings_are_unique(&RESULT_ARRAY_ALIASES));
@@ -25,6 +33,9 @@ const _: () = {
     assert!(strings_are_unique(&TITLE_ALIASES));
     assert!(strings_are_unique(&SNIPPET_ALIASES));
     assert!(strings_are_unique(&RELEVANCE_ALIASES));
+    assert!(string_sets_are_pairwise_disjoint(
+        &CANDIDATE_FIELD_ALIAS_GROUPS
+    ));
 };
 
 /// Parse and validate a Bright Data discovery response.

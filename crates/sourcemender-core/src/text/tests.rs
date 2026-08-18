@@ -142,6 +142,28 @@ fn closed_string_vocabularies_reject_exact_duplicates() {
 }
 
 #[test]
+fn separately_owned_vocabularies_reject_ambiguous_spellings() {
+    assert!(string_sets_are_disjoint(
+        &["alpha", "beta"],
+        &["gamma", "ALPHA"]
+    ));
+    assert!(!string_sets_are_disjoint(
+        &["alpha", "beta"],
+        &["gamma", "alpha"]
+    ));
+    assert!(string_sets_are_pairwise_disjoint(&[
+        &["alpha"],
+        &["beta"],
+        &["gamma"]
+    ]));
+    assert!(!string_sets_are_pairwise_disjoint(&[
+        &["alpha"],
+        &["beta"],
+        &["alpha"]
+    ]));
+}
+
+#[test]
 fn ascii_marker_matching_borrows_mixed_case_utf8_text() {
     let text = "Éclair <BoDy> CAPTCHA";
     assert!(starts_with_ascii_case_insensitive(
