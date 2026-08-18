@@ -110,6 +110,12 @@ pub enum RunError {
         /// Maximum character count retained in one event.
         max: usize,
     },
+    /// Persisted journal fields did not describe one coherent timeline.
+    #[error("run journal is inconsistent: {detail}")]
+    InvalidJournal {
+        /// Stable explanation of the first violated invariant.
+        detail: &'static str,
+    },
     /// A run identifier was unsafe to use as a directory name.
     #[error("run id {value:?} must be 8-64 characters of lowercase letters, digits, or dashes")]
     InvalidRunId {
@@ -218,7 +224,7 @@ pub struct PendingApproval {
 }
 
 /// The durable record of one collect → validate → (heal → approve) → produce run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RunJournal {
     /// Version of the persisted journal shape.
     pub schema_version: String,
@@ -245,12 +251,61 @@ pub struct RunJournal {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_approval: Option<PendingApproval>,
     /// Bounded append-only transition history.
-    #[serde(deserialize_with = "deserialize_events")]
     pub events: Vec<RunEvent>,
     /// UTC time at which the journal was created.
     pub created_at: UtcTimestamp,
     /// UTC time of the most recent transition.
     pub updated_at: UtcTimestamp,
+}
+
+/// Raw serde shape kept private so resuming always crosses integrity checks.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UncheckedRunJournal {
+    schema_version: String,
+    run_id: RunId,
+    contract_id: String,
+    collector_id: Option<CollectorId>,
+    source_url_fingerprint: Fingerprint,
+    source_origin: String,
+    state: RunState,
+    heal_rounds: u32,
+    max_heal_rounds: u32,
+    fixture_mode: bool,
+    pending_approval: Option<PendingApproval>,
+    #[serde(deserialize_with = "deserialize_events")]
+    events: Vec<RunEvent>,
+    created_at: UtcTimestamp,
+    updated_at: UtcTimestamp,
+}
+
+impl<'de> Deserialize<'de> for RunJournal {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+
+        let unchecked = UncheckedRunJournal::deserialize(deserializer)?;
+        let journal = Self {
+            schema_version: unchecked.schema_version,
+            run_id: unchecked.run_id,
+            contract_id: unchecked.contract_id,
+            collector_id: unchecked.collector_id,
+            source_url_fingerprint: unchecked.source_url_fingerprint,
+            source_origin: unchecked.source_origin,
+            state: unchecked.state,
+            heal_rounds: unchecked.heal_rounds,
+            max_heal_rounds: unchecked.max_heal_rounds,
+            fixture_mode: unchecked.fixture_mode,
+            pending_approval: unchecked.pending_approval,
+            events: unchecked.events,
+            created_at: unchecked.created_at,
+            updated_at: unchecked.updated_at,
+        };
+        journal.validate_integrity().map_err(D::Error::custom)?;
+        Ok(journal)
+    }
 }
 
 /// Deserialize the append-only log without ever retaining more than its cap.
@@ -307,6 +362,137 @@ where
 }
 
 impl RunJournal {
+    /// Check that independently persisted fields still describe one timeline.
+    fn validate_integrity(&self) -> Result<(), RunError> {
+        if self.schema_version != JOURNAL_SCHEMA_VERSION {
+            return Err(Self::invalid_journal("schema version is not supported"));
+        }
+        if self.heal_rounds > self.max_heal_rounds {
+            return Err(Self::invalid_journal(
+                "repair rounds exceed their recorded budget",
+            ));
+        }
+
+        let (replayed_state, replayed_at, requested_rounds) = self.replay_history()?;
+        if replayed_state != self.state {
+            return Err(Self::invalid_journal(
+                "current state does not match the final event",
+            ));
+        }
+        if replayed_at != self.updated_at {
+            return Err(Self::invalid_journal(
+                "updated_at does not match the final event",
+            ));
+        }
+        if requested_rounds != self.heal_rounds {
+            return Err(Self::invalid_journal(
+                "repair-round count does not match the event history",
+            ));
+        }
+        if self.heal_rounds > 0 && self.collector_id.is_none() {
+            return Err(Self::invalid_journal(
+                "repair history has no collector identity",
+            ));
+        }
+        self.validate_pending_approval()
+    }
+
+    /// Replay the append-only portion through the lifecycle graph.
+    fn replay_history(&self) -> Result<(RunState, UtcTimestamp, u32), RunError> {
+        let mut previous_state = RunState::Prepared;
+        let mut previous_at = self.created_at;
+        let mut requested_rounds = 0_u32;
+        for (index, event) in self.events.iter().enumerate() {
+            if usize::try_from(event.sequence).ok() != Some(index) {
+                return Err(Self::invalid_journal(
+                    "event sequence numbers are not contiguous",
+                ));
+            }
+            if !previous_state.allows(event.state) {
+                return Err(Self::invalid_journal(
+                    "event history contains an illegal state transition",
+                ));
+            }
+            if event.at < previous_at {
+                return Err(Self::invalid_journal("event timestamps move backward"));
+            }
+            if matches!(
+                event.state,
+                RunState::HealRequested
+                    | RunState::HealProposed
+                    | RunState::AwaitingApproval
+                    | RunState::HealApproved
+                    | RunState::HealRejected
+            ) && event.fingerprint.is_none()
+            {
+                return Err(Self::invalid_journal(
+                    "a repair event is missing its content identity",
+                ));
+            }
+            if event.state == RunState::HealRequested {
+                requested_rounds = requested_rounds
+                    .checked_add(1)
+                    .ok_or_else(|| Self::invalid_journal("repair-round count overflowed"))?;
+            }
+            previous_state = event.state;
+            previous_at = event.at;
+        }
+        Ok((previous_state, previous_at, requested_rounds))
+    }
+
+    /// Check the content-bound state that exists only at the approval pause.
+    fn validate_pending_approval(&self) -> Result<(), RunError> {
+        match self.state {
+            RunState::AwaitingApproval => {
+                let Some(pending) = &self.pending_approval else {
+                    return Err(Self::invalid_journal(
+                        "awaiting approval has no pending proposal",
+                    ));
+                };
+                if self.collector_id.as_ref() != Some(&pending.collector_id) {
+                    return Err(Self::invalid_journal(
+                        "pending approval names a different collector",
+                    ));
+                }
+                if pending.proposed_at < self.created_at || pending.proposed_at > self.updated_at {
+                    return Err(Self::invalid_journal(
+                        "pending proposal time falls outside the journal",
+                    ));
+                }
+                let proposal_matches = self.events.last().and_then(|event| event.fingerprint)
+                    == Some(pending.proposal_fingerprint);
+                if !proposal_matches {
+                    return Err(Self::invalid_journal(
+                        "pending proposal does not match the final event",
+                    ));
+                }
+                let request_matches = self
+                    .events
+                    .iter()
+                    .rev()
+                    .find(|event| event.state == RunState::HealRequested)
+                    .and_then(|event| event.fingerprint)
+                    == Some(pending.request_fingerprint);
+                if !request_matches {
+                    return Err(Self::invalid_journal(
+                        "pending proposal does not match its repair request",
+                    ));
+                }
+            }
+            _ if self.pending_approval.is_some() => {
+                return Err(Self::invalid_journal(
+                    "a proposal is pending outside the approval state",
+                ));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    const fn invalid_journal(detail: &'static str) -> RunError {
+        RunError::InvalidJournal { detail }
+    }
+
     /// Create a prepared journal bound to one contract and source identity.
     #[must_use]
     pub fn new(
@@ -675,6 +861,55 @@ mod tests {
         (journal, proposal)
     }
 
+    /// Build a legal journal exactly at the event ceiling.
+    fn full_journal() -> RunJournal {
+        // Two collection events plus 85 six-event repair cycles = 512.
+        let mut journal = journal();
+        journal.max_heal_rounds = 85;
+        journal
+            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+            .unwrap();
+        journal
+            .transition(
+                RunState::ValidationFailed,
+                at("2026-08-17T12:00:31Z"),
+                "failed",
+                None,
+            )
+            .unwrap();
+        let request = heal_request();
+        let proposal = proposal(&request, b"response-bytes");
+        for _ in 0..85 {
+            journal
+                .request_heal(&request, at("2026-08-17T12:10:00Z"))
+                .unwrap();
+            journal
+                .propose_heal(&proposal, at("2026-08-17T12:10:00Z"))
+                .unwrap();
+            journal
+                .approve(proposal.fingerprint(), at("2026-08-17T12:10:00Z"))
+                .unwrap();
+            journal
+                .transition(
+                    RunState::Recollected,
+                    at("2026-08-17T12:10:00Z"),
+                    "reran",
+                    None,
+                )
+                .unwrap();
+            journal
+                .transition(
+                    RunState::ValidationFailed,
+                    at("2026-08-17T12:10:00Z"),
+                    "still failed",
+                    None,
+                )
+                .unwrap();
+        }
+        assert_eq!(journal.events.len(), MAX_JOURNAL_EVENTS);
+        journal
+    }
+
     #[test]
     fn a_repair_can_never_be_applied_without_passing_through_approval() {
         // This is the load-bearing invariant of the whole feature.
@@ -992,6 +1227,45 @@ mod tests {
     }
 
     #[test]
+    fn resume_rejects_independently_edited_journal_fields() {
+        let (journal, _) = awaiting_approval();
+        let baseline = serde_json::to_value(journal).unwrap();
+        let mut cases = Vec::new();
+
+        let mut sequence = baseline.clone();
+        sequence["events"][0]["sequence"] = serde_json::json!(7);
+        cases.push((sequence, "sequence numbers"));
+
+        let mut state = baseline.clone();
+        state["state"] = serde_json::json!("produced");
+        cases.push((state, "final event"));
+
+        let mut timestamp = baseline.clone();
+        timestamp["events"][1]["at"] = serde_json::json!("2026-08-17T11:59:00Z");
+        cases.push((timestamp, "timestamps move backward"));
+
+        let mut rounds = baseline.clone();
+        rounds["heal_rounds"] = serde_json::json!(0);
+        cases.push((rounds, "round count"));
+
+        let mut pending = baseline.clone();
+        pending["pending_approval"] = serde_json::Value::Null;
+        cases.push((pending, "no pending proposal"));
+
+        let mut unknown = baseline;
+        unknown["operator_note"] = serde_json::json!("not part of v1");
+        cases.push((unknown, "unknown field"));
+
+        for (encoded, expected) in cases {
+            let error = serde_json::from_value::<RunJournal>(encoded).unwrap_err();
+            assert!(
+                error.to_string().contains(expected),
+                "expected {expected:?} in {error}"
+            );
+        }
+    }
+
+    #[test]
     fn the_journal_records_no_private_path_and_no_full_source_url() {
         let (journal, _) = awaiting_approval();
         let encoded = String::from_utf8(serde_json::to_vec(&journal).unwrap()).unwrap();
@@ -1026,23 +1300,20 @@ mod tests {
 
     #[test]
     fn an_oversized_persisted_event_log_is_refused_on_resume() {
-        let mut journal = journal();
-        journal.events.resize(
-            MAX_JOURNAL_EVENTS + 1,
-            RunEvent {
-                sequence: 0,
-                state: RunState::Collected,
-                at: at("2026-08-17T12:00:30Z"),
-                detail: "filler".to_owned(),
-                fingerprint: None,
-            },
-        );
+        let mut journal = full_journal();
+        journal.events.push(RunEvent {
+            sequence: u32::try_from(MAX_JOURNAL_EVENTS).unwrap(),
+            state: RunState::HealRequested,
+            at: at("2026-08-17T12:10:00Z"),
+            detail: "one event too many".to_owned(),
+            fingerprint: Some(Fingerprint::sha256(b"request")),
+        });
 
         let encoded = serde_json::to_vec(&journal).unwrap();
         let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
         assert!(error.to_string().contains("512-event limit"));
 
-        journal.events.truncate(MAX_JOURNAL_EVENTS);
+        journal.events.pop();
         let encoded = serde_json::to_vec(&journal).unwrap();
         assert_eq!(
             serde_json::from_slice::<RunJournal>(&encoded)
@@ -1056,13 +1327,15 @@ mod tests {
     #[test]
     fn an_oversized_persisted_event_detail_is_refused_on_resume() {
         let mut journal = journal();
-        journal.events.push(RunEvent {
-            sequence: 0,
-            state: RunState::Collected,
-            at: at("2026-08-17T12:00:30Z"),
-            detail: "x".repeat(MAX_JOURNAL_EVENT_DETAIL_CHARS + 1),
-            fingerprint: None,
-        });
+        journal
+            .transition(
+                RunState::Collected,
+                at("2026-08-17T12:00:30Z"),
+                "x".repeat(MAX_JOURNAL_EVENT_DETAIL_CHARS),
+                None,
+            )
+            .unwrap();
+        journal.events[0].detail.push('x');
         let encoded = serde_json::to_vec(&journal).unwrap();
 
         let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();

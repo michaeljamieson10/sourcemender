@@ -78,6 +78,11 @@ There is no edge from failure, request, or proposal directly to re-collection.
 `RunJournal::approve()` also rejects a decision whose proposal fingerprint no
 longer matches the pending proposal.
 
+Persisted journals do not bypass those rules on resume. Their deserializer
+replays the event sequence through the same transition graph and checks the
+schema, timestamps, repair count, final state, and pending proposal bindings
+before returning mutable state to the CLI.
+
 ### 3. The repair is narrower than the system
 
 `HealRequest::from_report()` returns no request for a passing validation. For a

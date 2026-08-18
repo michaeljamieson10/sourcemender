@@ -60,7 +60,9 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
 4. **Approval is a state transition.** The run journal has no legal path from
    validation failure to re-collection that bypasses `AwaitingApproval` and
    `HealApproved`. Accepted transition times never move backward, while
-   same-second events remain legal for atomic multi-event boundaries.
+   same-second events remain legal for atomic multi-event boundaries. Resume
+   re-checks the closed journal envelope, event order, lifecycle edges, times,
+   repair count, final state, and pending proposal lineage before accepting it.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    The decision then names that proposal fingerprint; the proposal names both
