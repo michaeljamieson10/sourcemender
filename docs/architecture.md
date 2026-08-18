@@ -42,7 +42,8 @@ not need the network, credentials, Bright Data credits, or a running model.
 The [`layering` regression tests](../crates/sourcemender-core/tests/layering.rs)
 also pin the exact direct dependencies admitted into the foundation and core,
 and reject direct filesystem, network, process, or ambient-clock access from
-the core source tree. Adding an effect-capable dependency or primitive
+the core source tree, including qualified `now` constructors reached through a
+type alias. Adding an effect-capable dependency or primitive
 therefore requires a visible trust-boundary review.
 
 One ambient read is deliberately narrower than a product decision:

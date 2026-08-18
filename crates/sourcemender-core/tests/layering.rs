@@ -217,10 +217,11 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
         ("std::fs", "filesystem access"),
         ("std::net", "network access"),
         ("std::process", "process execution"),
-        ("Instant::now(", "ambient clock access"),
-        ("OffsetDateTime::now_utc(", "ambient clock access"),
-        ("SystemTime::now(", "ambient clock access"),
-        ("UtcTimestamp::now(", "ambient clock access"),
+        // Match the constructor spelling rather than a particular type name:
+        // aliasing `SystemTime`, `Instant`, or `UtcTimestamp` must not create a
+        // path around the deterministic clock boundary.
+        ("::now(", "ambient clock access"),
+        ("::now_utc(", "ambient clock access"),
     ];
 
     for path in rust_sources_under(&core_dir.join("src")) {
