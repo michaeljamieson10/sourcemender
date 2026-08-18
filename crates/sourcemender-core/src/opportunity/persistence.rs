@@ -19,21 +19,36 @@ pub(super) fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Er
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "title", MAX_TITLE_CHARS, true)
+    deserialize_canonical_text(
+        deserializer,
+        "title",
+        MAX_TITLE_CHARS,
+        EmptyTextPolicy::Reject,
+    )
 }
 
 pub(super) fn deserialize_organizer<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "organizer", MAX_ORGANIZER_CHARS, true)
+    deserialize_canonical_text(
+        deserializer,
+        "organizer",
+        MAX_ORGANIZER_CHARS,
+        EmptyTextPolicy::Reject,
+    )
 }
 
 pub(super) fn deserialize_location<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "location_name", MAX_LOCATION_CHARS, false)
+    deserialize_canonical_text(
+        deserializer,
+        "location_name",
+        MAX_LOCATION_CHARS,
+        EmptyTextPolicy::Allow,
+    )
 }
 
 pub(super) fn deserialize_hardware_prize<'de, D>(deserializer: D) -> Result<String, D::Error>
@@ -44,7 +59,7 @@ where
         deserializer,
         "hardware_prize",
         MAX_HARDWARE_PRIZE_CHARS,
-        false,
+        EmptyTextPolicy::Allow,
     )
 }
 
@@ -52,14 +67,27 @@ pub(super) fn deserialize_summary<'de, D>(deserializer: D) -> Result<String, D::
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "summary", MAX_SUMMARY_CHARS, false)
+    deserialize_canonical_text(
+        deserializer,
+        "summary",
+        MAX_SUMMARY_CHARS,
+        EmptyTextPolicy::Allow,
+    )
+}
+
+/// Whether an admitted canonical text field may use an empty string for
+/// "not supplied" in the persisted v1 shape.
+#[derive(Clone, Copy)]
+enum EmptyTextPolicy {
+    Reject,
+    Allow,
 }
 
 fn deserialize_canonical_text<'de, D>(
     deserializer: D,
     field: &'static str,
     max: usize,
-    required: bool,
+    empty_text: EmptyTextPolicy,
 ) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -67,7 +95,9 @@ where
     use serde::de::Error as _;
 
     let text = String::deserialize(deserializer)?;
-    if (required && text.is_empty()) || !is_canonical_collapsed_text(&text, max) {
+    if (matches!(empty_text, EmptyTextPolicy::Reject) && text.is_empty())
+        || !is_canonical_collapsed_text(&text, max)
+    {
         return Err(D::Error::custom(format_args!(
             "persisted {field} is not bounded canonical text"
         )));
