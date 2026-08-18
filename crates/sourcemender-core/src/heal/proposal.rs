@@ -4,7 +4,18 @@ use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
 use crate::brightdata::CollectorId;
-use crate::text::is_canonical_single_line;
+use crate::text::{
+    deserialize_canonical_single_line, deserialize_optional_canonical_single_line,
+    is_canonical_single_line, strings_equal,
+};
+
+pub(crate) const PROPOSAL_STATUS_FIELD: &str = "status";
+pub(crate) const PROPOSAL_NEXT_STEP_FIELD: &str = "next_step";
+
+const _: () = assert!(!strings_equal(
+    PROPOSAL_STATUS_FIELD,
+    PROPOSAL_NEXT_STEP_FIELD
+));
 
 /// Maximum Bright Data status text retained in a proposal.
 pub(crate) const MAX_PROPOSAL_STATUS_CHARS: usize = 128;
@@ -48,14 +59,14 @@ impl HealProposal {
     pub(crate) fn text_violation(&self) -> Option<ProposalTextViolation> {
         if !proposal_text_is_canonical(&self.status, MAX_PROPOSAL_STATUS_CHARS) {
             return Some(ProposalTextViolation {
-                field: "status",
+                field: PROPOSAL_STATUS_FIELD,
                 max_chars: MAX_PROPOSAL_STATUS_CHARS,
             });
         }
         self.next_step.as_deref().and_then(|next_step| {
             (!proposal_text_is_canonical(next_step, MAX_PROPOSAL_NEXT_STEP_CHARS)).then_some(
                 ProposalTextViolation {
-                    field: "next_step",
+                    field: PROPOSAL_NEXT_STEP_FIELD,
                     max_chars: MAX_PROPOSAL_NEXT_STEP_CHARS,
                 },
             )
@@ -94,42 +105,20 @@ fn deserialize_proposal_status<'de, D>(deserializer: D) -> Result<String, D::Err
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_proposal_text(deserializer, "status", MAX_PROPOSAL_STATUS_CHARS)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_PROPOSAL_STATUS_CHARS,
+        "proposal status must be one bounded printable line",
+    )
 }
 
 fn deserialize_optional_next_step<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let next_step = Option::<String>::deserialize(deserializer)?;
-    if next_step
-        .as_deref()
-        .is_some_and(|value| !proposal_text_is_canonical(value, MAX_PROPOSAL_NEXT_STEP_CHARS))
-    {
-        return Err(D::Error::custom(
-            "proposal next_step must be one bounded printable line",
-        ));
-    }
-    Ok(next_step)
-}
-
-fn deserialize_proposal_text<'de, D>(
-    deserializer: D,
-    field: &'static str,
-    max: usize,
-) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use serde::de::Error as _;
-
-    let value = String::deserialize(deserializer)?;
-    if !proposal_text_is_canonical(&value, max) {
-        return Err(D::Error::custom(format_args!(
-            "proposal {field} must be one bounded printable line"
-        )));
-    }
-    Ok(value)
+    deserialize_optional_canonical_single_line(
+        deserializer,
+        MAX_PROPOSAL_NEXT_STEP_CHARS,
+        "proposal next_step must be one bounded printable line",
+    )
 }

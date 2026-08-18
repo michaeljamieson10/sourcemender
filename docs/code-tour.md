@@ -254,6 +254,10 @@ request fingerprint so a wording change cannot be mistaken for a refactor.
 Replay also rebuilds the canonical prompt from the persisted issue-code and
 field diagnosis; changing both the instruction and its receipt hash therefore
 still fails the request proof.
+The proposal's `status` and `next_step` members are one two-key vocabulary
+shared by persisted admission and independent response replay. A protocol test
+binds those constants to the actual serialized fields, so renaming either side
+cannot quietly stop the verifier from checking what the receipt presents.
 The report must use the current validation schema, match the selected contract,
 carry a named diagnosis, and predate the request before any Bright Data repair
 request is built.

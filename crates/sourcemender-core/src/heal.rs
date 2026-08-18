@@ -19,6 +19,7 @@ mod persistence;
 pub(crate) mod proposal;
 
 pub use proposal::HealProposal;
+pub(crate) use proposal::{PROPOSAL_NEXT_STEP_FIELD, PROPOSAL_STATUS_FIELD};
 
 /// Fixed protocol used when the validator could not reduce output to fields.
 const STRUCTURAL_REPAIR_PREFIX: &str = "The scraper is not returning usable structured data: ";

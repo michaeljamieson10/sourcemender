@@ -7,7 +7,7 @@ use serde_json::Value;
 use sourcemender_foundation::Fingerprint;
 
 use super::{CheckId, RunEvidence, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
-use crate::heal::{HealProposal, HealRequest};
+use crate::heal::{HealProposal, HealRequest, PROPOSAL_NEXT_STEP_FIELD, PROPOSAL_STATUS_FIELD};
 use crate::receipt::{ApprovalRecord, RunReceipt};
 
 mod evidence;
@@ -125,7 +125,7 @@ fn verify_response_metadata(
         )
     })?;
     let status = value
-        .get("status")
+        .get(PROPOSAL_STATUS_FIELD)
         .and_then(Value::as_str)
         .unwrap_or("unknown");
     if proposal.status != status {
@@ -136,7 +136,7 @@ fn verify_response_metadata(
             &proposal.status,
         ));
     }
-    let next_step = value.get("next_step").and_then(Value::as_str);
+    let next_step = value.get(PROPOSAL_NEXT_STEP_FIELD).and_then(Value::as_str);
     if proposal.next_step.as_deref() != next_step {
         return Err(VerificationCheck::failed(
             CheckId::HealResponseFingerprint,

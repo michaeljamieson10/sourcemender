@@ -273,13 +273,20 @@ fn persisted_proposal_text_must_be_bounded_and_terminal_safe() {
         request_fingerprint: Fingerprint::sha256(b"request"),
         proposed_at: now(),
     };
+    let baseline = serde_json::to_value(&proposal).unwrap();
+    assert_eq!(baseline[PROPOSAL_STATUS_FIELD], proposal.status);
+    assert_eq!(
+        baseline[PROPOSAL_NEXT_STEP_FIELD],
+        serde_json::to_value(&proposal.next_step).unwrap()
+    );
 
-    let mut long_status = serde_json::to_value(&proposal).unwrap();
-    long_status["status"] = serde_json::json!("x".repeat(proposal::MAX_PROPOSAL_STATUS_CHARS + 1));
+    let mut long_status = baseline.clone();
+    long_status[PROPOSAL_STATUS_FIELD] =
+        serde_json::json!("x".repeat(proposal::MAX_PROPOSAL_STATUS_CHARS + 1));
     assert!(serde_json::from_value::<HealProposal>(long_status).is_err());
 
-    let mut multiline_hint = serde_json::to_value(proposal).unwrap();
-    multiline_hint["next_step"] = serde_json::json!("first\nsecond");
+    let mut multiline_hint = baseline;
+    multiline_hint[PROPOSAL_NEXT_STEP_FIELD] = serde_json::json!("first\nsecond");
     assert!(serde_json::from_value::<HealProposal>(multiline_hint).is_err());
 }
 
