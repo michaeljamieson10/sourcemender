@@ -59,7 +59,8 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    explicitly preserves fields that already work.
 4. **Approval is a state transition.** The run journal has no legal path from
    validation failure to re-collection that bypasses `AwaitingApproval` and
-   `HealApproved`.
+   `HealApproved`. Accepted transition times never move backward, while
+   same-second events remain legal for atomic multi-event boundaries.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    The decision then names that proposal fingerprint; the proposal names both

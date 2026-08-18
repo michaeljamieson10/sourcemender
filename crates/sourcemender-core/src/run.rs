@@ -92,6 +92,14 @@ pub enum RunError {
     /// Another transition would exceed the bounded event log.
     #[error("the run journal reached its {MAX_JOURNAL_EVENTS} event limit")]
     JournalFull,
+    /// A transition attempted to move the durable timeline backward.
+    #[error("transition time {next} is earlier than the journal's last update at {previous}")]
+    NonMonotonicTime {
+        /// Most recent timestamp already committed to the journal.
+        previous: UtcTimestamp,
+        /// Refused timestamp supplied for the next transition.
+        next: UtcTimestamp,
+    },
     /// A run identifier was unsafe to use as a directory name.
     #[error("run id {value:?} must be 8-64 characters of lowercase letters, digits, or dashes")]
     InvalidRunId {
@@ -304,7 +312,8 @@ impl RunJournal {
     /// # Errors
     ///
     /// Returns [`RunError::InvalidTransition`] when the lifecycle graph has no
-    /// edge to `next`, or [`RunError::JournalFull`] at the event ceiling.
+    /// edge to `next`, [`RunError::JournalFull`] at the event ceiling, or
+    /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward.
     pub fn transition(
         &mut self,
         next: RunState,
@@ -314,6 +323,12 @@ impl RunJournal {
     ) -> Result<(), RunError> {
         self.ensure_transition(next)?;
         self.ensure_event_capacity(1)?;
+        if at < self.updated_at {
+            return Err(RunError::NonMonotonicTime {
+                previous: self.updated_at,
+                next: at,
+            });
+        }
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
@@ -701,6 +716,42 @@ mod tests {
             }
         );
         assert_eq!(journal.state, RunState::Prepared);
+    }
+
+    #[test]
+    fn a_transition_cannot_move_the_durable_timeline_backward() {
+        let mut journal = journal();
+        journal
+            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+            .unwrap();
+        let before = journal.clone();
+
+        let error = journal
+            .transition(
+                RunState::Validated,
+                at("2026-08-17T12:00:29Z"),
+                "backdated verdict",
+                None,
+            )
+            .unwrap_err();
+
+        assert_eq!(
+            error,
+            RunError::NonMonotonicTime {
+                previous: at("2026-08-17T12:00:30Z"),
+                next: at("2026-08-17T12:00:29Z"),
+            }
+        );
+        assert_eq!(journal, before, "a refused timestamp must be atomic");
+
+        journal
+            .transition(
+                RunState::Validated,
+                at("2026-08-17T12:00:30Z"),
+                "same-second verdict",
+                None,
+            )
+            .unwrap();
     }
 
     #[test]
