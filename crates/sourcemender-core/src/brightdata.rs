@@ -67,7 +67,8 @@ pub enum HealStatus {
     Done,
     /// The heal failed.
     Failed,
-    /// Anything else the CLI reports; kept verbatim rather than guessed at.
+    /// Anything else the CLI reports; retained in trimmed ASCII-lowercase form
+    /// rather than guessed into a known lifecycle state.
     Other(String),
 }
 
@@ -87,7 +88,7 @@ impl HealStatus {
         }
     }
 
-    /// Borrow the canonical status spelling, preserving unknown values.
+    /// Borrow the canonical status spelling or normalized unknown text.
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
