@@ -69,4 +69,10 @@ pub enum AnalysisError {
         /// Blank response or provenance member name.
         field: &'static str,
     },
+    /// Persisted provenance was not one canonical printable line.
+    #[error("{field} must be one canonical printable line")]
+    NonCanonical {
+        /// Provenance member carrying whitespace or control ambiguity.
+        field: &'static str,
+    },
 }

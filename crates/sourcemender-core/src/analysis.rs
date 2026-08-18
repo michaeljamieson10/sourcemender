@@ -18,7 +18,8 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::MAX_TITLE_CHARS;
 use crate::text::{
-    collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded, collapsed_char_count,
+    bounded_single_line, collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded,
+    collapsed_char_count,
 };
 
 #[cfg(test)]
@@ -97,7 +98,7 @@ pub struct ResearchAnalysis {
 /// Returns [`AnalysisError`] when the response exceeds the outer byte ceiling,
 /// is not JSON, omits a required member, exceeds a field bound, carries an
 /// invalid score, ranks a title outside the request's validated allowlist, or
-/// supplies blank or oversized model provenance.
+/// supplies blank, oversized, or noncanonical model provenance.
 pub fn parse_analysis(
     raw: &[u8],
     request: &AnalysisRequest,
@@ -270,6 +271,9 @@ fn admit_metadata(value: &str, field: &'static str, max: usize) -> Result<(), An
     if actual > max {
         return Err(AnalysisError::TooLong { field, max, actual });
     }
+    if bounded_single_line(value, max, "") != value {
+        return Err(AnalysisError::NonCanonical { field });
+    }
     Ok(())
 }
 
@@ -420,6 +424,23 @@ mod tests {
                 field: "model_revision",
                 max: MAX_MODEL_REVISION_CHARS,
                 actual: MAX_MODEL_REVISION_CHARS + 1,
+            }
+        );
+        assert_eq!(
+            parse_analysis(&raw, &request(), "model\nforged", None, at()).unwrap_err(),
+            AnalysisError::NonCanonical { field: "model" }
+        );
+        assert_eq!(
+            parse_analysis(
+                &raw,
+                &request(),
+                "model",
+                Some("revision\u{1b}[31m".to_owned()),
+                at()
+            )
+            .unwrap_err(),
+            AnalysisError::NonCanonical {
+                field: "model_revision"
             }
         );
     }

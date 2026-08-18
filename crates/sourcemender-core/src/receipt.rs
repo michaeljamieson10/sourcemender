@@ -1030,6 +1030,10 @@ mod tests {
         oversized_model["model"] = json!("x".repeat(257));
         assert!(serde_json::from_value::<AnalysisIdentity>(oversized_model).is_err());
 
+        let mut multiline_model = baseline.clone();
+        multiline_model["model"] = json!("model\nforged");
+        assert!(serde_json::from_value::<AnalysisIdentity>(multiline_model).is_err());
+
         let mut oversized_revision = baseline;
         oversized_revision["model_revision"] = json!("x".repeat(129));
         assert!(serde_json::from_value::<AnalysisIdentity>(oversized_revision).is_err());
