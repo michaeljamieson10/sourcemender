@@ -632,7 +632,7 @@ fn receipt_shape_admission_names_envelope_and_verdict_contradictions() {
         "passing validation summary retains failure residue",
     );
 
-    let mut unnamed_failure = baseline.clone();
+    let mut unnamed_failure = baseline;
     unnamed_failure
         .initial_validation
         .as_mut()
@@ -720,7 +720,7 @@ fn receipt_shape_admission_names_repair_chain_contradictions() {
         "receipt records a repaired result after rejecting the proposal",
     );
 
-    let mut result_without_approval = baseline.clone();
+    let mut result_without_approval = baseline;
     result_without_approval.approval = None;
     assert_shape_problem(
         &result_without_approval,
@@ -820,7 +820,7 @@ fn receipt_shape_binds_lifecycle_progress_to_retained_evidence() {
         "collector activity is missing its custom collector identity",
     );
 
-    let mut pre_collection_exhaustion = sparse.clone();
+    let mut pre_collection_exhaustion = sparse;
     pre_collection_exhaustion.final_state = RunState::Exhausted;
     assert_eq!(pre_collection_exhaustion.shape_problem(), None);
 

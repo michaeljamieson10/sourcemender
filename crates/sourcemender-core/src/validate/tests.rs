@@ -18,7 +18,7 @@ fn persisted_reports_reapply_runtime_and_metadata_bounds() {
     assert!(serde_json::from_slice::<ValidationReport>(&encoded).is_err());
 
     let baseline: Value = serde_json::from_slice(&encoded).unwrap();
-    let mut bounded = baseline.clone();
+    let mut bounded = baseline;
     bounded["issues"].as_array_mut().unwrap().truncate(1);
 
     let mut future_schema = bounded.clone();

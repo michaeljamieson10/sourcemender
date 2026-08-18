@@ -447,7 +447,7 @@ fn persisted_documents_bound_their_versioned_record_envelope() {
 
     let record = baseline["records"][0].clone();
     let mut duplicate = baseline.clone();
-    duplicate["records"] = serde_json::json!([record.clone(), record.clone()]);
+    duplicate["records"] = serde_json::json!([record, record]);
     assert!(serde_json::from_value::<ResearchDocument>(duplicate).is_err());
 
     let unique_record = |index: usize| {

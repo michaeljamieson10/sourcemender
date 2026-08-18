@@ -148,7 +148,7 @@ fn persisted_diagnosis_sets_enforce_the_complete_issue_registry() {
         serde_json::from_value(serde_json::json!({ "codes": all_codes })).unwrap();
     assert_eq!(at_limit.codes.len(), IssueCode::all().len());
 
-    let mut over_limit = all_codes.clone();
+    let mut over_limit = all_codes;
     over_limit.push(serde_json::json!(IssueCode::ResearchNotJson.as_str()));
     let error =
         serde_json::from_value::<OptionalDiagnosis>(serde_json::json!({ "codes": over_limit }))
