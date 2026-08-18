@@ -1,6 +1,7 @@
 //! Human-readable rendering of the receipt's evidence sequence.
 
 use crate::brightdata::ApprovalDecision;
+use crate::text::push_comma_separated;
 
 use super::RunReceipt;
 
@@ -53,12 +54,7 @@ fn add_initial_verdict(lines: &mut Vec<String>, receipt: &RunReceipt) {
     }
 
     let mut line = "First run REJECTED: missing ".to_owned();
-    for (index, field) in initial.failing_fields.iter().enumerate() {
-        if index != 0 {
-            line.push_str(", ");
-        }
-        line.push_str(field);
-    }
+    push_comma_separated(&mut line, initial.failing_fields.iter().map(String::as_str));
     lines.push(line);
 }
 

@@ -73,6 +73,17 @@ where
     I: IntoIterator<Item = &'a str>,
     I::IntoIter: Clone,
 {
+    let mut joined = String::new();
+    push_comma_separated(&mut joined, values);
+    joined
+}
+
+/// Append borrowed labels with the operator-facing `", "` separator.
+pub(crate) fn push_comma_separated<'a, I>(output: &mut String, values: I)
+where
+    I: IntoIterator<Item = &'a str>,
+    I::IntoIter: Clone,
+{
     let values = values.into_iter();
     let (count, value_bytes) = values.clone().fold((0_usize, 0_usize), |total, value| {
         (
@@ -81,14 +92,13 @@ where
         )
     });
     let separator_bytes = count.saturating_sub(1).saturating_mul(2);
-    let mut joined = String::with_capacity(value_bytes.saturating_add(separator_bytes));
+    output.reserve(value_bytes.saturating_add(separator_bytes));
     for (index, value) in values.enumerate() {
         if index != 0 {
-            joined.push_str(", ");
+            output.push_str(", ");
         }
-        joined.push_str(value);
+        output.push_str(value);
     }
-    joined
 }
 
 /// Borrow at most `max_chars` Unicode scalar values without splitting UTF-8.
@@ -335,6 +345,10 @@ mod tests {
         assert_eq!(comma_separated([].into_iter()), "");
         assert_eq!(comma_separated(["one"]), "one");
         assert_eq!(comma_separated(["one", "two", "three"]), "one, two, three");
+
+        let mut prefixed = "missing: ".to_owned();
+        push_comma_separated(&mut prefixed, ["one", "two"]);
+        assert_eq!(prefixed, "missing: one, two");
     }
 
     #[test]
