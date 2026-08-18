@@ -91,8 +91,9 @@ AI has two bounded roles:
 - A local model may rank and explain records that already passed validation.
 
 AI cannot change the contract, approve a repair, admit a failed record, invent
-an opportunity outside the validated title allowlist, or make verification
-pass. Those decisions remain deterministic Rust.
+an opportunity outside the validated title allowlist, duplicate an admitted
+opportunity, or make verification pass. Those decisions remain deterministic
+Rust.
 
 ## What scales today?
 

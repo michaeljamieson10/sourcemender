@@ -68,9 +68,9 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    replays both validator verdicts. Missing or unreadable evidence fails when
    the receipt claimed that evidence existed.
 
-Model output may rank already validated records or draft a briefing. It cannot
-approve a repair, manufacture a collected record, or turn a failed contract
-into a passing one.
+Model output may rank each already validated record once or draft a briefing.
+It cannot approve a repair, manufacture or duplicate a collected record, or
+turn a failed contract into a passing one.
 
 The two deterministic crates enforce this reviewability at compile time: every
 public item must be documented, every public `Result` must state its error

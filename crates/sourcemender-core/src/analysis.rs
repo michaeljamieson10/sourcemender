@@ -113,6 +113,12 @@ pub enum AnalysisError {
         /// Unrecognized model-authored title.
         title: String,
     },
+    /// The model repeated one admitted title in the same ranking.
+    #[error("the model ranked {title:?} more than once")]
+    DuplicateTitle {
+        /// Repeated model-authored title.
+        title: String,
+    },
     /// A prose field exceeded its character ceiling.
     #[error("{field} is {actual} characters; the limit is {max}")]
     TooLong {
@@ -211,9 +217,14 @@ fn parse_ranking(
         .iter()
         .map(|title| normalize_title(title))
         .collect::<BTreeSet<_>>();
+    let mut seen_titles = BTreeSet::new();
     let mut ranked = Vec::with_capacity(ranked_value.len());
     for entry in ranked_value {
-        ranked.push(parse_ranked_entry(entry, &normalized_titles)?);
+        ranked.push(parse_ranked_entry(
+            entry,
+            &normalized_titles,
+            &mut seen_titles,
+        )?);
     }
     ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
     Ok(ranked)
@@ -223,6 +234,7 @@ fn parse_ranking(
 fn parse_ranked_entry(
     entry: &serde_json::Value,
     normalized_titles: &BTreeSet<String>,
+    seen_titles: &mut BTreeSet<String>,
 ) -> Result<RankedOpportunity, AnalysisError> {
     let title = entry
         .get("title")
@@ -243,8 +255,12 @@ fn parse_ranked_entry(
     let title = title.to_owned();
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
-    if !normalized_titles.contains(&normalize_title(&title)) {
+    let normalized_title = normalize_title(&title);
+    if !normalized_titles.contains(&normalized_title) {
         return Err(AnalysisError::HallucinatedTitle { title });
+    }
+    if !seen_titles.insert(normalized_title) {
+        return Err(AnalysisError::DuplicateTitle { title });
     }
 
     // A missing or non-numeric score must not silently become a ranking this
@@ -423,6 +439,26 @@ mod tests {
     }
 
     #[test]
+    fn cosmetic_title_variants_cannot_duplicate_one_opportunity() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [
+                {"title": "Into the Scrape-Verse", "score": 90, "why": "first"},
+                {"title": "  into the   SCRAPE-VERSE ", "score": 80, "why": "same event"}
+            ],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+
+        assert_eq!(
+            parse_analysis(&raw, &request(), "m", None, at()).unwrap_err(),
+            AnalysisError::DuplicateTitle {
+                title: "into the   SCRAPE-VERSE".to_owned()
+            }
+        );
+    }
+
+    #[test]
     fn a_non_json_response_is_refused() {
         let error =
             parse_analysis(b"Sure! Here is my analysis:", &request(), "m", None, at()).unwrap_err();
@@ -570,16 +606,21 @@ mod tests {
 
     #[test]
     fn the_ranking_is_sorted_deterministically() {
+        let mut request = request();
+        request
+            .permitted_titles
+            .push("Another Verified Event".to_owned());
         let raw = serde_json::to_vec(&json!({
             "ranked": [
                 {"title": "Into the Scrape-Verse", "score": 40, "why": "a"},
-                {"title": "Into the Scrape-Verse", "score": 90, "why": "b"}
+                {"title": "Another Verified Event", "score": 90, "why": "b"}
             ],
             "briefing": "b", "narration": "n"
         }))
         .unwrap();
-        let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
+        let analysis = parse_analysis(&raw, &request, "m", None, at()).unwrap();
         assert_eq!(analysis.ranked[0].score, 90);
+        assert_eq!(analysis.ranked[0].title, "Another Verified Event");
         assert_eq!(analysis.ranked[1].score, 40);
     }
 
