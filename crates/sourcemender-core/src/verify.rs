@@ -65,6 +65,9 @@ pub struct RunEvidence<'a> {
 ///
 /// `contract` must be the contract the run declared; the caller resolves it
 /// from the receipt so a mismatched contract cannot silently "verify".
+/// An unreadable or oversized receipt becomes a failed `receipt.schema` report
+/// rather than an exception; the report pass predicate also requires the full
+/// registered check sequence, so that diagnostic-only report cannot pass.
 #[must_use]
 pub fn verify_run(
     evidence: &RunEvidence<'_>,

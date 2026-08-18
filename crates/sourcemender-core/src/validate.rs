@@ -68,6 +68,9 @@ impl PayloadIdentity {
 ///
 /// `now` is injected rather than read so staleness checks are testable and the
 /// whole function stays a pure function of its inputs.
+///
+/// Every outcome, including an oversized or malformed rejection, records the
+/// length and SHA-256 identity of the exact bytes supplied by the caller.
 #[must_use]
 pub fn validate_payload(
     raw: &[u8],
