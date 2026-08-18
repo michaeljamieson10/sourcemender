@@ -193,13 +193,26 @@ fn a_bot_check_page_is_distinguished_from_ordinary_html() {
 }
 
 #[test]
-fn a_scalar_payload_is_not_a_record() {
-    assert_rejected_with(b"42", &strict(), IssueCode::ResearchUnexpectedShape);
-    assert_rejected_with(
-        b"\"a string\"",
-        &strict(),
-        IssueCode::ResearchUnexpectedShape,
-    );
+fn scalar_payload_kinds_have_stable_diagnostics() {
+    for (raw, kind) in [
+        (b"null".as_slice(), "null"),
+        (b"true".as_slice(), "a boolean"),
+        (b"42".as_slice(), "a number"),
+        (b"\"a string\"".as_slice(), "a string"),
+    ] {
+        let outcome = validate_payload(raw, &strict(), now());
+        assert_eq!(outcome.report.status, ValidationStatus::Failed);
+        assert_eq!(outcome.report.issues.len(), 1);
+        assert_eq!(
+            outcome.report.issues[0].code,
+            IssueCode::ResearchUnexpectedShape
+        );
+        assert_eq!(
+            outcome.report.issues[0].detail,
+            format!("expected records, found {kind}")
+        );
+    }
+
     assert_rejected_with(
         br#"{"unrelated":"object"}"#,
         &strict(),

@@ -89,10 +89,7 @@ pub(super) fn extract_records_from_serialized_value(
     if encoded_bytes > MAX_PAYLOAD_BYTES {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
-            format!(
-                "payload is {} bytes; the bounded limit is {MAX_PAYLOAD_BYTES}",
-                encoded_bytes
-            ),
+            format!("payload is {encoded_bytes} bytes; the bounded limit is {MAX_PAYLOAD_BYTES}"),
         ));
         return None;
     }
