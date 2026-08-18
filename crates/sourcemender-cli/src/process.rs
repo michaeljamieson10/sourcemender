@@ -12,7 +12,7 @@ mod supervision;
 
 use capture::StreamCapture;
 #[cfg(test)]
-use capture::{spawn_collector, CaptureBudget};
+use capture::{spawn_pipe_reader, CaptureBudget};
 use supervision::{prepare_signal_forwarding, supervise_child, ActiveProcessGroup};
 
 #[derive(Debug)]

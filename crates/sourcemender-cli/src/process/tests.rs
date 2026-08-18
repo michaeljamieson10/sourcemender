@@ -103,7 +103,7 @@ fn terminates_a_worker_that_outlives_its_deadline() {
 #[test]
 fn a_pipe_read_failure_is_not_mistaken_for_end_of_stream() {
     let capture_failed = Arc::new(AtomicBool::new(false));
-    let reader = spawn_collector(
+    let reader = spawn_pipe_reader(
         FailingReader,
         Arc::clone(&capture_failed),
         Arc::new(CaptureBudget::new(1_024)),

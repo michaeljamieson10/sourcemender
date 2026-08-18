@@ -10,12 +10,12 @@ use super::WorkerProcessError;
 /// Fixed read size per pipe without charging 16 KiB to each reader's stack.
 const READ_CHUNK_BYTES: usize = 16 * 1024;
 
-type Collector = thread::JoinHandle<std::io::Result<Vec<u8>>>;
+type PipeReader = thread::JoinHandle<std::io::Result<Vec<u8>>>;
 
 /// Owns both pipe readers and their shared output budget.
 pub(super) struct StreamCapture {
-    stdout: Option<Collector>,
-    stderr: Option<Collector>,
+    stdout: Option<PipeReader>,
+    stderr: Option<PipeReader>,
     capture_failed: Arc<AtomicBool>,
     budget: Arc<CaptureBudget>,
 }
@@ -62,10 +62,10 @@ impl StreamCapture {
         let capture_failed = Arc::new(AtomicBool::new(false));
         let budget = Arc::new(CaptureBudget::new(output_limit));
         let stdout = child.stdout.take().map(|reader| {
-            spawn_collector(reader, Arc::clone(&capture_failed), Arc::clone(&budget))
+            spawn_pipe_reader(reader, Arc::clone(&capture_failed), Arc::clone(&budget))
         });
         let stderr = child.stderr.take().map(|reader| {
-            spawn_collector(reader, Arc::clone(&capture_failed), Arc::clone(&budget))
+            spawn_pipe_reader(reader, Arc::clone(&capture_failed), Arc::clone(&budget))
         });
 
         Self {
@@ -98,8 +98,8 @@ impl StreamCapture {
 
         // Join both before returning either error so neither pipe reader is
         // abandoned while it may still own a child-process handle.
-        let stdout = join_collector(stdout);
-        let stderr = join_collector(stderr);
+        let stdout = join_pipe_reader(stdout);
+        let stderr = join_pipe_reader(stderr);
         let stdout = stdout.map_err(WorkerProcessError::Capture)?;
         let stderr = stderr.map_err(WorkerProcessError::Capture)?;
         if budget.was_exceeded() {
@@ -110,20 +110,20 @@ impl StreamCapture {
     }
 }
 
-fn join_collector(collector: Option<Collector>) -> std::io::Result<Vec<u8>> {
-    let Some(collector) = collector else {
+fn join_pipe_reader(reader: Option<PipeReader>) -> std::io::Result<Vec<u8>> {
+    let Some(reader) = reader else {
         return Ok(Vec::new());
     };
-    collector
+    reader
         .join()
         .unwrap_or_else(|_| Err(std::io::Error::other("output collector thread panicked")))
 }
 
-pub(super) fn spawn_collector(
+pub(super) fn spawn_pipe_reader(
     mut reader: impl Read + Send + 'static,
     capture_failed: Arc<AtomicBool>,
     budget: Arc<CaptureBudget>,
-) -> Collector {
+) -> PipeReader {
     thread::spawn(move || {
         let mut buffer = vec![0_u8; READ_CHUNK_BYTES].into_boxed_slice();
         let mut output = Vec::new();
