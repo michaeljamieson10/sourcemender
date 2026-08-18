@@ -298,7 +298,8 @@ still requiring the complete deterministic report—schema, contract, counts,
 payload identity, and ordered diagnostics—to match. Each receipt-sized verdict
 summary must also re-derive exactly from that full report. Each round enters
 that protocol as a named `CollectionEvidence` view, preventing the optional
-payload and validation byte slices from being swapped positionally. A
+payload and validation byte slices from being swapped positionally, and exits
+as named `CollectionChecks` fingerprint/determinism rows for the same reason. A
 persisted report cannot claim `passed` while retaining issues or claim `failed`
 without any diagnosis. The document check in
 [`verify/document.rs`](../crates/sourcemender-core/src/verify/document.rs)
