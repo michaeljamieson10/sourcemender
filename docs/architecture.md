@@ -101,7 +101,8 @@ environment access from every other core module, including grouped or direct
    prompt names the rejected fields and explicitly preserves fields that
    already work. Journal admission then binds the request to the active run,
    and independent verification binds its diagnosis back to the stored
-   rejection.
+   rejection and re-derives the exact prompt from that diagnosis. Rewriting
+   both a prompt and its receipt fingerprint therefore still fails closed.
 4. **Approval is a state transition.** The run journal has no legal path from
    validation failure to re-collection that bypasses `AwaitingApproval` and
    `HealApproved`. Accepted transition times never move backward, while

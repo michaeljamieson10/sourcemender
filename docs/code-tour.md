@@ -240,6 +240,9 @@ allowed to repair extraction logic; it is not allowed to redefine acceptance.
 The fixed structural-repair clauses and field-scoped prefix/suffix are named
 separately from diagnosis assembly, and protocol tests pin the resulting
 request fingerprint so a wording change cannot be mistaken for a refactor.
+Replay also rebuilds the canonical prompt from the persisted issue-code and
+field diagnosis; changing both the instruction and its receipt hash therefore
+still fails the request proof.
 The report must use the current validation schema, match the selected contract,
 carry a named diagnosis, and predate the request before any Bright Data repair
 request is built.
