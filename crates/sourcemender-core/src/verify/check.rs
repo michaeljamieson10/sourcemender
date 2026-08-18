@@ -204,4 +204,16 @@ impl VerificationCheck {
             actual: None,
         }
     }
+
+    /// Whether a persisted row still matches the shape implied by its status.
+    pub(super) fn is_well_formed(&self) -> bool {
+        self.title == self.id.title()
+            && !self.detail.trim().is_empty()
+            && match self.status {
+                CheckStatus::Passed | CheckStatus::Skipped => {
+                    self.expected.is_none() && self.actual.is_none()
+                }
+                CheckStatus::Failed => self.expected.is_some() && self.actual.is_some(),
+            }
+    }
 }

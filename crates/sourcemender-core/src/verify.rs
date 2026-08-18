@@ -132,8 +132,9 @@ impl VerificationReport {
             && self
                 .checks
                 .iter()
-                .map(|check| check.id)
-                .eq(CheckId::all().iter().copied())
+                .zip(CheckId::all())
+                .all(|(check, expected_id)| check.id == *expected_id && check.is_well_formed())
+            && self.checks.len() == CheckId::all().len()
     }
 }
 
@@ -728,6 +729,26 @@ mod tests {
             !report.passed(),
             "an obsolete report schema was treated as current"
         );
+    }
+
+    #[test]
+    fn structurally_inconsistent_check_rows_never_pass() {
+        let fixture = fixture();
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert!(report.passed());
+
+        let mut mislabelled = report.clone();
+        mislabelled.checks[0].title = "A nicer claim than this check proves".to_owned();
+        assert!(!mislabelled.passed());
+
+        let mut context_on_pass = report.clone();
+        context_on_pass.checks[0].expected = Some("forged context".to_owned());
+        assert!(!context_on_pass.passed());
+        assert_eq!(context_on_pass.counts().1, 1);
+
+        let mut blank = report;
+        blank.checks[0].detail.clear();
+        assert!(!blank.passed());
     }
 
     #[test]

@@ -86,8 +86,9 @@ schema.
 
 Missing, unreadable, changed, or inconsistent claimed evidence fails the
 verification. A report itself only passes when it retains the current schema
-and all 14 registered checks in canonical order, so truncating the summary does
-not erase an obligation. Start at
+and all 14 registered checks in canonical order, with canonical titles and
+status-appropriate comparison fields. Truncating or internally contradicting
+the summary therefore does not erase an obligation. Start at
 [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs) for the
 complete check registry.
 
