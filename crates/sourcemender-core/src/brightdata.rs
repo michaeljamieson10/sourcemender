@@ -73,11 +73,15 @@ impl HealStatus {
     /// Normalize documented and observed CLI status spellings.
     #[must_use]
     pub fn from_wire(value: &str) -> Self {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "awaiting_approval" | "awaiting-approval" => Self::AwaitingApproval,
-            "done" | "completed" | "succeeded" | "success" => Self::Done,
-            "failed" | "error" => Self::Failed,
-            other => Self::Other(other.to_owned()),
+        let trimmed = value.trim();
+        if matches_any_ascii_case(trimmed, &["awaiting_approval", "awaiting-approval"]) {
+            Self::AwaitingApproval
+        } else if matches_any_ascii_case(trimmed, &["done", "completed", "succeeded", "success"]) {
+            Self::Done
+        } else if matches_any_ascii_case(trimmed, &["failed", "error"]) {
+            Self::Failed
+        } else {
+            Self::Other(trimmed.to_ascii_lowercase())
         }
     }
 
@@ -91,6 +95,13 @@ impl HealStatus {
             Self::Other(value) => value.as_str(),
         }
     }
+}
+
+/// Compare a wire token with a short closed alias list without allocating.
+fn matches_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
+    aliases
+        .iter()
+        .any(|alias| value.eq_ignore_ascii_case(alias))
 }
 
 #[cfg(test)]
@@ -540,7 +551,7 @@ mod tests {
         assert_eq!(HealStatus::from_wire("DONE"), HealStatus::Done);
         assert_eq!(HealStatus::from_wire("failed"), HealStatus::Failed);
         assert_eq!(
-            HealStatus::from_wire("queued"),
+            HealStatus::from_wire("  QuEuEd  "),
             HealStatus::Other("queued".to_owned())
         );
     }
