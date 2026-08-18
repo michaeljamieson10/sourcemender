@@ -692,6 +692,9 @@ fn approval_must_match_the_proposal_that_was_reviewed() {
         .unwrap();
     assert_eq!(journal.state, RunState::HealApproved);
     assert!(journal.pending_approval.is_none());
+    let decision = journal.events.last().expect("approval appends one event");
+    assert_eq!(decision.state, RunState::HealApproved);
+    assert_eq!(decision.detail, "operator approved the proposed repair");
     assert_eq!(
         approved.collector_id.as_str().as_ptr(),
         pending_collector_buffer
@@ -718,6 +721,9 @@ fn rejecting_a_repair_ends_the_run_without_changing_the_collector() {
     assert_eq!(journal.state, RunState::HealRejected);
     assert!(journal.state.is_terminal());
     assert!(journal.pending_approval.is_none());
+    let decision = journal.events.last().expect("rejection appends one event");
+    assert_eq!(decision.state, RunState::HealRejected);
+    assert_eq!(decision.detail, "operator rejected the proposed repair");
 }
 
 #[test]

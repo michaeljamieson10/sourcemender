@@ -5,6 +5,29 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 use super::{PendingApproval, RunError, RunJournal, RunState};
 use crate::heal::{HealProposal, HealRequest};
 
+/// One operator decision and the durable event meaning it must produce.
+#[derive(Clone, Copy)]
+enum RepairDecisionTransition {
+    Approve,
+    Reject,
+}
+
+impl RepairDecisionTransition {
+    const fn state(self) -> RunState {
+        match self {
+            Self::Approve => RunState::HealApproved,
+            Self::Reject => RunState::HealRejected,
+        }
+    }
+
+    const fn detail(self) -> &'static str {
+        match self {
+            Self::Approve => "operator approved the proposed repair",
+            Self::Reject => "operator rejected the proposed repair",
+        }
+    }
+}
+
 impl RunJournal {
     /// Durably reserve one repair round before the remote request can run.
     ///
@@ -184,12 +207,7 @@ impl RunJournal {
         reviewed: Fingerprint,
         at: UtcTimestamp,
     ) -> Result<PendingApproval, RunError> {
-        self.record_decision(
-            reviewed,
-            at,
-            RunState::HealApproved,
-            "operator approved the proposed repair",
-        )
+        self.record_decision(reviewed, at, RepairDecisionTransition::Approve)
     }
 
     /// Reject the pending repair. The collector is left unchanged.
@@ -204,12 +222,7 @@ impl RunJournal {
         reviewed: Fingerprint,
         at: UtcTimestamp,
     ) -> Result<PendingApproval, RunError> {
-        self.record_decision(
-            reviewed,
-            at,
-            RunState::HealRejected,
-            "operator rejected the proposed repair",
-        )
+        self.record_decision(reviewed, at, RepairDecisionTransition::Reject)
     }
 
     /// Bind either operator decision to the proposal before recording it.
@@ -217,11 +230,15 @@ impl RunJournal {
         &mut self,
         reviewed: Fingerprint,
         at: UtcTimestamp,
-        next: RunState,
-        detail: &'static str,
+        decision: RepairDecisionTransition,
     ) -> Result<PendingApproval, RunError> {
         let proposal_fingerprint = self.pending_proposal_fingerprint(reviewed)?;
-        self.transition_content(next, at, detail, proposal_fingerprint)?;
+        self.transition_content(
+            decision.state(),
+            at,
+            decision.detail(),
+            proposal_fingerprint,
+        )?;
         self.take_pending_after_decision()
     }
 
