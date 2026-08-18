@@ -104,6 +104,10 @@ enum ProductStage {
 
 impl ProductStage {
     /// Whether this frontier includes every identity required by `other`.
+    // Rust 1.88 does not count anonymous const assertions as uses for
+    // dead-code analysis, even though removing this method breaks the policy
+    // proof below.
+    #[allow(dead_code)]
     const fn contains(self, other: Self) -> bool {
         match other {
             Self::None => true,
