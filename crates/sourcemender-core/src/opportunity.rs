@@ -292,10 +292,16 @@ pub struct ResearchDocument {
 }
 
 impl ResearchDocument {
-    #[must_use]
+    /// Wrap records that have already passed the selected contract.
+    ///
+    /// This constructor does not revalidate caller-built records. Untrusted
+    /// collector bytes must enter through [`crate::validate_payload`], and
+    /// persisted document bytes through [`crate::validate_document_bytes`].
+    ///
     /// `collected_at` is injected, never read from the ambient clock — this
     /// crate is pure by contract, and a constructor that quietly reads the time
     /// would be the single exception.
+    #[must_use]
     pub fn new(
         contract_id: impl Into<String>,
         records: Vec<ResearchOpportunity>,
