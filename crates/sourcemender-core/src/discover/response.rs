@@ -13,11 +13,11 @@ use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 use crate::text::collapse_printable_whitespace_bounded;
 
 /// Bright Data CLI spellings observed across supported response envelopes.
-const RESULT_ARRAY_ALIASES: [&str; 5] = ["results", "data", "items", "sources", "rows"];
-const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"];
-const TITLE_ALIASES: [&str; 3] = ["title", "name", "headline"];
-const SNIPPET_ALIASES: [&str; 4] = ["snippet", "description", "summary", "content"];
-const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
+pub(super) const RESULT_ARRAY_ALIASES: [&str; 5] = ["results", "data", "items", "sources", "rows"];
+pub(super) const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"];
+pub(super) const TITLE_ALIASES: [&str; 3] = ["title", "name", "headline"];
+pub(super) const SNIPPET_ALIASES: [&str; 4] = ["snippet", "description", "summary", "content"];
+pub(super) const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
 
 /// Parse and validate a Bright Data discovery response.
 ///

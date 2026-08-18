@@ -1,4 +1,7 @@
 use super::response::bounded_text;
+use super::response::{
+    RELEVANCE_ALIASES, RESULT_ARRAY_ALIASES, SNIPPET_ALIASES, TITLE_ALIASES, URL_ALIASES,
+};
 use super::*;
 use crate::brightdata::AdapterError;
 use crate::opportunity::MAX_TITLE_CHARS;
@@ -186,7 +189,7 @@ fn ten_pages_of_one_site_count_as_one_source() {
 
 #[test]
 fn envelope_spellings_are_unwrapped() {
-    for key in ["results", "data", "items", "sources", "rows"] {
+    for key in RESULT_ARRAY_ALIASES {
         let report = parse(&json!({key: [{"url": "https://example.com/x", "title": "X"}]}));
         assert!(report.is_ok(), "{key} was not unwrapped");
     }
@@ -200,13 +203,22 @@ fn envelope_spellings_are_unwrapped() {
 
 #[test]
 fn alias_field_names_are_accepted() {
-    let report = parse(&json!([
-        {"link": "https://example.com/x", "headline": "Aliased", "description": "text", "score": 70}
-    ]))
-    .unwrap();
-    assert_eq!(report.sources[0].title, "Aliased");
-    assert_eq!(report.sources[0].snippet.as_deref(), Some("text"));
-    assert_eq!(report.sources[0].relevance, Some(70));
+    for key in URL_ALIASES {
+        let report = parse(&json!([{key: "https://example.com/x", "title": "X"}])).unwrap();
+        assert_eq!(report.sources[0].url.as_str(), "https://example.com/x");
+    }
+    for key in TITLE_ALIASES {
+        let report = parse(&json!([{"url": "https://example.com/x", key: "Aliased"}])).unwrap();
+        assert_eq!(report.sources[0].title, "Aliased");
+    }
+    for key in SNIPPET_ALIASES {
+        let report = parse(&json!([{"url": "https://example.com/x", key: "text"}])).unwrap();
+        assert_eq!(report.sources[0].snippet.as_deref(), Some("text"));
+    }
+    for key in RELEVANCE_ALIASES {
+        let report = parse(&json!([{"url": "https://example.com/x", key: 70}])).unwrap();
+        assert_eq!(report.sources[0].relevance, Some(70));
+    }
 }
 
 // --- Remote text normalization and terminal safety -----------------------
