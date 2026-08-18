@@ -85,18 +85,22 @@ impl HealRequest {
     /// property for an evidence format than the narrow gap it closes.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
-        let mut payload = String::new();
-        payload.push_str(self.collector_id.as_str());
-        payload.push('\n');
-        payload.push_str(&self.contract_id);
-        payload.push('\n');
-        for field in &self.failing_fields {
-            payload.push_str(field.as_str());
-            payload.push(',');
-        }
-        payload.push('\n');
-        payload.push_str(self.prompt.as_str());
-        Fingerprint::sha256_namespaced("research-heal-request", payload)
+        let prefix: [&[u8]; 4] = [
+            self.collector_id.as_str().as_bytes(),
+            b"\n",
+            self.contract_id.as_bytes(),
+            b"\n",
+        ];
+        let fields = self
+            .failing_fields
+            .iter()
+            .flat_map(|field| [field.as_str().as_bytes(), &b","[..]]);
+        let suffix: [&[u8]; 2] = [b"\n", self.prompt.as_str().as_bytes()];
+
+        Fingerprint::sha256_namespaced_parts(
+            "research-heal-request",
+            prefix.into_iter().chain(fields).chain(suffix),
+        )
     }
 }
 
@@ -315,6 +319,30 @@ mod tests {
             first.fingerprint(),
             second.fingerprint(),
             "an approval must survive a resume at a different time"
+        );
+    }
+
+    #[test]
+    fn request_fingerprints_retain_the_established_field_protocol() {
+        let (report, contract) = failed_report();
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        let mut legacy_payload = format!(
+            "{}\n{}\n",
+            request.collector_id.as_str(),
+            request.contract_id
+        );
+        for field in &request.failing_fields {
+            legacy_payload.push_str(field.as_str());
+            legacy_payload.push(',');
+        }
+        legacy_payload.push('\n');
+        legacy_payload.push_str(request.prompt.as_str());
+
+        assert_eq!(
+            request.fingerprint(),
+            Fingerprint::sha256_namespaced("research-heal-request", legacy_payload)
         );
     }
 
