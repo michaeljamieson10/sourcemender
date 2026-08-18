@@ -26,10 +26,7 @@ impl UtcTimestamp {
 
     pub fn now() -> Self {
         let now = OffsetDateTime::now_utc();
-        Self(
-            now.replace_nanosecond(0)
-                .expect("zero nanoseconds are valid"),
-        )
+        Self(now.replace_nanosecond(0).unwrap_or(now))
     }
 
     pub const fn as_datetime(self) -> OffsetDateTime {
@@ -37,18 +34,35 @@ impl UtcTimestamp {
     }
 
     pub fn to_rfc3339(self) -> String {
-        self.0
-            .format(&Rfc3339)
-            .expect("an OffsetDateTime always formats as RFC 3339")
+        let mut value = format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+            self.0.year(),
+            u8::from(self.0.month()),
+            self.0.day(),
+            self.0.hour(),
+            self.0.minute(),
+            self.0.second(),
+        );
+        let nanosecond = self.0.nanosecond();
+        if nanosecond != 0 {
+            let fraction = format!("{nanosecond:09}");
+            value.push('.');
+            value.push_str(fraction.trim_end_matches('0'));
+        }
+        value.push('Z');
+        value
     }
 
     /// Emit the UTC offset spelling used by the existing Python-v1 learning
     /// records. Parsing treats `Z` and `+00:00` as the same instant, while
     /// canonical learning output retains this compatibility spelling.
     pub fn to_python_v1(self) -> String {
-        self.to_rfc3339()
-            .strip_suffix('Z')
-            .map_or_else(|| self.to_rfc3339(), |value| format!("{value}+00:00"))
+        let mut canonical = self.to_rfc3339();
+        if canonical.ends_with('Z') {
+            canonical.pop();
+            canonical.push_str("+00:00");
+        }
+        canonical
     }
 }
 
@@ -105,5 +119,21 @@ mod tests {
     fn emits_python_v1_utc_offset_spelling() {
         let timestamp = UtcTimestamp::parse("2026-07-25T12:30:00Z").unwrap();
         assert_eq!(timestamp.to_python_v1(), "2026-07-25T12:30:00+00:00");
+    }
+
+    #[test]
+    fn total_formatter_matches_the_rfc3339_formatter() {
+        for value in [
+            "2026-07-25T12:30:00Z",
+            "2026-07-25T12:30:00.1Z",
+            "2026-07-25T12:30:00.123456789Z",
+            "1999-12-31T23:59:59.001Z",
+        ] {
+            let timestamp = UtcTimestamp::parse(value).unwrap();
+            assert_eq!(
+                timestamp.to_rfc3339(),
+                timestamp.as_datetime().format(&Rfc3339).unwrap()
+            );
+        }
     }
 }

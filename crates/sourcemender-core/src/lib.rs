@@ -1,5 +1,15 @@
 //! SourceMender — deterministic extraction contracts for Bright Data research
 //! collection.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unwrap_used
+    )
+)]
 //!
 //! This crate is deliberately pure: no subprocess, no network, no ambient
 //! clock. It owns the versioned record schema, the extraction contract, and the

@@ -1,5 +1,16 @@
 //! Small validated primitives shared by SourceMender's deterministic core.
 
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::expect_used,
+        clippy::panic,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unwrap_used
+    )
+)]
+
 mod error;
 mod fingerprint;
 mod path;
