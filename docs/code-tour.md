@@ -20,7 +20,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | --- | --- | --- | --- |
 | 1. Contract | What must the collector return? | [`contract.rs`](../crates/sourcemender-core/src/contract.rs) | `config.json` |
 | 2. Create/run | How is Scraper Studio invoked safely? | [`input.rs`](../crates/sourcemender-core/src/brightdata/input.rs), [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`binary.rs`](../crates/sourcemender-core/src/brightdata/binary.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
-| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
+| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`payload.rs`](../crates/sourcemender-core/src/validate/payload.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`field.rs`](../crates/sourcemender-core/src/validate/record/field.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
 | 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs) | `heal-request.json` |
 | 5. Review | What did Bright Data propose, and where does execution stop? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `heal-response.json`, `heal-proposal.json` |
 | 6. Approve | Did a human approve this exact proposal? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
@@ -32,6 +32,12 @@ The CLI orchestration lives in
 [`signal_cli.rs`](../crates/sourcemender-cli/src/signal_cli.rs). It performs
 effects, but all admission, state-transition, and verification decisions are
 delegated to the deterministic core.
+
+The validation boundary has the same staged shape as the data: `payload.rs`
+admits bounded structured bytes, `record.rs` checks cross-field domain rules,
+`record/field.rs` parses each typed value, and `issue.rs` gives every rejection
+a stable machine-readable identity. `validate.rs` only orchestrates those
+stages and decides whether a canonical document may exist.
 
 The Bright Data boundary is intentionally readable as four small policies:
 `input.rs` admits values that are safe to place in argv, `operation.rs`
