@@ -50,12 +50,45 @@ struct RunStateSpec {
     wire_name: &'static str,
     summary: &'static str,
     allowed_next: &'static [RunState],
-    requires_event_identity: bool,
-    continues_previous_identity: bool,
-    requires_content_identity: bool,
-    paused_for_decision: bool,
+    identity: EventIdentityPolicy,
+    decision: DecisionGate,
     permitted_products: ProductStage,
     required_products: ProductStage,
+}
+
+/// Identity proof one durable event must carry.
+///
+/// The variants encode the valid combinations directly: content-bound and
+/// predecessor-continuing evidence always has an event identity. A state row
+/// therefore cannot accidentally request one without the prerequisite proof.
+#[derive(Clone, Copy)]
+enum EventIdentityPolicy {
+    None,
+    Event,
+    ContinuedEvent,
+    Content,
+    ContinuedContent,
+}
+
+impl EventIdentityPolicy {
+    const fn requires_event(self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    const fn continues_previous(self) -> bool {
+        matches!(self, Self::ContinuedEvent | Self::ContinuedContent)
+    }
+
+    const fn requires_content(self) -> bool {
+        matches!(self, Self::Content | Self::ContinuedContent)
+    }
+}
+
+/// Whether progress stops at this state for an explicit operator decision.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DecisionGate {
+    Continue,
+    Paused,
 }
 
 /// Furthest product identity a lifecycle state may or must retain.
@@ -82,53 +115,50 @@ impl ProductStage {
 macro_rules! state_spec {
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity false, continues_identity false, content_identity false, paused false, products None / None)
+            identity None, decision Continue, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; event_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity false, content_identity false, paused false, products None / None)
+            identity Event, decision Continue, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; event_identity, continues_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity true, content_identity false, paused false, products None / None)
+            identity ContinuedEvent, decision Continue, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity false, content_identity true, paused false, products None / None)
+            identity Content, decision Continue, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, continues_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity true, content_identity true, paused false, products None / None)
+            identity ContinuedContent, decision Continue, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, paused) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity false, content_identity true, paused true, products None / None)
+            identity Content, decision Paused, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, paused, continues_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity true, content_identity true, paused true, products None / None)
+            identity ContinuedContent, decision Paused, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; products $permitted:ident / $required:ident) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity false, continues_identity false, content_identity false, paused false, products $permitted / $required)
+            identity None, decision Continue, products $permitted / $required)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; event_identity, products $permitted:ident / $required:ident) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, continues_identity false, content_identity false, paused false, products $permitted / $required)
+            identity Event, decision Continue, products $permitted / $required)
     };
     (@full $state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?];
-        event_identity $event_identity:literal, continues_identity $continues_identity:literal,
-        content_identity $content_identity:literal, paused $paused:literal,
+        identity $identity:ident, decision $decision:ident,
         products $permitted:ident / $required:ident) => {
         RunStateSpec {
             state: RunState::$state,
             wire_name: $wire,
             summary: $summary,
             allowed_next: &[$(RunState::$next),*],
-            requires_event_identity: $event_identity,
-            continues_previous_identity: $continues_identity,
-            requires_content_identity: $content_identity,
-            paused_for_decision: $paused,
+            identity: EventIdentityPolicy::$identity,
+            decision: DecisionGate::$decision,
             permitted_products: ProductStage::$permitted,
             required_products: ProductStage::$required,
         }
@@ -190,19 +220,11 @@ const _: () = {
         assert!(is_lowercase_registry_key(RUN_STATE_SPECS[index].wire_name));
         assert!(!RUN_STATE_SPECS[index].summary.is_empty());
         assert!(
-            !RUN_STATE_SPECS[index].paused_for_decision
-                || RUN_STATE_SPECS[index].requires_content_identity
+            !matches!(RUN_STATE_SPECS[index].decision, DecisionGate::Paused)
+                || RUN_STATE_SPECS[index].identity.requires_content()
         );
         assert!(
-            !RUN_STATE_SPECS[index].requires_content_identity
-                || RUN_STATE_SPECS[index].requires_event_identity
-        );
-        assert!(
-            !RUN_STATE_SPECS[index].continues_previous_identity
-                || RUN_STATE_SPECS[index].requires_event_identity
-        );
-        assert!(
-            !RUN_STATE_SPECS[index].paused_for_decision
+            !matches!(RUN_STATE_SPECS[index].decision, DecisionGate::Paused)
                 || !RUN_STATE_SPECS[index].allowed_next.is_empty()
         );
         assert!(
@@ -338,27 +360,27 @@ impl RunState {
     /// Whether the run is paused for a human decision.
     #[must_use]
     pub const fn is_paused(self) -> bool {
-        self.spec().paused_for_decision
+        matches!(self.spec().decision, DecisionGate::Paused)
     }
 
     /// Whether a durable event in this state must carry the identity of the
     /// request or proposal it records.
     pub(crate) const fn requires_content_identity(self) -> bool {
-        self.spec().requires_content_identity
+        self.spec().identity.requires_content()
     }
 
     /// Whether a resumed journal event in this state must retain the identity
     /// of the payload, verdict, request, proposal, decision, or product it
     /// records.
     pub(crate) const fn requires_event_identity(self) -> bool {
-        self.spec().requires_event_identity
+        self.spec().identity.requires_event()
     }
 
     /// Whether this event must carry the same identity as its direct
     /// predecessor: a verdict continues its collection, and review/decision
     /// states continue one proposal.
     pub(crate) const fn continues_previous_identity(self) -> bool {
-        self.spec().continues_previous_identity
+        self.spec().identity.continues_previous()
     }
 
     /// Whether a receipt in this state may retain an accepted document.
