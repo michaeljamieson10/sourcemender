@@ -109,7 +109,16 @@ fn a_single_record_object_is_accepted_without_an_array_wrapper() {
 
 #[test]
 fn a_collector_envelope_is_unwrapped() {
-    for key in ["data", "results", "records", "items", "rows"] {
+    for key in [
+        "data",
+        "results",
+        "records",
+        "items",
+        "rows",
+        "events",
+        "hackathons",
+        "opportunities",
+    ] {
         let raw = serde_json::to_vec(&json!({ key: [complete_record()] })).unwrap();
         assert_eq!(
             validate_payload(&raw, &strict(), now()).report.status,

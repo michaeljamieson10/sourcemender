@@ -220,19 +220,21 @@ fn records_from_object(
 /// of them either at the root or inside its per-input result array. Keeping the
 /// allowlist explicit avoids interpreting an arbitrary array-valued field such
 /// as `source_evidence` as another record set.
+const RECORD_ENVELOPE_KEYS: [&str; 8] = [
+    "data",
+    "results",
+    "records",
+    "items",
+    "rows",
+    "events",
+    "hackathons",
+    "opportunities",
+];
+
 fn take_known_record_envelope(object: &mut Map<String, Value>) -> Option<Vec<Value>> {
-    let key = [
-        "data",
-        "results",
-        "records",
-        "items",
-        "rows",
-        "events",
-        "hackathons",
-        "opportunities",
-    ]
-    .into_iter()
-    .find(|key| object.get(*key).is_some_and(Value::is_array))?;
+    let key = RECORD_ENVELOPE_KEYS
+        .into_iter()
+        .find(|key| object.get(*key).is_some_and(Value::is_array))?;
     match object.remove(key)? {
         Value::Array(items) => Some(items),
         _ => None,
