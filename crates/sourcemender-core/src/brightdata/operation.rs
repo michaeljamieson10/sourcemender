@@ -48,15 +48,50 @@ pub enum TimeoutClass {
     AiJob,
 }
 
+/// One authoritative row for each worker deadline class.
+struct TimeoutSpec {
+    class: TimeoutClass,
+    outer_seconds: u64,
+    cli_seconds: Option<u64>,
+}
+
+macro_rules! timeout_spec {
+    ($class:ident, $outer:expr, $cli:expr) => {
+        TimeoutSpec {
+            class: TimeoutClass::$class,
+            outer_seconds: $outer,
+            cli_seconds: $cli,
+        }
+    };
+}
+
+const TIMEOUT_CLASS_COUNT: usize = TimeoutClass::AiJob as usize + 1;
+const TIMEOUT_SPECS: [TimeoutSpec; TIMEOUT_CLASS_COUNT] = [
+    timeout_spec!(Immediate, 60, None),
+    timeout_spec!(Collection, 15 * 60, Some(10 * 60)),
+    timeout_spec!(AiJob, 30 * 60, Some(20 * 60)),
+];
+
+// Direct indexing is safe only while each row follows its enum declaration.
+const _: () = {
+    let mut index = 0;
+    while index < TIMEOUT_SPECS.len() {
+        assert!(TIMEOUT_SPECS[index].class as usize == index);
+        index += 1;
+    }
+};
+
 impl TimeoutClass {
+    const fn spec(self) -> &'static TimeoutSpec {
+        let spec = &TIMEOUT_SPECS[self as usize];
+        debug_assert!(spec.class as usize == self as usize);
+        spec
+    }
+
     /// Outer Rust deadline after which the whole worker process group stops.
     #[must_use]
     pub const fn duration(self) -> Duration {
-        match self {
-            Self::Immediate => Duration::from_secs(60),
-            Self::Collection => Duration::from_secs(15 * 60),
-            Self::AiJob => Duration::from_secs(30 * 60),
-        }
+        Duration::from_secs(self.spec().outer_seconds)
     }
 
     /// The `--timeout` value handed to the Bright Data CLI itself, in seconds.
@@ -65,11 +100,7 @@ impl TimeoutClass {
     /// polling timeout before Rust reaches for SIGTERM.
     #[must_use]
     pub const fn cli_seconds(self) -> Option<u64> {
-        match self {
-            Self::Immediate => None,
-            Self::Collection => Some(10 * 60),
-            Self::AiJob => Some(20 * 60),
-        }
+        self.spec().cli_seconds
     }
 }
 
@@ -132,28 +163,85 @@ pub enum ScraperOperation {
     },
 }
 
+/// Data-free identity used to index the operation policy registry.
+#[derive(Clone, Copy)]
+enum OperationKind {
+    Version,
+    Create,
+    Run,
+    Heal,
+    Approve,
+    Discover,
+}
+
+/// One authoritative policy row for each allowlisted remote operation.
+struct OperationSpec {
+    kind: OperationKind,
+    label: &'static str,
+    timeout_class: TimeoutClass,
+    mutates_remote_state: bool,
+}
+
+macro_rules! operation_spec {
+    ($kind:ident, $label:literal, $timeout:ident, $mutates:literal) => {
+        OperationSpec {
+            kind: OperationKind::$kind,
+            label: $label,
+            timeout_class: TimeoutClass::$timeout,
+            mutates_remote_state: $mutates,
+        }
+    };
+}
+
+const OPERATION_KIND_COUNT: usize = OperationKind::Discover as usize + 1;
+const OPERATION_SPECS: [OperationSpec; OPERATION_KIND_COUNT] = [
+    operation_spec!(Version, "version", Immediate, false),
+    operation_spec!(Create, "scraper.create", AiJob, true),
+    operation_spec!(Run, "scraper.run", Collection, false),
+    operation_spec!(Heal, "scraper.heal", AiJob, true),
+    operation_spec!(Approve, "scraper.approve", AiJob, true),
+    operation_spec!(Discover, "discover", Collection, false),
+];
+
+// As above, an out-of-order policy row must fail while compiling the crate.
+const _: () = {
+    let mut index = 0;
+    while index < OPERATION_SPECS.len() {
+        assert!(OPERATION_SPECS[index].kind as usize == index);
+        index += 1;
+    }
+};
+
+impl OperationKind {
+    const fn spec(self) -> &'static OperationSpec {
+        let spec = &OPERATION_SPECS[self as usize];
+        debug_assert!(spec.kind as usize == self as usize);
+        spec
+    }
+}
+
 impl ScraperOperation {
+    const fn kind(&self) -> OperationKind {
+        match self {
+            Self::Version => OperationKind::Version,
+            Self::Create { .. } => OperationKind::Create,
+            Self::Run { .. } => OperationKind::Run,
+            Self::Heal { .. } => OperationKind::Heal,
+            Self::Approve { .. } => OperationKind::Approve,
+            Self::Discover { .. } => OperationKind::Discover,
+        }
+    }
+
     /// A stable label for receipts and progress output.
     #[must_use]
     pub const fn label(&self) -> &'static str {
-        match self {
-            Self::Version => "version",
-            Self::Create { .. } => "scraper.create",
-            Self::Run { .. } => "scraper.run",
-            Self::Heal { .. } => "scraper.heal",
-            Self::Approve { .. } => "scraper.approve",
-            Self::Discover { .. } => "discover",
-        }
+        self.kind().spec().label
     }
 
     /// Deadline policy appropriate for this operation class.
     #[must_use]
     pub const fn timeout_class(&self) -> TimeoutClass {
-        match self {
-            Self::Version => TimeoutClass::Immediate,
-            Self::Run { .. } | Self::Discover { .. } => TimeoutClass::Collection,
-            Self::Create { .. } | Self::Heal { .. } | Self::Approve { .. } => TimeoutClass::AiJob,
-        }
+        self.kind().spec().timeout_class
     }
 
     /// Whether this operation changes durable Scraper Studio configuration.
@@ -163,10 +251,7 @@ impl ScraperOperation {
     /// collector configuration.
     #[must_use]
     pub const fn mutates_remote_state(&self) -> bool {
-        matches!(
-            self,
-            Self::Create { .. } | Self::Heal { .. } | Self::Approve { .. }
-        )
+        self.kind().spec().mutates_remote_state
     }
 
     /// The exact arguments to hand the Bright Data executable.
