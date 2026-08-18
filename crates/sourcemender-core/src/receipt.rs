@@ -13,10 +13,13 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
 
+mod error;
 mod narrative;
 mod persistence;
 mod privacy;
 mod shape;
+
+pub use error::ReceiptError;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
 use crate::issue::IssueCode;
@@ -234,23 +237,6 @@ impl RunDurations {
                 .saturating_add(self.validate_ms.unwrap_or(0)),
         )
     }
-}
-
-/// Something in a receipt would have leaked.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum ReceiptError {
-    /// Serialized receipt contained a private absolute path.
-    #[error("receipt would persist a private absolute path")]
-    PrivatePath,
-    /// Serialized receipt contained credential-shaped text.
-    #[error("receipt would persist credential-shaped text")]
-    SecretLeak,
-    /// Receipt could not be serialized as canonical JSON.
-    #[error("receipt could not be encoded: {0}")]
-    Encoding(String),
-    /// A public receipt value violated the same shape enforced during replay.
-    #[error("receipt shape is invalid: {0}")]
-    InvalidShape(String),
 }
 
 /// The complete, privacy-safe evidence trail for one run.
