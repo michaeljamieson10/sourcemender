@@ -52,6 +52,10 @@ persisted analysis reapplies the same entry, score, prose, provenance, and
 canonical-order bounds instead of trusting that a JSON file still resembles
 the response originally admitted.
 
+Persisted discovery reports likewise stream at most 25 sources back into
+memory, re-admit their query and intent, and re-check public URLs, text,
+relevance, origin uniqueness, and rank order before a report can use them.
+
 ## Peak-memory behavior
 
 The validator materializes one bounded `serde_json` tree; it is not a streaming

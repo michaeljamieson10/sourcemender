@@ -22,6 +22,8 @@ use crate::brightdata::{
 };
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 
+mod persistence;
+
 /// Schema identifier written into every admitted discovery report.
 pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
 
@@ -44,12 +46,21 @@ pub struct DiscoveredSource {
     /// Validated public page URL.
     pub url: SourceUrl,
     /// Bounded display title, with a deterministic fallback when absent.
+    #[serde(deserialize_with = "persistence::deserialize_title")]
     pub title: String,
     /// Optional bounded excerpt supplied by Bright Data.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_snippet"
+    )]
     pub snippet: Option<String>,
     /// Bright Data's relevance score when it supplied one, 0-100.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "persistence::deserialize_optional_relevance"
+    )]
     pub relevance: Option<u32>,
 }
 
@@ -62,8 +73,7 @@ impl DiscoveredSource {
 }
 
 /// The validated result of one discovery request.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DiscoveryReport {
     /// Version of the persisted discovery report shape.
     pub schema_version: String,
@@ -190,12 +200,7 @@ pub fn parse_discovery(
         return Err(DiscoveryError::Empty);
     }
     // Highest relevance first; ties fall back to title so the order is stable.
-    sources.sort_by(|a, b| {
-        b.relevance
-            .unwrap_or(0)
-            .cmp(&a.relevance.unwrap_or(0))
-            .then_with(|| a.title.cmp(&b.title))
-    });
+    sources.sort_by(compare_sources);
 
     Ok(DiscoveryReport {
         schema_version: DISCOVERY_SCHEMA_VERSION.to_owned(),
@@ -225,9 +230,9 @@ fn aliased_u64(object: &serde_json::Map<String, Value>, aliases: &[&str]) -> Opt
 
 /// Normalize, strip, and bound one piece of text from a remote worker.
 ///
-/// Control characters go first: this text is printed to a terminal, and an
-/// escape sequence in a third party's page title should not be able to move the
-/// cursor or repaint the screen of whoever is reading the results.
+/// Whitespace is tokenized before control characters are removed, matching the
+/// established display protocol. An escape sequence in a third party's page
+/// title must not be able to move the cursor or repaint the reader's screen.
 fn bounded_text(value: &str, max: usize) -> String {
     let mut output = String::with_capacity(value.len().min(max.saturating_mul(4)));
     let mut remaining = max;
@@ -251,6 +256,14 @@ fn bounded_text(value: &str, max: usize) -> String {
     }
 
     output
+}
+
+fn compare_sources(left: &DiscoveredSource, right: &DiscoveredSource) -> std::cmp::Ordering {
+    right
+        .relevance
+        .unwrap_or(0)
+        .cmp(&left.relevance.unwrap_or(0))
+        .then_with(|| left.title.cmp(&right.title))
 }
 
 fn extract_rows(value: &Value) -> Option<&[Value]> {
@@ -307,6 +320,47 @@ mod tests {
         assert_eq!(report.sources[0].title, "Alpha");
         assert_eq!(report.sources[0].relevance, Some(95));
         assert_eq!(report.rejected, 0);
+    }
+
+    #[test]
+    fn persisted_reports_reapply_source_and_request_bounds() {
+        let report = parse(&json!([
+            {"url": "https://example.com/a", "title": "Alpha", "relevance": 95},
+            {"url": "https://example.org/b", "title": "Beta", "relevance": 40}
+        ]))
+        .unwrap();
+        let baseline = serde_json::to_value(&report).unwrap();
+
+        let mut empty = baseline.clone();
+        empty["sources"] = json!([]);
+        assert!(serde_json::from_value::<DiscoveryReport>(empty).is_err());
+
+        let mut oversized = baseline.clone();
+        let source = baseline["sources"][0].clone();
+        let mut sources = Vec::new();
+        for index in 0..=MAX_DISCOVERED_SOURCES {
+            let mut source = source.clone();
+            source["url"] = json!(format!("https://site{index}.example/a"));
+            sources.push(source);
+        }
+        oversized["sources"] = json!(sources);
+        assert!(serde_json::from_value::<DiscoveryReport>(oversized).is_err());
+
+        let mut invalid_relevance = baseline.clone();
+        invalid_relevance["sources"][0]["relevance"] = json!(101);
+        assert!(serde_json::from_value::<DiscoveryReport>(invalid_relevance).is_err());
+
+        let mut noncanonical_query = baseline.clone();
+        noncanonical_query["query"] = json!("ai\nhardware");
+        assert!(serde_json::from_value::<DiscoveryReport>(noncanonical_query).is_err());
+
+        let mut duplicate_origin = baseline.clone();
+        duplicate_origin["sources"][1]["url"] = json!("https://example.com/a/other");
+        assert!(serde_json::from_value::<DiscoveryReport>(duplicate_origin).is_err());
+
+        let mut unordered = baseline;
+        unordered["sources"].as_array_mut().unwrap().swap(0, 1);
+        assert!(serde_json::from_value::<DiscoveryReport>(unordered).is_err());
     }
 
     #[test]
