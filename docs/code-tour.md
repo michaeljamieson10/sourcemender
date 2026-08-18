@@ -63,6 +63,10 @@ worker and allowlists its environment, and `process.rs` supervises that worker
 under finite time and output budgets. `redaction.rs` is the shared final guard
 before worker text can be shown or persisted.
 
+Discovery follows the same layout: `discover.rs` orchestrates admission,
+`discover/persistence.rs` owns replay shape, and `discover/error.rs` names every
+refusal.
+
 ## Read these four invariants in code
 
 ### 1. The remote command surface is closed
