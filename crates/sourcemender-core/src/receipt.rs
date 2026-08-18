@@ -11,9 +11,10 @@
 //! carries a private absolute path or credential-shaped text.
 
 use serde::{Deserialize, Serialize};
-use sourcemender_foundation::{
-    contains_private_path, Fingerprint, ProjectRelativePath, UtcTimestamp,
-};
+use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
+
+mod narrative;
+mod privacy;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
 use crate::issue::IssueCode;
@@ -340,103 +341,13 @@ impl RunReceipt {
     /// Runs over the *encoded* form rather than the struct so a field added
     /// later is covered automatically instead of needing a new check.
     pub fn verify_privacy(bytes: &[u8]) -> Result<(), ReceiptError> {
-        let text = String::from_utf8_lossy(bytes);
-        if contains_private_path(&text) {
-            return Err(ReceiptError::PrivatePath);
-        }
-        // The shared list, plus the one shape that is a header rather than a
-        // token prefix.
-        for prefix in crate::brightdata::SECRET_TOKEN_PREFIXES
-            .iter()
-            .copied()
-            .chain(std::iter::once("Bearer "))
-        {
-            let mut from = 0;
-            while let Some(offset) = text[from..].find(prefix) {
-                let start = from + offset;
-                if !sourcemender_foundation::secret_prefix_is_inside_url(&text, start) {
-                    return Err(ReceiptError::SecretLeak);
-                }
-                from = start + prefix.len();
-            }
-        }
-        Ok(())
+        privacy::verify(bytes)
     }
 
     /// The human-facing before/failure/heal/success summary for the demo.
     #[must_use]
     pub fn narrative(&self) -> Vec<String> {
-        let mut lines = vec![format!("Mode: {}", self.mode.banner())];
-        if let Some(version) = &self.brightdata_cli_version {
-            lines.push(format!(
-                "Bright Data CLI {version} ({})",
-                self.brightdata_binary_source.as_str()
-            ));
-        }
-        if let Some(collector) = &self.collector_id {
-            lines.push(format!("Collector {}", collector.as_str()));
-        }
-        lines.push(format!("Source {}", self.source_origin));
-        if let Some(initial) = &self.initial_validation {
-            if initial.status.passed() {
-                lines.push(format!(
-                    "First run passed with {} record(s)",
-                    initial.record_count
-                ));
-            } else {
-                lines.push(format!(
-                    "First run REJECTED: {}",
-                    if initial.failing_fields.is_empty() {
-                        initial.issue_codes.first().map_or_else(
-                            || "unusable output".to_owned(),
-                            |code| code.summary().to_owned(),
-                        )
-                    } else {
-                        format!("missing {}", initial.failing_fields.join(", "))
-                    }
-                ));
-            }
-        }
-        if self.heal_rounds > 0 {
-            lines.push(format!(
-                "Self-healing requested ({} round(s))",
-                self.heal_rounds
-            ));
-        }
-        if let Some(approval) = &self.approval {
-            lines.push(format!(
-                "Repair {} at {}{}",
-                match approval.decision {
-                    ApprovalDecision::Approve => "APPROVED",
-                    ApprovalDecision::Reject => "REJECTED",
-                },
-                approval.decided_at,
-                if approval.auto_approved {
-                    " (auto-approved, unattended)"
-                } else {
-                    ""
-                }
-            ));
-        }
-        if let Some(final_validation) = &self.final_validation {
-            lines.push(format!(
-                "Repaired run {} with {} record(s) against the same contract `{}`",
-                if final_validation.status.passed() {
-                    "PASSED"
-                } else {
-                    "still failed"
-                },
-                final_validation.record_count,
-                final_validation.contract_id
-            ));
-        }
-        if let Some(recovery) = self.durations.total_recovery_ms() {
-            lines.push(format!(
-                "Total recovery time {:.1}s",
-                recovery as f64 / 1000.0
-            ));
-        }
-        lines
+        narrative::lines(self)
     }
 }
 
