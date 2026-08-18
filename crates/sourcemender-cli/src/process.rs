@@ -86,14 +86,18 @@ pub(super) fn run_bounded_capture(
     let _active = ActiveProcessGroup::new(&child);
     let capture = StreamCapture::start(&mut child, output_limit);
 
-    let result = supervise_child(&mut child, timeout, &capture);
-    let streams = capture.finish()?;
-    let status = result?;
+    let supervised_status = supervise_child(&mut child, timeout, &capture);
+
+    // Join and validate both pipe readers before propagating the supervision
+    // result. A capture failure means the worker's output is incomplete, so it
+    // is the more truthful outcome even if the child also reached a deadline.
+    let captured_streams = capture.finish()?;
+    let status = supervised_status?;
 
     Ok(CapturedOutput {
         status,
-        stdout: streams.stdout,
-        stderr: streams.stderr,
+        stdout: captured_streams.stdout,
+        stderr: captured_streams.stderr,
     })
 }
 
