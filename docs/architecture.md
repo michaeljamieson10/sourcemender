@@ -41,7 +41,9 @@ bytes, a contract, and an explicit timestamp; it returns typed values. Tests do
 not need the network, credentials, Bright Data credits, or a running model.
 The [`layering` regression tests](../crates/sourcemender-core/tests/layering.rs)
 also pin the exact direct dependencies admitted into the foundation and core,
-so adding an effect-capable dependency requires a visible trust-boundary review.
+and reject direct filesystem, network, process, or ambient-clock access from
+the core source tree. Adding an effect-capable dependency or primitive
+therefore requires a visible trust-boundary review.
 
 ## The safety properties are code, not conventions
 

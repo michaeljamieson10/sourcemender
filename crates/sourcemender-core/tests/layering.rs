@@ -94,6 +94,23 @@ fn assert_local_links_exist(workspace: &Path, document_path: &str) {
     }
 }
 
+fn rust_sources_under(root: &Path) -> Vec<PathBuf> {
+    let mut pending = vec![root.to_owned()];
+    let mut sources = Vec::new();
+    while let Some(path) = pending.pop() {
+        for entry in fs::read_dir(path).expect("source directory must be readable") {
+            let path = entry.expect("source entry must be readable").path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                sources.push(path);
+            }
+        }
+    }
+    sources.sort();
+    sources
+}
+
 #[test]
 fn foundation_dependency_surface_stays_primitive_only() {
     let actual = runtime_dependencies(&manifest("../sourcemender-foundation/Cargo.toml"));
@@ -163,6 +180,30 @@ fn core_dependency_surface_stays_deterministic_only() {
         actual, expected,
         "core dependencies changed; effects belong in sourcemender-cli"
     );
+}
+
+#[test]
+fn core_source_cannot_reach_ambient_effect_primitives() {
+    let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let forbidden = [
+        ("std::fs", "filesystem access"),
+        ("std::net", "network access"),
+        ("std::process", "process execution"),
+        ("OffsetDateTime::now_utc(", "ambient clock access"),
+        ("SystemTime::now(", "ambient clock access"),
+        ("UtcTimestamp::now(", "ambient clock access"),
+    ];
+
+    for path in rust_sources_under(&core_dir.join("src")) {
+        let source = fs::read_to_string(&path).expect("core source must be readable");
+        for (token, effect) in forbidden {
+            assert!(
+                !source.contains(token),
+                "{} reaches {effect} through forbidden token {token:?}",
+                path.display()
+            );
+        }
+    }
 }
 
 #[test]
