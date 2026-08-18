@@ -5,7 +5,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use super::{MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS};
-use crate::text::{collapse_whitespace, collapsed_char_count};
+use crate::text::collapse_whitespace;
 
 /// Why an operation could not be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -132,18 +132,27 @@ impl BoundedPrompt {
     /// Returns [`AdapterError`] when the normalized value is blank, too long,
     /// contains control characters, or begins with an option-shaped dash.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
-        let Some(first_word) = value.split_whitespace().next() else {
+        let mut words = value.split_whitespace();
+        let Some(first_word) = words.next() else {
             return Err(AdapterError::Blank { field });
         };
-        // Whitespace normalization already removed newlines and tabs; anything
-        // still in the control range is hostile.
-        if value
-            .split_whitespace()
-            .flat_map(str::chars)
-            .any(char::is_control)
-        {
-            return Err(AdapterError::ControlCharacters { field });
+
+        // Measure the normalized form and reject retained controls in one
+        // allocation-free pass. Separating these checks would scan every long
+        // rejected prompt twice before discovering it cannot enter argv.
+        let mut actual = 0_usize;
+        for (word_index, word) in std::iter::once(first_word).chain(words).enumerate() {
+            if word_index != 0 {
+                actual = actual.saturating_add(1);
+            }
+            for character in word.chars() {
+                if character.is_control() {
+                    return Err(AdapterError::ControlCharacters { field });
+                }
+                actual = actual.saturating_add(1);
+            }
         }
+
         // Same rule as `ScraperName`: a leading dash makes the value
         // indistinguishable from an option once it reaches argv. Bright Data
         // takes these as bare positionals, so the guard belongs here rather than
@@ -153,7 +162,6 @@ impl BoundedPrompt {
                 value: collapse_whitespace(value),
             });
         }
-        let actual = collapsed_char_count(value);
         if actual > max {
             return Err(AdapterError::TooLong { field, max, actual });
         }

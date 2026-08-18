@@ -127,8 +127,9 @@ printability and whitespace rules consistent across contracts, proposals, and
 receipts. Artifact paths stop counting as soon as their 512-character ceiling
 has been exceeded.
 
-Bright Data prompts are likewise measured and safety-checked before their one
-accepted bounded allocation. Discovery re-admits the query and ranking intent
+Bright Data prompts are likewise measured and safety-checked in one
+allocation-free pass before their one accepted bounded allocation. Discovery
+re-admits the query and ranking intent
 at the evidence boundary, so a report cannot persist request context that the
 operation adapter itself would have refused. ASCII-only run ids, scraper names,
 collector ids, and public URLs use their byte or character ceilings as scan
