@@ -163,72 +163,8 @@ fn determinism_check(
     // happens to verify it. Freshness rules are time-sensitive, so using the
     // later verification instant would make honest evidence decay.
     let replayed = validate_payload(payload, contract, recorded.validated_at).report;
-    if replayed.schema_version != recorded.schema_version {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different report schema",
-            recorded.schema_version,
-            replayed.schema_version,
-        );
-    }
-    if replayed.contract_id != recorded.contract_id {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different contract identity",
-            recorded.contract_id,
-            replayed.contract_id,
-        );
-    }
-    if replayed.status != recorded.status {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different verdict",
-            format!("{:?}", recorded.status),
-            format!("{:?}", replayed.status),
-        );
-    }
-    if replayed.record_count != recorded.record_count {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different record count",
-            recorded.record_count.to_string(),
-            replayed.record_count.to_string(),
-        );
-    }
-    if replayed.payload_bytes != recorded.payload_bytes {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different payload size",
-            recorded.payload_bytes.to_string(),
-            replayed.payload_bytes.to_string(),
-        );
-    }
-    if replayed.payload_fingerprint != recorded.payload_fingerprint {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different payload fingerprint",
-            recorded.payload_fingerprint.short(16),
-            replayed.payload_fingerprint.short(16),
-        );
-    }
-    if replayed.issues != recorded.issues {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced different ordered diagnostics",
-            issue_identity(&recorded),
-            issue_identity(&replayed),
-        );
-    }
-    // The comparisons above make today's mismatches useful to an operator.
-    // This whole-report guard makes a field added tomorrow fail closed until
-    // its specific diagnostic is added here as well.
-    if replayed != recorded {
-        return VerificationCheck::failed(
-            id,
-            "re-validating the same bytes produced a different complete report",
-            report_identity(&recorded),
-            report_identity(&replayed),
-        );
+    if let Some(mismatch) = first_replay_mismatch(&recorded, &replayed) {
+        return VerificationCheck::failed(id, mismatch.detail, mismatch.expected, mismatch.actual);
     }
     let recorded_codes = recorded.codes();
     VerificationCheck::passed(
@@ -247,6 +183,88 @@ fn determinism_check(
             )
         },
     )
+}
+
+/// Name the first observable difference in deterministic report order.
+fn first_replay_mismatch(
+    recorded: &ValidationReport,
+    replayed: &ValidationReport,
+) -> Option<ReplayMismatch> {
+    if replayed.schema_version != recorded.schema_version {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced a different report schema",
+            &recorded.schema_version,
+            &replayed.schema_version,
+        ));
+    }
+    if replayed.contract_id != recorded.contract_id {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced a different contract identity",
+            &recorded.contract_id,
+            &replayed.contract_id,
+        ));
+    }
+    if replayed.status != recorded.status {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced a different verdict",
+            format!("{:?}", recorded.status),
+            format!("{:?}", replayed.status),
+        ));
+    }
+    if replayed.record_count != recorded.record_count {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced a different record count",
+            recorded.record_count.to_string(),
+            replayed.record_count.to_string(),
+        ));
+    }
+    if replayed.payload_bytes != recorded.payload_bytes {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced a different payload size",
+            recorded.payload_bytes.to_string(),
+            replayed.payload_bytes.to_string(),
+        ));
+    }
+    if replayed.payload_fingerprint != recorded.payload_fingerprint {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced a different payload fingerprint",
+            recorded.payload_fingerprint.short(16),
+            replayed.payload_fingerprint.short(16),
+        ));
+    }
+    if replayed.issues != recorded.issues {
+        return Some(ReplayMismatch::new(
+            "re-validating the same bytes produced different ordered diagnostics",
+            issue_identity(recorded),
+            issue_identity(replayed),
+        ));
+    }
+    // The comparisons above make today's mismatches useful to an operator.
+    // This whole-report guard makes a field added tomorrow fail closed until
+    // its specific diagnostic is added here as well.
+    (replayed != recorded).then(|| {
+        ReplayMismatch::new(
+            "re-validating the same bytes produced a different complete report",
+            report_identity(recorded),
+            report_identity(replayed),
+        )
+    })
+}
+
+struct ReplayMismatch {
+    detail: &'static str,
+    expected: String,
+    actual: String,
+}
+
+impl ReplayMismatch {
+    fn new(detail: &'static str, expected: impl Into<String>, actual: impl Into<String>) -> Self {
+        Self {
+            detail,
+            expected: expected.into(),
+            actual: actual.into(),
+        }
+    }
 }
 
 /// Compact identity for a bounded issue list; never copy its full remote text
