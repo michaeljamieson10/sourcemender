@@ -5,14 +5,13 @@ use std::collections::HashMap;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use super::{
-    AnalysisError, AnalysisRequest, RankedOpportunity, ResearchAnalysis, ANALYSIS_SCHEMA_VERSION,
-    MAX_ANALYSIS_RESPONSE_BYTES, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
-    MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
+    admit_metadata, compare_ranked, validate_ranked_title, AnalysisError, AnalysisRequest,
+    RankedOpportunity, ResearchAnalysis, ANALYSIS_SCHEMA_VERSION, MAX_ANALYSIS_RESPONSE_BYTES,
+    MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS, MAX_NARRATION_CHARS,
+    MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
-use crate::opportunity::MAX_TITLE_CHARS;
 use crate::text::{
     collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded, collapsed_char_count,
-    is_canonical_single_line,
 };
 
 /// Validate a model response against the request that produced it.
@@ -108,17 +107,6 @@ fn parse_ranking(
     Ok(ranked)
 }
 
-/// Canonical analysis order: descending score, then ascending title.
-pub(super) fn compare_ranked(
-    left: &RankedOpportunity,
-    right: &RankedOpportunity,
-) -> std::cmp::Ordering {
-    right
-        .score
-        .cmp(&left.score)
-        .then_with(|| left.title.cmp(&right.title))
-}
-
 /// Validate one model-authored ranking against the collected title allowlist.
 fn parse_ranked_entry(
     entry: &serde_json::Value,
@@ -192,41 +180,6 @@ fn admit_ranked_title(source: &str) -> Result<String, AnalysisError> {
     validate_ranked_title(source).map(str::to_owned)
 }
 
-pub(super) fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
-    let title = source.trim();
-    if title.is_empty() {
-        return Err(AnalysisError::Blank { field: "title" });
-    }
-    let actual = title.chars().count();
-    if actual > MAX_TITLE_CHARS {
-        return Err(AnalysisError::TooLong {
-            field: "title",
-            max: MAX_TITLE_CHARS,
-            actual,
-        });
-    }
-    Ok(title)
-}
-
 fn normalize_title(value: &str) -> String {
     collapse_whitespace_ascii_lowercase(value)
-}
-
-/// Validate service-authored identity text before it becomes persisted provenance.
-pub(super) fn admit_metadata(
-    value: &str,
-    field: &'static str,
-    max: usize,
-) -> Result<(), AnalysisError> {
-    if value.trim().is_empty() {
-        return Err(AnalysisError::Blank { field });
-    }
-    let actual = value.chars().count();
-    if actual > max {
-        return Err(AnalysisError::TooLong { field, max, actual });
-    }
-    if !is_canonical_single_line(value, max) {
-        return Err(AnalysisError::NonCanonical { field });
-    }
-    Ok(())
 }

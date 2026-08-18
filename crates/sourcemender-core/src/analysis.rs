@@ -14,6 +14,9 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
+use crate::opportunity::MAX_TITLE_CHARS;
+use crate::text::is_canonical_single_line;
+
 mod error;
 mod persistence;
 mod request;
@@ -76,6 +79,46 @@ pub struct ResearchAnalysis {
     pub response_fingerprint: Fingerprint,
     /// UTC time at which `SourceMender` admitted the response.
     pub analyzed_at: UtcTimestamp,
+}
+
+/// Canonical analysis order: descending score, then ascending title.
+fn compare_ranked(left: &RankedOpportunity, right: &RankedOpportunity) -> std::cmp::Ordering {
+    right
+        .score
+        .cmp(&left.score)
+        .then_with(|| left.title.cmp(&right.title))
+}
+
+/// Admit the title shape shared by live model output and persisted replay.
+fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
+    let title = source.trim();
+    if title.is_empty() {
+        return Err(AnalysisError::Blank { field: "title" });
+    }
+    let actual = title.chars().count();
+    if actual > MAX_TITLE_CHARS {
+        return Err(AnalysisError::TooLong {
+            field: "title",
+            max: MAX_TITLE_CHARS,
+            actual,
+        });
+    }
+    Ok(title)
+}
+
+/// Validate service-authored identity text before it becomes provenance.
+fn admit_metadata(value: &str, field: &'static str, max: usize) -> Result<(), AnalysisError> {
+    if value.trim().is_empty() {
+        return Err(AnalysisError::Blank { field });
+    }
+    let actual = value.chars().count();
+    if actual > max {
+        return Err(AnalysisError::TooLong { field, max, actual });
+    }
+    if !is_canonical_single_line(value, max) {
+        return Err(AnalysisError::NonCanonical { field });
+    }
+    Ok(())
 }
 
 #[cfg(test)]

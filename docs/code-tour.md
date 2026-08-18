@@ -94,6 +94,12 @@ versioned default intent, `discover/response.rs` admits untrusted Bright Data
 responses, `discover/persistence.rs` owns replay shape, and `discover/error.rs`
 names every refusal.
 
+Analysis keeps its shared meaning at the same neutral layer: `analysis.rs`
+defines the admitted artifact plus canonical title, rank, and provenance rules;
+`analysis/request.rs` constructs the model prompt, `analysis/response.rs` admits
+untrusted model output, and `analysis/persistence.rs` independently admits the
+stored artifact using those same domain rules.
+
 ## Read these four invariants in code
 
 ### 1. The remote command surface is closed

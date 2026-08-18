@@ -5,11 +5,10 @@ use std::fmt;
 use serde::Deserialize;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use super::response::{admit_metadata, compare_ranked, validate_ranked_title};
 use super::{
-    RankedOpportunity, ResearchAnalysis, ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS,
-    MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS, MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES,
-    MAX_RATIONALE_CHARS,
+    admit_metadata, compare_ranked, validate_ranked_title, RankedOpportunity, ResearchAnalysis,
+    ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
+    MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
 use crate::text::{collapsed_char_count, is_canonical_collapsed_text};
 
