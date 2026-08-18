@@ -2,9 +2,53 @@
 
 use std::fmt;
 
+use serde::Deserialize;
+use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+
 use crate::issue::ValidationIssue;
 
-use super::MAX_VALIDATION_ISSUES;
+use super::{ValidationReport, ValidationStatus, MAX_VALIDATION_ISSUES};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UncheckedValidationReport {
+    schema_version: String,
+    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
+    contract_id: String,
+    status: ValidationStatus,
+    record_count: usize,
+    payload_bytes: usize,
+    payload_fingerprint: Fingerprint,
+    #[serde(deserialize_with = "deserialize_issues")]
+    issues: Vec<ValidationIssue>,
+    validated_at: UtcTimestamp,
+}
+
+impl<'de> Deserialize<'de> for ValidationReport {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+
+        let unchecked = UncheckedValidationReport::deserialize(deserializer)?;
+        if unchecked.status.passed() != unchecked.issues.is_empty() {
+            return Err(D::Error::custom(
+                "validation status contradicts the persisted diagnosis",
+            ));
+        }
+        Ok(Self {
+            schema_version: unchecked.schema_version,
+            contract_id: unchecked.contract_id,
+            status: unchecked.status,
+            record_count: unchecked.record_count,
+            payload_bytes: unchecked.payload_bytes,
+            payload_fingerprint: unchecked.payload_fingerprint,
+            issues: unchecked.issues,
+            validated_at: unchecked.validated_at,
+        })
+    }
+}
 
 /// Read a diagnostic list without retaining more than the runtime budget.
 pub(super) fn deserialize_issues<'de, D>(deserializer: D) -> Result<Vec<ValidationIssue>, D::Error>

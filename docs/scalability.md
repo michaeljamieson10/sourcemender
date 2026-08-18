@@ -50,6 +50,8 @@ Validation, repair-request construction, journal transitions, receipt encoding,
 and verification are pure local work. They need no model, network, credential,
 or Bright Data credit. That separation lets controller capacity grow without
 replicating the expensive remote operation for every check or report view.
+Persisted validation reports also require their binary status to agree with
+their bounded diagnosis list before they can drive a repair request.
 
 The local-model response gate builds one ordered multiset of normalized
 validated titles, then consumes one occurrence per ranked entry. It does not

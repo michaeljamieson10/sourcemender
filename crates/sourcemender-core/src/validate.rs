@@ -66,13 +66,11 @@ impl ValidationStatus {
 }
 
 /// The deterministic verdict, safe to persist verbatim.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ValidationReport {
     /// Version of the persisted validation-report shape.
     pub schema_version: String,
     /// Extraction contract used to judge the payload.
-    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     pub contract_id: String,
     /// Binary admission result derived from `issues`.
     pub status: ValidationStatus,
@@ -83,7 +81,6 @@ pub struct ValidationReport {
     /// SHA-256 identity of the exact raw payload.
     pub payload_fingerprint: Fingerprint,
     /// Bounded deterministic reasons the payload was rejected.
-    #[serde(deserialize_with = "persistence::deserialize_issues")]
     pub issues: Vec<ValidationIssue>,
     /// Injected UTC instant used for freshness and date checks.
     pub validated_at: UtcTimestamp,
@@ -474,8 +471,21 @@ mod tests {
         let encoded = serde_json::to_vec(&report).unwrap();
         assert!(serde_json::from_slice::<ValidationReport>(&encoded).is_err());
 
-        let mut unsafe_contract = serde_json::to_value(report).unwrap();
+        let baseline: Value = serde_json::from_slice(&encoded).unwrap();
+        let mut unsafe_contract = baseline.clone();
         unsafe_contract["contract_id"] = serde_json::json!("x".repeat(129));
         assert!(serde_json::from_value::<ValidationReport>(unsafe_contract).is_err());
+
+        let mut passed_with_issues = baseline.clone();
+        passed_with_issues["issues"]
+            .as_array_mut()
+            .unwrap()
+            .truncate(1);
+        passed_with_issues["status"] = serde_json::json!("passed");
+        assert!(serde_json::from_value::<ValidationReport>(passed_with_issues).is_err());
+
+        let mut failed_without_issues = baseline;
+        failed_without_issues["issues"] = serde_json::json!([]);
+        assert!(serde_json::from_value::<ValidationReport>(failed_without_issues).is_err());
     }
 }

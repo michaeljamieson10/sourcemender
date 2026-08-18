@@ -117,7 +117,9 @@ protocol at each verdict's recorded validation instant. That preserves the
 original freshness decision even when evidence is reviewed years later, while
 still requiring the complete deterministic report—schema, contract, counts,
 payload identity, and ordered diagnostics—to match. Each receipt-sized verdict
-summary must also re-derive exactly from that full report. The document check
+summary must also re-derive exactly from that full report. A persisted report
+cannot claim `passed` while retaining issues or claim `failed` without any
+diagnosis. The document check
 then reconstructs the canonical document from the admitted payload; matching a
 receipt hash alone is not enough. `verify/repair.rs` proves the request →
 response → proposal → approval bindings. It also checks the request's contract,
