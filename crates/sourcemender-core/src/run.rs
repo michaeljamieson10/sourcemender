@@ -13,8 +13,6 @@
 //!    for, so a stale decision cannot be replayed against different collector
 //!    state.
 
-use std::{fmt, str::FromStr};
-
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -22,9 +20,13 @@ use crate::brightdata::CollectorId;
 use crate::heal::{HealProposal, HealRequest};
 use crate::opportunity::SourceUrl;
 
+mod error;
+mod id;
 mod persistence;
 mod state;
 
+pub use error::RunError;
+pub use id::RunId;
 pub use state::RunState;
 
 /// Schema identifier written into each durable run journal.
@@ -41,184 +43,6 @@ pub const DEFAULT_MAX_HEAL_ROUNDS: u32 = 1;
 pub const MAX_JOURNAL_EVENTS: usize = 512;
 /// One event should explain a transition, not embed an unbounded worker log.
 pub const MAX_JOURNAL_EVENT_DETAIL_CHARS: usize = 4_096;
-
-/// Why a state change was refused.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum RunError {
-    /// The lifecycle graph contains no direct edge between the states.
-    #[error("cannot move from {from} to {to}")]
-    InvalidTransition {
-        /// Current state spelling.
-        from: &'static str,
-        /// Refused successor state spelling.
-        to: &'static str,
-    },
-    /// The run has already consumed its configured repair budget.
-    #[error("the repair budget of {max} round(s) is exhausted")]
-    HealRoundsExhausted {
-        /// Maximum repair rounds allowed for the run.
-        max: u32,
-    },
-    /// A repair request names evidence or timing outside this run.
-    #[error("repair request does not belong to this run: {reason}")]
-    HealRequestMismatch {
-        /// Stable explanation of the mismatched lineage member.
-        reason: &'static str,
-    },
-    /// Approval or rejection was attempted with no pending proposal.
-    #[error("no repair is awaiting approval")]
-    NoPendingApproval,
-    /// The reviewed proposal fingerprint no longer matches the pending repair.
-    #[error(
-        "this approval was issued for a different proposal (expected {expected}, got {actual}); \
-         the collector state changed since you reviewed it -- re-run the heal and review again"
-    )]
-    StaleApproval {
-        /// Short fingerprint of the currently pending proposal.
-        expected: String,
-        /// Short fingerprint supplied with the decision.
-        actual: String,
-    },
-    /// A repair proposal answers a different request than the journal recorded.
-    #[error("the proposal answers a different repair request (expected {expected}, got {actual})")]
-    ProposalRequestMismatch {
-        /// Short fingerprint of the recorded repair request.
-        expected: String,
-        /// Short fingerprint named by the proposal.
-        actual: String,
-    },
-    /// A repair proposal names a different collector than the request.
-    #[error("the proposal names collector {actual}, but the repair requested {expected}")]
-    ProposalCollectorMismatch {
-        /// Collector recorded when the repair was requested.
-        expected: String,
-        /// Collector named by the proposal.
-        actual: String,
-    },
-    /// A repair proposal was created before its request or after admission.
-    #[error("repair proposal time does not belong to this run: {reason}")]
-    ProposalTimeMismatch {
-        /// Stable explanation of the causal-order violation.
-        reason: &'static str,
-    },
-    /// Bright Data proposal text was blank, unsafe for a terminal, or oversized.
-    #[error("repair proposal {field} must be one printable line of at most {max} characters")]
-    InvalidProposalText {
-        /// Proposal member that failed admission.
-        field: &'static str,
-        /// Character ceiling for that member.
-        max: usize,
-    },
-    /// A malformed journal reached `heal_requested` without its request identity.
-    #[error("the journal has no fingerprint for its pending repair request")]
-    HealRequestIdentityMissing,
-    /// Another transition would exceed the bounded event log.
-    #[error("the run journal reached its {MAX_JOURNAL_EVENTS} event limit")]
-    JournalFull,
-    /// A transition attempted to move the durable timeline backward.
-    #[error("transition time {next} is earlier than the journal's last update at {previous}")]
-    NonMonotonicTime {
-        /// Most recent timestamp already committed to the journal.
-        previous: UtcTimestamp,
-        /// Refused timestamp supplied for the next transition.
-        next: UtcTimestamp,
-    },
-    /// Operator-facing transition detail exceeded its persisted field bound.
-    #[error("run event detail is {actual} characters; the limit is {max}")]
-    EventDetailTooLong {
-        /// Character count supplied by the caller.
-        actual: usize,
-        /// Maximum character count retained in one event.
-        max: usize,
-    },
-    /// A transition explanation contained a private absolute path.
-    #[error("run event detail contains a private absolute path")]
-    EventDetailPrivatePath,
-    /// A transition explanation contained credential-shaped text.
-    #[error("run event detail contains credential-shaped text")]
-    EventDetailSecret,
-    /// Persisted journal fields did not describe one coherent timeline.
-    #[error("run journal is inconsistent: {detail}")]
-    InvalidJournal {
-        /// Stable explanation of the first violated invariant.
-        detail: &'static str,
-    },
-    /// A run identifier was unsafe to use as a directory name.
-    #[error("run id {value:?} must be 8-64 characters of lowercase letters, digits, or dashes")]
-    InvalidRunId {
-        /// Refused identifier text.
-        value: String,
-    },
-}
-
-/// A validated run identifier, safe to use as a directory name.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[serde(transparent)]
-pub struct RunId(String);
-
-impl RunId {
-    /// Admit a lowercase, path-safe run identifier.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`RunError::InvalidRunId`] when `value` is not 8–64 characters
-    /// from the lowercase, digit, and dash allowlist.
-    pub fn parse(value: &str) -> Result<Self, RunError> {
-        let trimmed = value.trim();
-        let valid_start = trimmed
-            .as_bytes()
-            .first()
-            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
-        if !valid_start
-            || !(8..=64).contains(&trimmed.len())
-            || !trimmed
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        {
-            return Err(RunError::InvalidRunId {
-                value: trimmed.to_owned(),
-            });
-        }
-        Ok(Self(trimmed.to_owned()))
-    }
-
-    /// Borrow the validated identifier spelling.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl AsRef<str> for RunId {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
-}
-
-impl fmt::Display for RunId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.as_str())
-    }
-}
-
-impl FromStr for RunId {
-    type Err = RunError;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse(value)
-    }
-}
-
-impl<'de> Deserialize<'de> for RunId {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use serde::de::Error as _;
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(D::Error::custom)
-    }
-}
 
 /// One durable step in the run's history.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

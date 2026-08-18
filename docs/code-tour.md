@@ -75,8 +75,12 @@ data-producing operations request JSON and that heal never emits
 
 ### 2. A failed record cannot skip approval
 
-`RunState::allowed_next()` in `run/state.rs` is the transition table. The repair
-path is:
+The run feature is split by question: [`state.rs`](../crates/sourcemender-core/src/run/state.rs)
+owns the transition graph, [`id.rs`](../crates/sourcemender-core/src/run/id.rs)
+owns path-safe run identity, [`error.rs`](../crates/sourcemender-core/src/run/error.rs)
+owns refusal vocabulary, [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs)
+owns resume admission, and [`run.rs`](../crates/sourcemender-core/src/run.rs)
+owns journal behavior. `RunState::allowed_next()` is the transition table. The repair path is:
 
 ```text
 validation_failed
