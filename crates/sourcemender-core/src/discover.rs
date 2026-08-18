@@ -66,6 +66,15 @@ impl DiscoveredSource {
     }
 }
 
+/// Canonical report order: relevance descending, then title ascending.
+fn compare_source_rank(left: &DiscoveredSource, right: &DiscoveredSource) -> std::cmp::Ordering {
+    right
+        .relevance
+        .unwrap_or(0)
+        .cmp(&left.relevance.unwrap_or(0))
+        .then_with(|| left.title.cmp(&right.title))
+}
+
 /// The validated result of one discovery request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DiscoveryReport {

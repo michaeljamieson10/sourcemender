@@ -4,8 +4,9 @@ use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use super::{
-    DiscoveredSource, DiscoveryError, DiscoveryReport, DISCOVERY_SCHEMA_VERSION,
-    MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES, MAX_SNIPPET_CHARS,
+    compare_source_rank, DiscoveredSource, DiscoveryError, DiscoveryReport,
+    DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES,
+    MAX_SNIPPET_CHARS,
 };
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
@@ -76,7 +77,7 @@ pub fn parse_discovery(
         return Err(DiscoveryError::Empty);
     }
     // Highest relevance first; ties fall back to title so the order is stable.
-    sources.sort_by(compare_sources);
+    sources.sort_by(compare_source_rank);
 
     Ok(DiscoveryReport {
         schema_version: DISCOVERY_SCHEMA_VERSION.to_owned(),
@@ -161,17 +162,6 @@ pub(super) fn bounded_text(value: &str, max: usize) -> String {
     }
 
     output
-}
-
-pub(super) fn compare_sources(
-    left: &DiscoveredSource,
-    right: &DiscoveredSource,
-) -> std::cmp::Ordering {
-    right
-        .relevance
-        .unwrap_or(0)
-        .cmp(&left.relevance.unwrap_or(0))
-        .then_with(|| left.title.cmp(&right.title))
 }
 
 /// Move the first supported result array out of its remote envelope.

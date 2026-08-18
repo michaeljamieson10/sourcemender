@@ -7,10 +7,9 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 
-use super::response::compare_sources;
 use super::{
-    DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES,
-    MAX_SNIPPET_CHARS,
+    compare_source_rank, DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION,
+    MAX_DISCOVERED_SOURCES, MAX_SNIPPET_CHARS,
 };
 use crate::opportunity::MAX_TITLE_CHARS;
 use crate::text::is_canonical_single_line;
@@ -79,7 +78,7 @@ fn is_canonically_ranked(sources: &[DiscoveredSource]) -> bool {
         let [higher, lower] = neighbors else {
             return true;
         };
-        !compare_sources(higher, lower).is_gt()
+        !compare_source_rank(higher, lower).is_gt()
     })
 }
 
