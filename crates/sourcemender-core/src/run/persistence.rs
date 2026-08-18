@@ -173,6 +173,7 @@ impl RunJournal {
     fn replay_history(&self) -> Result<ReplayedHistory, RunError> {
         let mut previous_state = RunState::Prepared;
         let mut previous_at = self.created_at;
+        let mut previous_fingerprint = None;
         let mut requested_rounds = 0_u32;
         let mut collector_ran = false;
         for (index, event) in self.events.iter().enumerate() {
@@ -194,6 +195,13 @@ impl RunJournal {
                     "a content-bearing event is missing its content identity",
                 ));
             }
+            if event.state.continues_previous_identity()
+                && event.fingerprint != previous_fingerprint
+            {
+                return Err(Self::invalid_journal(
+                    "an event changes the content identity it is meant to continue",
+                ));
+            }
             if event.state == RunState::HealRequested {
                 requested_rounds = requested_rounds
                     .checked_add(1)
@@ -202,6 +210,7 @@ impl RunJournal {
             collector_ran |= matches!(event.state, RunState::Collected | RunState::Recollected);
             previous_state = event.state;
             previous_at = event.at;
+            previous_fingerprint = event.fingerprint;
         }
         Ok(ReplayedHistory {
             final_state: previous_state,

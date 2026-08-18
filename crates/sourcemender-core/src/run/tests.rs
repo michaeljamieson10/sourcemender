@@ -780,6 +780,11 @@ fn resume_rejects_independently_edited_journal_fields() {
     missing_identity["events"][2]["fingerprint"] = serde_json::Value::Null;
     cases.push((missing_identity, "missing its content identity"));
 
+    let mut changed_verdict_identity = baseline.clone();
+    changed_verdict_identity["events"][1]["fingerprint"] =
+        serde_json::json!(Fingerprint::sha256(b"another collection"));
+    cases.push((changed_verdict_identity, "changes the content identity"));
+
     let mut pending = baseline.clone();
     pending["pending_approval"] = serde_json::Value::Null;
     cases.push((pending, "no pending proposal"));
@@ -1033,6 +1038,17 @@ fn state_rows_own_human_pause_and_content_identity_policy() {
                     | RunState::Validated
                     | RunState::Accepted
                     | RunState::Analyzed
+            )
+        );
+        assert_eq!(
+            state.continues_previous_identity(),
+            matches!(
+                state,
+                RunState::ValidationFailed
+                    | RunState::AwaitingApproval
+                    | RunState::HealApproved
+                    | RunState::HealRejected
+                    | RunState::Validated
             )
         );
         assert_eq!(

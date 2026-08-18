@@ -133,10 +133,12 @@ owns the content-bound request, proposal, and decision transitions. The
 `RUN_STATE_SPECS` registry keeps each state's wire name, plain-language
 explanation, `allowed_next` transition row, human-decision pause, repair-content
 identity requirement, durable event-fingerprint requirement, and
-document/analysis identity obligations together. The registry cannot compile
-with a self-transition or duplicate edge. The repair graph must also keep every
-phase reachable from `Prepared` and give every phase a path to a terminal
-outcome. The repair path is:
+same-as-previous identity binding, plus document/analysis identity obligations
+together. A verdict therefore cannot silently switch away from its collection,
+and proposal review and decision cannot silently switch proposals. The registry
+cannot compile with a self-transition or duplicate edge. The repair graph must
+also keep every phase reachable from `Prepared` and give every phase a path to
+a terminal outcome. The repair path is:
 
 ```text
 validation_failed

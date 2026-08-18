@@ -51,6 +51,7 @@ struct RunStateSpec {
     summary: &'static str,
     allowed_next: &'static [RunState],
     requires_event_identity: bool,
+    continues_previous_identity: bool,
     requires_content_identity: bool,
     paused_for_decision: bool,
     permitted_products: ProductStage,
@@ -81,30 +82,43 @@ impl ProductStage {
 macro_rules! state_spec {
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity false, content_identity false, paused false, products None / None)
+            event_identity false, continues_identity false, content_identity false, paused false, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; event_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, content_identity false, paused false, products None / None)
+            event_identity true, continues_identity false, content_identity false, paused false, products None / None)
+    };
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; event_identity, continues_identity) => {
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            event_identity true, continues_identity true, content_identity false, paused false, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, content_identity true, paused false, products None / None)
+            event_identity true, continues_identity false, content_identity true, paused false, products None / None)
+    };
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, continues_identity) => {
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            event_identity true, continues_identity true, content_identity true, paused false, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, paused) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, content_identity true, paused true, products None / None)
+            event_identity true, continues_identity false, content_identity true, paused true, products None / None)
+    };
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, paused, continues_identity) => {
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            event_identity true, continues_identity true, content_identity true, paused true, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; products $permitted:ident / $required:ident) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity false, content_identity false, paused false, products $permitted / $required)
+            event_identity false, continues_identity false, content_identity false, paused false, products $permitted / $required)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; event_identity, products $permitted:ident / $required:ident) => {
         state_spec!(@full $state, $wire, $summary => [$($next),*];
-            event_identity true, content_identity false, paused false, products $permitted / $required)
+            event_identity true, continues_identity false, content_identity false, paused false, products $permitted / $required)
     };
     (@full $state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?];
-        event_identity $event_identity:literal, content_identity $content_identity:literal, paused $paused:literal,
+        event_identity $event_identity:literal, continues_identity $continues_identity:literal,
+        content_identity $content_identity:literal, paused $paused:literal,
         products $permitted:ident / $required:ident) => {
         RunStateSpec {
             state: RunState::$state,
@@ -112,6 +126,7 @@ macro_rules! state_spec {
             summary: $summary,
             allowed_next: &[$(RunState::$next),*],
             requires_event_identity: $event_identity,
+            continues_previous_identity: $continues_identity,
             requires_content_identity: $content_identity,
             paused_for_decision: $paused,
             permitted_products: ProductStage::$permitted,
@@ -131,7 +146,7 @@ const RUN_STATE_SPECS: [RunStateSpec; RUN_STATE_COUNT] = [
     ]; event_identity),
     state_spec!(ValidationFailed, "validation_failed", "the data was rejected" => [
         HealRequested, Exhausted,
-    ]; event_identity),
+    ]; event_identity, continues_identity),
     state_spec!(HealRequested, "heal_requested", "a repair was requested" => [
         HealProposed, Exhausted,
     ]; content_identity),
@@ -140,18 +155,18 @@ const RUN_STATE_SPECS: [RunStateSpec; RUN_STATE_COUNT] = [
     ]; content_identity),
     state_spec!(AwaitingApproval, "awaiting_approval", "waiting for your approval" => [
         HealApproved, HealRejected,
-    ]; content_identity, paused),
+    ]; content_identity, paused, continues_identity),
     state_spec!(HealApproved, "heal_approved", "the repair was approved" => [
         Recollected, Exhausted,
-    ]; content_identity),
+    ]; content_identity, continues_identity),
     state_spec!(HealRejected, "heal_rejected", "the repair was rejected" => [];
-        content_identity),
+        content_identity, continues_identity),
     state_spec!(Recollected, "recollected", "the repaired scraper ran again" => [
         Validated, ValidationFailed, Exhausted,
     ]; event_identity),
     state_spec!(Validated, "validated", "the data satisfies the contract" => [
         Accepted, Exhausted,
-    ]; event_identity),
+    ]; event_identity, continues_identity),
     state_spec!(Accepted, "accepted", "the data was accepted as canonical" => [
         Analyzed, Exhausted,
     ]; event_identity, products Document / Document),
@@ -180,6 +195,10 @@ const _: () = {
         );
         assert!(
             !RUN_STATE_SPECS[index].requires_content_identity
+                || RUN_STATE_SPECS[index].requires_event_identity
+        );
+        assert!(
+            !RUN_STATE_SPECS[index].continues_previous_identity
                 || RUN_STATE_SPECS[index].requires_event_identity
         );
         assert!(
@@ -333,6 +352,13 @@ impl RunState {
     /// records.
     pub(crate) const fn requires_event_identity(self) -> bool {
         self.spec().requires_event_identity
+    }
+
+    /// Whether this event must carry the same identity as its direct
+    /// predecessor: a verdict continues its collection, and review/decision
+    /// states continue one proposal.
+    pub(crate) const fn continues_previous_identity(self) -> bool {
+        self.spec().continues_previous_identity
     }
 
     /// Whether a receipt in this state may retain an accepted document.
