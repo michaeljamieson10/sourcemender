@@ -6,7 +6,7 @@
 //! ordinary product event — and it is exactly the event that makes a previously
 //! healthy collector start failing, which is what `scraper heal` exists to fix.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 mod field;
 mod persistence;
@@ -14,9 +14,11 @@ mod persistence;
 pub use field::FieldName;
 pub(crate) use persistence::deserialize_contract_id;
 
+const MIN_CONTRACT_RECORDS: usize = 1;
+const MAX_CONTRACT_RECORDS: usize = 500;
+
 /// What a collector must deliver for a run to be accepted.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ExtractionContract {
     /// Stable id recorded in receipts, e.g. `opportunity-baseline`.
     #[serde(deserialize_with = "persistence::deserialize_contract_id")]
@@ -54,8 +56,8 @@ impl ExtractionContract {
                 FieldName::SourceUrl,
                 FieldName::ExtractedAt,
             ],
-            min_records: 1,
-            max_records: 500,
+            min_records: MIN_CONTRACT_RECORDS,
+            max_records: MAX_CONTRACT_RECORDS,
             max_extraction_age_seconds: None,
             allow_unknown_fields: true,
         }
@@ -82,8 +84,8 @@ impl ExtractionContract {
                 FieldName::SubmissionDeadline,
                 FieldName::SourceEvidence,
             ],
-            min_records: 1,
-            max_records: 500,
+            min_records: MIN_CONTRACT_RECORDS,
+            max_records: MAX_CONTRACT_RECORDS,
             max_extraction_age_seconds: Some(30 * 24 * 60 * 60),
             allow_unknown_fields: true,
         }
@@ -184,6 +186,19 @@ mod tests {
             .unwrap()
             .push(field);
         assert!(serde_json::from_value::<ExtractionContract>(duplicate_field).is_err());
+
+        let mut zero_minimum = baseline.clone();
+        zero_minimum["min_records"] = serde_json::json!(0);
+        assert!(serde_json::from_value::<ExtractionContract>(zero_minimum).is_err());
+
+        let mut inverted_range = baseline.clone();
+        inverted_range["min_records"] = serde_json::json!(2);
+        inverted_range["max_records"] = serde_json::json!(1);
+        assert!(serde_json::from_value::<ExtractionContract>(inverted_range).is_err());
+
+        let mut excessive_maximum = baseline.clone();
+        excessive_maximum["max_records"] = serde_json::json!(MAX_CONTRACT_RECORDS + 1);
+        assert!(serde_json::from_value::<ExtractionContract>(excessive_maximum).is_err());
 
         let mut unknown_member = baseline;
         unknown_member["future_policy"] = serde_json::json!(true);

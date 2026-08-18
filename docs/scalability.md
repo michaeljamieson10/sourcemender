@@ -18,7 +18,7 @@ not claim distributed production throughput.
 | Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Normalize and truncate before persistence |
 | Receipt diagnosis | 26 codes / 18 fields | `receipt::persistence` | Refuse unknown or duplicate vocabulary during replay |
 | Unknown-field examples per record | 32 | `validate::record` | Preserve room for actionable known-field failures |
-| Records in shipped contracts | 1–500 | `ExtractionContract` | Reject collapse or excess; validate at most the contract ceiling |
+| Records in persisted contracts | 1–500 | `ExtractionContract` | Refuse invalid ranges; validate at most the contract ceiling |
 | Contract profile | 18 unique fields / 200-character label | `contract::persistence` | Refuse duplicates or unbounded labels during replay |
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |

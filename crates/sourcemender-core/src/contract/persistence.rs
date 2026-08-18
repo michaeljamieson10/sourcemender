@@ -7,11 +7,58 @@ use serde::Deserialize;
 
 use crate::text::bounded_single_line;
 
-use super::FieldName;
+use super::{ExtractionContract, FieldName, MAX_CONTRACT_RECORDS, MIN_CONTRACT_RECORDS};
 
 /// Contract identities are human-readable protocol labels, not free-form prose.
 const MAX_CONTRACT_ID_CHARS: usize = 128;
 const MAX_CONTRACT_LABEL_CHARS: usize = 200;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UncheckedExtractionContract {
+    #[serde(deserialize_with = "deserialize_contract_id")]
+    contract_id: String,
+    #[serde(deserialize_with = "deserialize_contract_label")]
+    label: String,
+    #[serde(deserialize_with = "deserialize_required_fields")]
+    required_fields: Vec<FieldName>,
+    min_records: usize,
+    max_records: usize,
+    max_extraction_age_seconds: Option<u64>,
+    allow_unknown_fields: bool,
+}
+
+impl<'de> Deserialize<'de> for ExtractionContract {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+
+        let unchecked = UncheckedExtractionContract::deserialize(deserializer)?;
+        if !(MIN_CONTRACT_RECORDS..=MAX_CONTRACT_RECORDS).contains(&unchecked.min_records) {
+            return Err(D::Error::custom(format_args!(
+                "contract minimum must be between {MIN_CONTRACT_RECORDS} and {MAX_CONTRACT_RECORDS}"
+            )));
+        }
+        if unchecked.max_records < unchecked.min_records
+            || unchecked.max_records > MAX_CONTRACT_RECORDS
+        {
+            return Err(D::Error::custom(format_args!(
+                "contract maximum must be between its minimum and {MAX_CONTRACT_RECORDS}"
+            )));
+        }
+        Ok(Self {
+            contract_id: unchecked.contract_id,
+            label: unchecked.label,
+            required_fields: unchecked.required_fields,
+            min_records: unchecked.min_records,
+            max_records: unchecked.max_records,
+            max_extraction_age_seconds: unchecked.max_extraction_age_seconds,
+            allow_unknown_fields: unchecked.allow_unknown_fields,
+        })
+    }
+}
 
 pub(crate) fn deserialize_contract_id<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
