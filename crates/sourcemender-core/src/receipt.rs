@@ -16,6 +16,7 @@ use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
 mod narrative;
 mod persistence;
 mod privacy;
+mod shape;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
 use crate::issue::IssueCode;
@@ -102,21 +103,6 @@ impl ValidationSummary {
                 .map(|field| field.as_str().to_owned())
                 .collect(),
         }
-    }
-
-    /// Explain a binary verdict that contradicts its compact diagnosis.
-    fn shape_problem(&self) -> Option<&'static str> {
-        if self.status.passed() {
-            if self.record_count == 0 {
-                return Some("passing validation summary records no admitted data");
-            }
-            if !self.issue_codes.is_empty() || !self.failing_fields.is_empty() {
-                return Some("passing validation summary retains failure residue");
-            }
-        } else if self.issue_codes.is_empty() {
-            return Some("failed validation summary carries no named diagnosis");
-        }
-        None
     }
 }
 
@@ -394,112 +380,7 @@ impl RunReceipt {
 
     /// Explain the first contradiction in this receipt's top-level claims.
     pub(crate) fn shape_problem(&self) -> Option<&'static str> {
-        if self.schema_version != RECEIPT_SCHEMA_VERSION {
-            return Some("schema version is not the one this build reads");
-        }
-        if matches!(self.mode, RunMode::Unknown) {
-            return Some("persisted receipts must name live or fixture execution");
-        }
-        if self.started_at > self.completed_at {
-            return Some("receipt completion time predates the start of the run");
-        }
-        if !crate::opportunity::source_origin_is_canonical(&self.source_origin) {
-            return Some("receipt source origin is not the canonical public projection");
-        }
-        if let Some(problem) = self
-            .initial_validation
-            .as_ref()
-            .and_then(ValidationSummary::shape_problem)
-            .or_else(|| {
-                self.final_validation
-                    .as_ref()
-                    .and_then(ValidationSummary::shape_problem)
-            })
-        {
-            return Some(problem);
-        }
-        if let Some(problem) = self.repair_claim_problem() {
-            return Some(problem);
-        }
-
-        let document_state = matches!(
-            self.final_state,
-            RunState::Accepted | RunState::Analyzed | RunState::Produced | RunState::Exhausted
-        );
-        if self.document_fingerprint.is_some() && !document_state {
-            return Some("receipt records a document before the lifecycle could accept one");
-        }
-        if self.document_fingerprint.is_none()
-            && matches!(
-                self.final_state,
-                RunState::Accepted | RunState::Analyzed | RunState::Produced
-            )
-        {
-            return Some("accepted-or-later receipt is missing its document identity");
-        }
-
-        let analysis_state = matches!(
-            self.final_state,
-            RunState::Analyzed | RunState::Produced | RunState::Exhausted
-        );
-        if self.analysis.is_some() && !analysis_state {
-            return Some("receipt records analysis before the lifecycle could produce it");
-        }
-        if self.analysis.is_none()
-            && matches!(self.final_state, RunState::Analyzed | RunState::Produced)
-        {
-            return Some("analyzed-or-later receipt is missing its analysis identity");
-        }
-        None
-    }
-
-    /// Check the staged request → proposal → decision → result claim.
-    fn repair_claim_problem(&self) -> Option<&'static str> {
-        let has_request = self.heal_request_fingerprint.is_some();
-        let has_proposal = self.heal_proposal_fingerprint.is_some();
-        let has_approval = self.approval.is_some();
-        let has_result = self.final_validation.is_some();
-        let claims_repair = has_request || has_proposal || has_approval || has_result;
-
-        if self.heal_rounds > self.max_heal_rounds {
-            return Some("receipt repair count exceeds its recorded budget");
-        }
-        if self.heal_rounds == 0 && claims_repair {
-            return Some("receipt claims repair evidence but records zero repair rounds");
-        }
-        if self.heal_rounds > 0 && !has_request {
-            return Some("receipt records a repair round without its request identity");
-        }
-        if has_proposal && !has_request {
-            return Some("receipt records a proposal without its repair request");
-        }
-        if has_approval && !has_proposal {
-            return Some("receipt records a decision without its proposal identity");
-        }
-        if has_request
-            && self
-                .initial_validation
-                .as_ref()
-                .is_none_or(|summary| summary.status.passed())
-        {
-            return Some("receipt records a repair request without a failed initial verdict");
-        }
-
-        if let Some(approval) = self.approval.as_ref() {
-            if self.heal_proposal_fingerprint != Some(approval.proposal_fingerprint) {
-                return Some("receipt decision names a different repair proposal");
-            }
-            if !(self.started_at..=self.completed_at).contains(&approval.decided_at) {
-                return Some("receipt decision time falls outside the run");
-            }
-            if has_result && !matches!(approval.decision, ApprovalDecision::Approve) {
-                return Some("receipt records a repaired result after rejecting the proposal");
-            }
-        }
-        if has_result && !has_approval {
-            return Some("receipt records a repaired result without an approval");
-        }
-        None
+        shape::problem(self)
     }
 
     /// Whether this receipt carries an internally consistent live self-heal claim.

@@ -27,7 +27,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | 5. Review | What did Bright Data propose, and where does execution stop? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs), [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs) | `heal-response.json`, `heal-proposal.json` |
 | 6. Approve | Did a human approve this exact proposal? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
 | 7. Re-run | Did the repaired collector satisfy the same contract? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`opportunity/persistence.rs`](../crates/sourcemender-core/src/opportunity/persistence.rs) | `collect-2.json`, `validation-2.json`, `document.json` |
-| 8. Prove | Can someone detect changed, missing, inconsistent, or unsafe evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`receipt/persistence.rs`](../crates/sourcemender-core/src/receipt/persistence.rs), [`privacy.rs`](../crates/sourcemender-core/src/receipt/privacy.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs), [`check.rs`](../crates/sourcemender-core/src/verify/check.rs), [`collection.rs`](../crates/sourcemender-core/src/verify/collection.rs), [`repair.rs`](../crates/sourcemender-core/src/verify/repair.rs) | `receipt.json`, `verification.json` |
+| 8. Prove | Can someone detect changed, missing, inconsistent, or unsafe evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`receipt/persistence.rs`](../crates/sourcemender-core/src/receipt/persistence.rs), [`shape.rs`](../crates/sourcemender-core/src/receipt/shape.rs), [`privacy.rs`](../crates/sourcemender-core/src/receipt/privacy.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs), [`check.rs`](../crates/sourcemender-core/src/verify/check.rs), [`collection.rs`](../crates/sourcemender-core/src/verify/collection.rs), [`repair.rs`](../crates/sourcemender-core/src/verify/repair.rs) | `receipt.json`, `verification.json` |
 | 9. Analyze | Can a local model rank only records the validator admitted? | [`request.rs`](../crates/sourcemender-core/src/analysis/request.rs), [`analysis.rs`](../crates/sourcemender-core/src/analysis.rs) | `analysis-response.json`, `analysis.json`, `narration.txt` |
 | 10. Explain | Can a person understand the before/after result? | [`narrative.rs`](../crates/sourcemender-core/src/receipt/narrative.rs), [`report/`](../crates/sourcemender-core/src/report) | `report.html` |
 
@@ -45,7 +45,8 @@ a canonical document may exist.
 
 Durable JSON follows the same ownership rule. A feature's `persistence.rs`
 contains its hostile-input admission, while the parent module owns domain
-behavior. Shared identities—contract ids, public source origins, and model
+behavior; receipt `shape.rs` checks relationships between already typed claims.
+Shared identities—contract ids, public source origins, and model
 provenance—are admitted by one domain rule and reused by journals, repair
 requests, analyses, and receipts instead of being reinterpreted at each file.
 Versioned domain artifacts reject unsupported schemas at admission. Proof
