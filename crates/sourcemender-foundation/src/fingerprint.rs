@@ -96,13 +96,11 @@ impl Fingerprint {
         I: IntoIterator<Item = P>,
         P: AsRef<[u8]>,
     {
-        let mut hasher = Sha256::new();
-        hasher.update(namespace.as_bytes());
-        hasher.update(b"\n");
+        let mut writer = FingerprintWriter::namespaced(namespace);
         for part in parts {
-            hasher.update(part.as_ref());
+            writer.update(part);
         }
-        Self(hasher.finalize().into())
+        writer.finish()
     }
 
     /// Hash all bytes from a reader without loading the whole input at once.
@@ -116,7 +114,7 @@ impl Fingerprint {
     /// [`std::io::ErrorKind::InvalidData`] if a broken reader reports more bytes
     /// than the supplied buffer can hold.
     pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<Self> {
-        let mut hasher = Sha256::new();
+        let mut writer = FingerprintWriter::new();
         let mut buffer = vec![0_u8; READER_BUFFER_BYTES].into_boxed_slice();
         loop {
             let read = reader.read(&mut buffer)?;
@@ -129,9 +127,9 @@ impl Fingerprint {
                     "reader reported more bytes than its buffer holds",
                 )
             })?;
-            hasher.update(chunk);
+            writer.update(chunk);
         }
-        Ok(Self(hasher.finalize().into()))
+        Ok(writer.finish())
     }
 
     /// Borrow the raw 32-byte digest.
