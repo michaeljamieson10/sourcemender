@@ -81,7 +81,7 @@ impl HealRequest {
         }
         let failing_fields = report.failing_fields();
         let issue_codes = report.codes();
-        let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, &failing_fields))?;
+        let prompt = BoundedPrompt::heal_prompt_from_string(build_prompt(report, &failing_fields))?;
         Ok(Some(Self {
             collector_id,
             contract_id: contract.contract_id.clone(),
@@ -135,7 +135,7 @@ impl HealRequest {
 /// exceed Bright Data's documented 1000-character limit, and structural
 /// failures fall back to a short description of what came back instead.
 fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> String {
-    let mut prompt = String::new();
+    let mut prompt = String::with_capacity(MAX_HEAL_PROMPT_CHARS);
 
     if failing_fields.is_empty() {
         // Nothing field-scoped failed, so the result was structurally wrong.
@@ -160,7 +160,7 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
     );
 
     let fixed_chars = prompt.chars().count() + TRAILER.chars().count() + 8;
-    let mut described = String::new();
+    let mut described_any = false;
     let mut budgeted_clause_chars = 0;
     for field in failing_fields {
         let name = field.as_str();
@@ -173,16 +173,16 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
         if projected > MAX_HEAL_PROMPT_CHARS {
             break;
         }
-        if !described.is_empty() {
-            described.push_str("; ");
+        if described_any {
+            prompt.push_str("; ");
         }
-        described.push_str(name);
-        described.push_str(" (");
-        described.push_str(description);
-        described.push(')');
+        prompt.push_str(name);
+        prompt.push_str(" (");
+        prompt.push_str(description);
+        prompt.push(')');
+        described_any = true;
         budgeted_clause_chars += clause_chars + 2;
     }
-    prompt.push_str(&described);
     prompt.push_str(TRAILER);
     prompt
 }

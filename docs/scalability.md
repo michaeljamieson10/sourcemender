@@ -196,6 +196,11 @@ scan limits rather than walking an arbitrarily long rejected value more than
 necessary. Closed location aliases are compared in place instead of allocating
 a normalized copy proportional to rejected input.
 
+Deterministic repair prompts append each admitted field clause into their final
+buffer, then transfer that already-canonical buffer into the Bright Data input
+type. The field list and complete prompt therefore never coexist as duplicate
+owned strings.
+
 The closed Bright Data operation enum also knows each exact argv width. Command
 construction reserves that bounded shape once and appends it directly after
 any executable prefix, while the existing exact-argv tests keep every entry

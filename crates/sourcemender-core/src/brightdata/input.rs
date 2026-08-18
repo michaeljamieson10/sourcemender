@@ -199,6 +199,15 @@ impl BoundedPrompt {
         Self::new(value, "heal prompt", MAX_HEAL_PROMPT_CHARS)
     }
 
+    /// Admit an owned repair prompt, retaining its buffer when already canonical.
+    pub(crate) fn heal_prompt_from_string(value: String) -> Result<Self, AdapterError> {
+        if is_canonical_single_line(&value, MAX_HEAL_PROMPT_CHARS) && !value.starts_with('-') {
+            Ok(Self(value))
+        } else {
+            Self::heal_prompt(&value)
+        }
+    }
+
     /// Borrow the normalized prompt text.
     #[must_use]
     pub fn as_str(&self) -> &str {

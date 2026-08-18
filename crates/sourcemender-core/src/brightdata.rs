@@ -243,6 +243,15 @@ mod tests {
     }
 
     #[test]
+    fn owned_canonical_heal_prompts_keep_their_buffer() {
+        let text = "recover the missing prize field".to_owned();
+        let original_buffer = text.as_ptr();
+        let prompt = BoundedPrompt::heal_prompt_from_string(text).unwrap();
+
+        assert_eq!(prompt.as_str().as_ptr(), original_buffer);
+    }
+
+    #[test]
     fn scraper_names_reject_argument_shaped_text() {
         assert!(ScraperName::parse("sourcemender-opportunities").is_ok());
         assert!(ScraperName::parse("--name").is_err());
