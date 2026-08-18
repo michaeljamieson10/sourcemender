@@ -131,8 +131,9 @@ the trust model:
 - A new extraction profile adds one `ContractSpec` registry row; lookup,
   catalog order, owned wire materialization, and collector-brief generation
   then share that row, while every payload still enters the same validator.
-- A new Bright Data action adds a `ScraperOperation` variant, forcing an
-  explicit timeout class, mutation policy, argv shape, and security tests.
+- A new Bright Data action adds a `ScraperOperation` variant and one policy
+  registry row, forcing an explicit timeout class, mutation policy, argv shape,
+  and security tests.
 - A new persisted proof adds a stable `CheckId` and one focused verifier; the
   report order is registered in `CheckId::all()`.
 - A new presentation can consume receipts and verification reports without

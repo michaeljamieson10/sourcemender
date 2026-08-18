@@ -52,25 +52,55 @@ pub enum RunMode {
     Unknown,
 }
 
+/// One authoritative row for each execution mode's machine and human meaning.
+struct RunModeSpec {
+    mode: RunMode,
+    wire_name: &'static str,
+    banner: &'static str,
+}
+
+macro_rules! run_mode_spec {
+    ($mode:ident, $wire:literal => $banner:literal) => {
+        RunModeSpec {
+            mode: RunMode::$mode,
+            wire_name: $wire,
+            banner: $banner,
+        }
+    };
+}
+
+const RUN_MODE_COUNT: usize = RunMode::Unknown as usize + 1;
+const RUN_MODE_SPECS: [RunModeSpec; RUN_MODE_COUNT] = [
+    run_mode_spec!(Live, "live" => "LIVE — real Bright Data Scraper Studio"),
+    run_mode_spec!(Fixture, "fixture" => "FIXTURE — replayed offline, no Bright Data call"),
+    run_mode_spec!(Unknown, "unknown" => "UNKNOWN — the receipt does not say"),
+];
+
+const _: () = {
+    let mut index = 0;
+    while index < RUN_MODE_SPECS.len() {
+        assert!(RUN_MODE_SPECS[index].mode as usize == index);
+        index += 1;
+    }
+};
+
 impl RunMode {
+    const fn spec(self) -> &'static RunModeSpec {
+        let spec = &RUN_MODE_SPECS[self as usize];
+        debug_assert!(spec.mode as usize == self as usize);
+        spec
+    }
+
     /// Stable execution-mode spelling persisted in JSON output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Live => "live",
-            Self::Fixture => "fixture",
-            Self::Unknown => "unknown",
-        }
+        self.spec().wire_name
     }
 
     /// The banner shown in human output so the mode is never ambiguous.
     #[must_use]
     pub const fn banner(self) -> &'static str {
-        match self {
-            Self::Live => "LIVE — real Bright Data Scraper Studio",
-            Self::Fixture => "FIXTURE — replayed offline, no Bright Data call",
-            Self::Unknown => "UNKNOWN — the receipt does not say",
-        }
+        self.spec().banner
     }
 }
 

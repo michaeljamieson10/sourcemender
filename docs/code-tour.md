@@ -167,7 +167,10 @@ request is built.
 
 [`receipt/claim.rs`](../crates/sourcemender-core/src/receipt/claim.rs) owns the
 conservative pre-replay predicate: it may describe a coherent live recovery,
-but it cannot make that recovery verified. `verify_run()` is the authority and
+but it cannot make that recovery verified. `RunModeSpec` in
+[`receipt.rs`](../crates/sourcemender-core/src/receipt.rs) keeps each mode's
+persisted identity beside its unmistakable live, fixture, or unknown banner.
+`verify_run()` is the authority and
 is intentionally readable in evidence order:
 
 ```text
