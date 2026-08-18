@@ -66,6 +66,12 @@ impl HealProposal {
     ///
     /// Binds the request *and* the response: approving a proposal you reviewed
     /// must not silently apply to a different one produced later.
+    ///
+    /// Scope, stated exactly: the digest covers collector, status, request
+    /// fingerprint, and response fingerprint. Historical receipts leave the
+    /// operator hint and admission time outside this identity. Independent
+    /// verification therefore re-derives `next_step` from the hashed response
+    /// and checks `proposed_at` against the request, approval, and run clocks.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let mut writer = FingerprintWriter::namespaced("research-heal-proposal");
