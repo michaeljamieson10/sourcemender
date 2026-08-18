@@ -9,9 +9,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use sourcemender_core::{
-    CheckId, FieldName, IssueCode, DEFAULT_MAX_HEAL_ROUNDS, MAX_CAPTURED_OUTPUT_BYTES,
+    CheckId, FieldName, IssueCode, DEFAULT_ANALYSIS_TIMEOUT_SECONDS, DEFAULT_MAX_HEAL_ROUNDS,
+    MAX_ANALYSIS_RESPONSE_BYTES, MAX_CAPTURED_OUTPUT_BYTES, MAX_DISCOVERED_SOURCES,
     MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
-    MAX_PAYLOAD_BYTES, MAX_RECEIPT_BYTES, MAX_VALIDATION_ISSUES, MAX_VERIFICATION_METADATA_BYTES,
+    MAX_PAYLOAD_BYTES, MAX_RANKED_ENTRIES, MAX_RECEIPT_BYTES, MAX_VALIDATION_ISSUES,
+    MAX_VERIFICATION_METADATA_BYTES,
 };
 
 const _: () = assert!(
@@ -180,6 +182,9 @@ fn reviewer_claim_counts_track_the_typed_registries() {
         )),
         "scalability discovery ceiling drifted from MAX_DISCOVERY_RESPONSE_BYTES"
     );
+    assert!(scalability.contains(&format!(
+        "| Admitted discovery sources | {MAX_DISCOVERED_SOURCES} |"
+    )));
     assert!(
         scalability.contains(&format!(
             "| Structured verification metadata, including the heal response envelope | {} MiB per artifact |",
@@ -194,6 +199,25 @@ fn reviewer_claim_counts_track_the_typed_registries() {
         )),
         "scalability receipt ceiling drifted from MAX_RECEIPT_BYTES"
     );
+    assert!(
+        scalability.contains(&format!(
+            "| Model response | {} MiB |",
+            mebibytes(MAX_ANALYSIS_RESPONSE_BYTES)
+        )),
+        "scalability model-response ceiling drifted from MAX_ANALYSIS_RESPONSE_BYTES"
+    );
+    assert!(scalability.contains(&format!(
+        "| Ranked analysis entries | {MAX_RANKED_ENTRIES} |"
+    )));
+    assert_eq!(
+        DEFAULT_ANALYSIS_TIMEOUT_SECONDS % 60,
+        0,
+        "document the model timeout in whole minutes"
+    );
+    assert!(scalability.contains(&format!(
+        "| Local model response time | {} min |",
+        DEFAULT_ANALYSIS_TIMEOUT_SECONDS / 60
+    )));
     assert_eq!(
         MAX_VALIDATION_ISSUES, 1_024,
         "update the grouped diagnostic count in scalability.md"

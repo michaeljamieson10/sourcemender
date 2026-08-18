@@ -84,6 +84,7 @@ pub use sourcemender_foundation::{
 pub use analysis::{
     parse_analysis, AnalysisError, AnalysisRequest, RankedOpportunity, ResearchAnalysis,
     ANALYSIS_SCHEMA_VERSION, DEFAULT_ANALYSIS_TIMEOUT_SECONDS, MAX_ANALYSIS_RESPONSE_BYTES,
+    MAX_RANKED_ENTRIES,
 };
 pub use brightdata::{
     environment_allowlist, AdapterError, ApprovalDecision, BinarySource, BoundedPrompt,

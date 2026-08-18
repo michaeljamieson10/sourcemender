@@ -13,6 +13,7 @@ not claim distributed production throughput.
 | Structured verification metadata, including the heal response envelope | 4 MiB per artifact | `verify::MAX_VERIFICATION_METADATA_BYTES` | Refuse before core JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
+| Admitted discovery sources | 25 | `discover::MAX_DISCOVERED_SOURCES` | Keep the highest-ranked unique public origins |
 | Resumable source origin | Public URL ceiling, first path segment only | `run::persistence`, `opportunity::SourceUrl` | Refuse malformed or over-specific journals on resume |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |
 | Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Normalize and truncate before persistence |
@@ -32,6 +33,8 @@ not claim distributed production throughput.
 | Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
+| Ranked analysis entries | 25 | `analysis::MAX_RANKED_ENTRIES` | Refuse the response before entry admission |
+| Local model response time | 10 min | `analysis::DEFAULT_ANALYSIS_TIMEOUT_SECONDS` | Terminate the local request |
 | Model identity / immutable revision | 256 / 128 characters, one printable line | `analysis::parse_analysis` | Refuse before persistence and on replay |
 | Verification rows | 14 registered checks | `verify::check` | Refuse excess rows during replay |
 | Verification detail / comparison value | 512 / 512 characters | `verify::check` | Normalize and truncate before persistence |

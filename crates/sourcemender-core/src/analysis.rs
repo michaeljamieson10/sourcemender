@@ -37,7 +37,7 @@ pub use request::AnalysisRequest;
 pub const ANALYSIS_SCHEMA_VERSION: &str = "sourcemender.research-analysis.v1";
 
 /// Ranked entries beyond this are noise for a briefing.
-const MAX_RANKED_ENTRIES: usize = 25;
+pub const MAX_RANKED_ENTRIES: usize = 25;
 const MAX_RATIONALE_CHARS: usize = 400;
 const MAX_BRIEFING_CHARS: usize = 2_000;
 const MAX_NARRATION_CHARS: usize = 2_500;
