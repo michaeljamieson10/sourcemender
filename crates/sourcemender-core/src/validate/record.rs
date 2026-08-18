@@ -6,7 +6,7 @@
 use serde_json::{Map, Value};
 use sourcemender_foundation::UtcTimestamp;
 
-use super::{json_kind, CLOCK_SKEW_TOLERANCE_SECONDS};
+use super::{has_issue_capacity, json_kind, CLOCK_SKEW_TOLERANCE_SECONDS};
 use crate::contract::{ExtractionContract, FieldName};
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::opportunity::{
@@ -20,6 +20,9 @@ mod field;
 use field::{
     date_field, evidence_field, number_field, optional_text, text_field, timestamp_field, url_field,
 };
+
+/// Enough examples to explain schema drift without hiding known-field errors.
+const MAX_UNKNOWN_FIELD_ISSUES_PER_RECORD: usize = 32;
 
 /// Validate one record and normalize it. Returns `None` when the record is too
 /// broken to normalize; every reason is recorded in `issues` either way.
@@ -285,14 +288,21 @@ fn check_unknown_fields(
     if contract.allow_unknown_fields {
         return;
     }
+    let mut reported = 0;
     for key in record.keys() {
         if FieldName::from_wire(key).is_none() {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchSchemaDrift,
-                index,
-                key.clone(),
-                "field is not part of the contract",
-            ));
+            if reported >= MAX_UNKNOWN_FIELD_ISSUES_PER_RECORD {
+                break;
+            }
+            if has_issue_capacity(issues) {
+                issues.push(ValidationIssue::field(
+                    IssueCode::ResearchSchemaDrift,
+                    index,
+                    key.clone(),
+                    "field is not part of the contract",
+                ));
+            }
+            reported += 1;
         }
     }
 }

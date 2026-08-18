@@ -819,6 +819,53 @@ fn a_payload_far_over_the_record_ceiling_does_not_build_an_unbounded_issue_list(
     );
 }
 
+#[test]
+fn invalid_array_entries_cannot_build_an_unbounded_issue_list() {
+    let entries = vec![json!(false); sourcemender_core::MAX_VALIDATION_ISSUES + 100];
+    let report = validate_payload(&payload(&entries), &strict(), now()).report;
+
+    assert_eq!(report.status, ValidationStatus::Failed);
+    assert_eq!(
+        report.issues.len(),
+        sourcemender_core::MAX_VALIDATION_ISSUES
+    );
+    assert!(report
+        .issues
+        .iter()
+        .all(|issue| issue.code == IssueCode::ResearchUnexpectedShape));
+}
+
+#[test]
+fn unknown_schema_keys_are_bounded_without_hiding_known_field_failures() {
+    let mut record = complete_record();
+    let object = record.as_object_mut().expect("fixture is a JSON object");
+    object.remove("title");
+    for index in 0..sourcemender_core::MAX_VALIDATION_ISSUES + 100 {
+        object.insert(format!("unknown_{index:04}"), json!(index));
+    }
+    let mut contract = strict();
+    contract.allow_unknown_fields = false;
+
+    let report = validate_payload(&payload(&[record]), &contract, now()).report;
+
+    assert_eq!(report.status, ValidationStatus::Failed);
+    assert_eq!(report.issues.len(), 33);
+    assert!(report.issues.len() < sourcemender_core::MAX_VALIDATION_ISSUES);
+    assert_eq!(
+        report
+            .issues
+            .iter()
+            .filter(|issue| issue.code == IssueCode::ResearchSchemaDrift)
+            .count(),
+        32
+    );
+    assert!(report
+        .issues
+        .iter()
+        .any(|issue| issue.code == IssueCode::ResearchFieldMissing
+            && issue.field.as_deref() == Some("title")));
+}
+
 /// A passing verdict promises the document holds every record that was counted.
 /// The five identity fields are structural, so a record missing one has to be
 /// reported rather than quietly dropped on the way into the document.

@@ -86,7 +86,7 @@ pub use run::{
 };
 pub use validate::{
     validate_document_bytes, validate_payload, ValidationOutcome, ValidationReport,
-    ValidationStatus, MAX_PAYLOAD_BYTES, REPORT_SCHEMA_VERSION,
+    ValidationStatus, MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES, REPORT_SCHEMA_VERSION,
 };
 pub use verify::{
     verify_run, CheckId, CheckStatus, RunEvidence, VerificationCheck, VerificationReport,

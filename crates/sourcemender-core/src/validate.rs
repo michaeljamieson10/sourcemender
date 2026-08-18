@@ -39,6 +39,13 @@ const CLOCK_SKEW_TOLERANCE_SECONDS: i64 = 300;
 /// on the controller.
 pub const MAX_PAYLOAD_BYTES: usize = 16 * 1024 * 1024;
 
+/// Maximum diagnostics retained for one validation report.
+///
+/// The earliest failures are the most actionable and preserve deterministic
+/// payload order. Once this budget is full, more detail cannot change the
+/// binary verdict and must not let hostile input dictate controller memory.
+pub const MAX_VALIDATION_ISSUES: usize = 1_024;
+
 /// Binary admission result for one payload against one contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -168,12 +175,19 @@ pub fn validate_payload(
         // payload the bound exists to limit.
         let examined = records.len().min(contract.max_records);
         for (index, record) in records.iter().take(examined).enumerate() {
+            if issues.len() >= MAX_VALIDATION_ISSUES {
+                break;
+            }
             if let Some(opportunity) = validate_record(record, index, contract, now, &mut issues) {
                 normalized.push((index, opportunity));
             }
+            issues.truncate(MAX_VALIDATION_ISSUES);
         }
-        check_duplicates(&normalized, &mut issues);
+        if issues.len() < MAX_VALIDATION_ISSUES {
+            check_duplicates(&normalized, &mut issues);
+        }
     }
+    issues.truncate(MAX_VALIDATION_ISSUES);
     let normalized: Vec<ResearchOpportunity> =
         normalized.into_iter().map(|(_, record)| record).collect();
 
@@ -318,4 +332,9 @@ const fn json_kind(value: &Value) -> &'static str {
         Value::Array(_) => "a list",
         Value::Object(_) => "an object",
     }
+}
+
+/// Whether another diagnostic can be constructed and retained.
+const fn has_issue_capacity(issues: &[ValidationIssue]) -> bool {
+    issues.len() < MAX_VALIDATION_ISSUES
 }

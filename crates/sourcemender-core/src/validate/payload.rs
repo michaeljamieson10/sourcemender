@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 use sourcemender_foundation::{contains_private_path, secret_prefix_is_inside_url};
 
-use super::{json_kind, MAX_PAYLOAD_BYTES};
+use super::{has_issue_capacity, json_kind, MAX_PAYLOAD_BYTES};
 use crate::contract::FieldName;
 use crate::issue::{IssueCode, ValidationIssue};
 
@@ -106,11 +106,15 @@ fn records_from_array(
     for (index, item) in items.into_iter().enumerate() {
         match item {
             Value::Object(map) => append_object_records(map, issues, &mut records),
-            other => issues.push(ValidationIssue::record(
-                IssueCode::ResearchUnexpectedShape,
-                index,
-                format!("expected an object, found {}", json_kind(&other)),
-            )),
+            other => {
+                if has_issue_capacity(issues) {
+                    issues.push(ValidationIssue::record(
+                        IssueCode::ResearchUnexpectedShape,
+                        index,
+                        format!("expected an object, found {}", json_kind(&other)),
+                    ));
+                }
+            }
         }
     }
     (!records.is_empty()).then_some(records)
