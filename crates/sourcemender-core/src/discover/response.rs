@@ -13,6 +13,7 @@ use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 use crate::text::collapse_printable_whitespace_bounded;
 
 /// Bright Data CLI spellings observed across supported response envelopes.
+const RESULT_ARRAY_ALIASES: [&str; 5] = ["results", "data", "items", "sources", "rows"];
 const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"];
 const TITLE_ALIASES: [&str; 3] = ["title", "name", "headline"];
 const SNIPPET_ALIASES: [&str; 4] = ["snippet", "description", "summary", "content"];
@@ -150,7 +151,7 @@ fn extract_rows(value: Value) -> Option<Vec<Value>> {
     match value {
         Value::Array(items) => Some(items),
         Value::Object(mut object) => {
-            for key in ["results", "data", "items", "sources", "rows"] {
+            for key in RESULT_ARRAY_ALIASES {
                 if let Some(Value::Array(items)) = object.remove(key) {
                     return Some(items);
                 }
