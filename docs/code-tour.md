@@ -128,7 +128,8 @@ receipt
 `CheckId::all()` in `verify/check.rs` is the stable 14-check registry.
 The first check admits the receipt only when its execution mode, run clock,
 document identity, analysis identity, and lifecycle state tell one coherent
-top-level story.
+top-level story. Its compact validation summaries must also agree on status,
+record count, and whether a named diagnosis exists.
 `verify/collection.rs` replays both before and after verdicts through one shared
 protocol at each verdict's recorded validation instant. That preserves the
 original freshness decision even when evidence is reviewed years later, while

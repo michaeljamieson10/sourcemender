@@ -103,6 +103,21 @@ impl ValidationSummary {
                 .collect(),
         }
     }
+
+    /// Explain a binary verdict that contradicts its compact diagnosis.
+    fn shape_problem(&self) -> Option<&'static str> {
+        if self.status.passed() {
+            if self.record_count == 0 {
+                return Some("passing validation summary records no admitted data");
+            }
+            if !self.issue_codes.is_empty() || !self.failing_fields.is_empty() {
+                return Some("passing validation summary retains failure residue");
+            }
+        } else if self.issue_codes.is_empty() {
+            return Some("failed validation summary carries no named diagnosis");
+        }
+        None
+    }
 }
 
 /// Who decided what, against which proposal.
@@ -387,6 +402,18 @@ impl RunReceipt {
         }
         if self.started_at > self.completed_at {
             return Some("receipt completion time predates the start of the run");
+        }
+        if let Some(problem) = self
+            .initial_validation
+            .as_ref()
+            .and_then(ValidationSummary::shape_problem)
+            .or_else(|| {
+                self.final_validation
+                    .as_ref()
+                    .and_then(ValidationSummary::shape_problem)
+            })
+        {
+            return Some(problem);
         }
 
         let document_state = matches!(
@@ -972,6 +999,30 @@ mod tests {
         impossible_state.final_state = RunState::ValidationFailed;
         assert!(matches!(
             impossible_state.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut contradictory_verdict = healed_receipt();
+        contradictory_verdict
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .push(IssueCode::ResearchNotJson);
+        assert!(matches!(
+            contradictory_verdict.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut unnamed_failure = healed_receipt();
+        unnamed_failure
+            .initial_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .clear();
+        assert!(matches!(
+            unnamed_failure.to_canonical_json().unwrap_err(),
             ReceiptError::InvalidShape(_)
         ));
     }

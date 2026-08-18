@@ -1301,7 +1301,7 @@ mod tests {
             .unwrap()
             .issue_codes
             .clear();
-        fixture.receipt = receipt.to_canonical_json().unwrap();
+        fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(
