@@ -47,15 +47,24 @@ pub(crate) fn equals_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
 }
 
 /// Join borrowed labels with the operator-facing `", "` separator.
-pub(crate) fn comma_separated<'a>(values: impl IntoIterator<Item = &'a str>) -> String {
-    let mut values = values.into_iter();
-    let Some(first) = values.next() else {
-        return String::new();
-    };
-
-    let mut joined = first.to_owned();
-    for value in values {
-        joined.push_str(", ");
+pub(crate) fn comma_separated<'a, I>(values: I) -> String
+where
+    I: IntoIterator<Item = &'a str>,
+    I::IntoIter: Clone,
+{
+    let values = values.into_iter();
+    let (count, value_bytes) = values.clone().fold((0_usize, 0_usize), |total, value| {
+        (
+            total.0.saturating_add(1),
+            total.1.saturating_add(value.len()),
+        )
+    });
+    let separator_bytes = count.saturating_sub(1).saturating_mul(2);
+    let mut joined = String::with_capacity(value_bytes.saturating_add(separator_bytes));
+    for (index, value) in values.enumerate() {
+        if index != 0 {
+            joined.push_str(", ");
+        }
         joined.push_str(value);
     }
     joined

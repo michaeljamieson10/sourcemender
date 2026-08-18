@@ -226,7 +226,8 @@ Compact mismatch identities stream complete reports, diagnosis lists, and
 receipt summaries into SHA-256 as JSON is serialized, avoiding another
 evidence-sized byte vector on failure paths. Ordered issue-code and field lists
 likewise join borrowed labels directly into their diagnostic string rather than
-building a temporary vector of references first.
+building a temporary vector of references first. Those bounded iterators are
+measured once so the final joined string needs only one allocation.
 
 Canonical fingerprint display and Serde encoding write the 64 lowercase hex
 digits directly. Receipt and verifier JSON therefore do not allocate a
