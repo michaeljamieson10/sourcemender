@@ -16,7 +16,7 @@ not claim distributed production throughput.
 | Unknown-field examples per record | 32 | `validate::record` | Preserve room for actionable known-field failures |
 | Records in shipped contracts | 1–500 | `ExtractionContract` | Reject collapse or excess; validate at most the contract ceiling |
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
-| Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition |
+| Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |

@@ -226,11 +226,49 @@ pub struct RunJournal {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_approval: Option<PendingApproval>,
     /// Bounded append-only transition history.
+    #[serde(deserialize_with = "deserialize_events")]
     pub events: Vec<RunEvent>,
     /// UTC time at which the journal was created.
     pub created_at: UtcTimestamp,
     /// UTC time of the most recent transition.
     pub updated_at: UtcTimestamp,
+}
+
+/// Deserialize the append-only log without ever retaining more than its cap.
+fn deserialize_events<'de, D>(deserializer: D) -> Result<Vec<RunEvent>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct BoundedEvents;
+
+    impl<'de> serde::de::Visitor<'de> for BoundedEvents {
+        type Value = Vec<RunEvent>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(formatter, "at most {MAX_JOURNAL_EVENTS} run events")
+        }
+
+        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+        where
+            A: serde::de::SeqAccess<'de>,
+        {
+            use serde::de::Error as _;
+
+            let capacity = sequence.size_hint().unwrap_or(0).min(MAX_JOURNAL_EVENTS);
+            let mut events = Vec::with_capacity(capacity);
+            while let Some(event) = sequence.next_element()? {
+                if events.len() == MAX_JOURNAL_EVENTS {
+                    return Err(A::Error::custom(format_args!(
+                        "run journal exceeds its {MAX_JOURNAL_EVENTS}-event limit"
+                    )));
+                }
+                events.push(event);
+            }
+            Ok(events)
+        }
+    }
+
+    deserializer.deserialize_seq(BoundedEvents)
 }
 
 impl RunJournal {
@@ -874,6 +912,35 @@ mod tests {
             .transition(RunState::Validated, at("2026-08-17T12:00:31Z"), "ok", None)
             .unwrap_err();
         assert_eq!(error, RunError::JournalFull);
+    }
+
+    #[test]
+    fn an_oversized_persisted_event_log_is_refused_on_resume() {
+        let mut journal = journal();
+        journal.events.resize(
+            MAX_JOURNAL_EVENTS + 1,
+            RunEvent {
+                sequence: 0,
+                state: RunState::Collected,
+                at: at("2026-08-17T12:00:30Z"),
+                detail: "filler".to_owned(),
+                fingerprint: None,
+            },
+        );
+
+        let encoded = serde_json::to_vec(&journal).unwrap();
+        let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+        assert!(error.to_string().contains("512-event limit"));
+
+        journal.events.truncate(MAX_JOURNAL_EVENTS);
+        let encoded = serde_json::to_vec(&journal).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<RunJournal>(&encoded)
+                .unwrap()
+                .events
+                .len(),
+            MAX_JOURNAL_EVENTS
+        );
     }
 
     #[test]
