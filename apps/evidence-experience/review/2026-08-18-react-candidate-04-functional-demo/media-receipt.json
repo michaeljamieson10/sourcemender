@@ -1,0 +1,107 @@
+{
+  "schema_version": "sourcemender.review-media-receipt.v1",
+  "created_at": "2026-08-18T18:16:21Z",
+  "audio_placement": {
+    "narration_start_in_video_seconds": 2.656,
+    "method": "beat-clock recording; offset measured from timing.json wall-clock records against the recorded video duration (head trim 0.262 s); confirmed by silencedetect at 2.659 s",
+    "narration_gain_db": -0.5
+  },
+  "narrated_mp4_contains_video_and_audio": true,
+  "media": {
+    "walkthrough-silent-1440x900.webm": {
+      "sha256": "17c2b90484033833225b99ed6324abf659654e53f73331472d5b7372775fd710",
+      "bytes": 6050320,
+      "duration_seconds": 75.16,
+      "streams": [
+        {
+          "type": "video",
+          "codec": "vp8",
+          "width": 1440,
+          "height": 900,
+          "avg_frame_rate": "25/1"
+        }
+      ],
+      "full_decode_clean": true
+    },
+    "narrated-demo-1440x900.mp4": {
+      "sha256": "0f9ca13947d8e89b94a06db5b391aa3c179b54a5bd8c0eb9faf522e824b8ae06",
+      "bytes": 7423602,
+      "duration_seconds": 75.16,
+      "streams": [
+        {
+          "type": "video",
+          "codec": "h264",
+          "width": 1440,
+          "height": 900,
+          "avg_frame_rate": "25/1"
+        },
+        {
+          "type": "audio",
+          "codec": "aac",
+          "sample_rate": "48000",
+          "channels": 2
+        }
+      ],
+      "full_decode_clean": true
+    },
+    "narrated-demo-1440x900.webm": {
+      "sha256": "27923096755760dd58665c6cd50c509c6884851ef7986906730e9218ee78595c",
+      "bytes": 7038909,
+      "duration_seconds": 75.161,
+      "streams": [
+        {
+          "type": "video",
+          "codec": "vp8",
+          "width": 1440,
+          "height": 900,
+          "avg_frame_rate": "25/1"
+        },
+        {
+          "type": "audio",
+          "codec": "opus",
+          "sample_rate": "48000",
+          "channels": 2
+        }
+      ],
+      "full_decode_clean": false
+    }
+  },
+  "stills": {
+    "01-desktop-idle.png": {
+      "sha256": "ac61cad09150036ba18c27d1cc28fa9f929d6e0c206858e5a7a8287247accf13",
+      "bytes": 239427
+    },
+    "02-desktop-rejected.png": {
+      "sha256": "187c854f833df65a8d9b7f8735c7f73c8a69fad63e162daa5525d46b0f51fbb6",
+      "bytes": 292048
+    },
+    "03-desktop-approval-gate.png": {
+      "sha256": "091978fc450aa1da4aaad5b51683753dc83ed64c0127b494800ee34952fe98fd",
+      "bytes": 360942
+    },
+    "04-desktop-accepted.png": {
+      "sha256": "3fc661cb2bddfd11f17777b39fccdea8a47695efe83480ae91f727958f6dc61a",
+      "bytes": 369177
+    },
+    "05-desktop-verified.png": {
+      "sha256": "0284c3799f0b77b24cc07ed8905d598f9333da4631dd91cae3ed0c9da9f65449",
+      "bytes": 391314
+    },
+    "06-mobile-idle.png": {
+      "sha256": "cbaf10ef6ea58cf11d5d638fe13bb06a37e8b058c357eb22043ff14d8bff5489",
+      "bytes": 144249
+    },
+    "07-mobile-approval-gate.png": {
+      "sha256": "d93c864daa1e6367ddffd1a00a4cc3e2af7ec7337b9778e3604a27e9b345c8d8",
+      "bytes": 129795
+    },
+    "08-mobile-verified.png": {
+      "sha256": "a67a19264c1619fc1b11656923f1229f4f879e46cb57ba0ca16234e3ecfdefab",
+      "bytes": 122955
+    }
+  },
+  "timing_log": {
+    "path": "timing.json",
+    "sha256": "55bbb409da65cce0b0d3588d49054c08a1f028668ea7ae592ac6014d406b2f3b"
+  }
+}
