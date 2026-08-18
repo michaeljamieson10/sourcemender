@@ -880,6 +880,10 @@ fn every_state_has_stable_wire_text_and_human_text() {
             format!("\"{}\"", state.as_str())
         );
         assert!(!state.summary().trim().is_empty());
+        assert!(state
+            .allowed_next()
+            .iter()
+            .all(|next| RunState::all().contains(next)));
     }
 }
 

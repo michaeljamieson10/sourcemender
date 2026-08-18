@@ -106,7 +106,9 @@ owns the transition graph, [`id.rs`](../crates/sourcemender-core/src/run/id.rs)
 owns path-safe run identity, [`error.rs`](../crates/sourcemender-core/src/run/error.rs)
 owns refusal vocabulary, [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs)
 owns resume admission, and [`run.rs`](../crates/sourcemender-core/src/run.rs)
-owns journal behavior. `RunState::allowed_next()` is the transition table. The repair path is:
+owns journal behavior. The `RUN_STATE_SPECS` registry keeps each state's wire
+name, plain-language explanation, and `allowed_next` transition row together.
+The repair path is:
 
 ```text
 validation_failed
@@ -196,7 +198,7 @@ persisted report cannot become a vacuous success.
 | New required field | `FieldName`, `ExtractionContract`, `validate/record.rs`, `validate/record/field.rs` | Missing, wrong-type, bounds, and round-trip tests |
 | New contract profile | `ExtractionContract::catalog()` | Superset/compatibility test and bounded collector brief test |
 | New Bright Data operation | `ScraperOperation` | Mutation classification, timeout, exact argv, JSON-output, and injection tests |
-| New run phase | `RunState::allowed_next()` | Happy path, forbidden bypass, resume, and terminal-state tests |
+| New run phase | `RUN_STATE_SPECS` in `run/state.rs` | Happy path, forbidden bypass, resume, and terminal-state tests |
 | New persisted artifact | `RunReceipt`, `RunEvidence`, `CheckId::all()` | Fingerprint, missing, unreadable, tamper, and privacy tests |
 | New report surface | `ReportInputs` | Escaping, private-path, failed-verification, and fixture-label tests |
 

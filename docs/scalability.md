@@ -200,7 +200,7 @@ buffer instead of indexing beyond it.
 Ordinary JSON payloads also bypass HTML-error classification without building
 an inspection string. Only markup-shaped input receives the bounded
 case-insensitive scan, and that scan borrows its Unicode-safe 4,096-character
-prefix while allocating only the lowercase view needed for marker matching.
+prefix while matching ASCII markers directly over UTF-8 byte windows.
 
 Canonical UTC timestamps write directly into an existing formatter, including
 fractional seconds. Prompts and diagnostics therefore do not allocate a

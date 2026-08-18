@@ -36,25 +36,85 @@ pub enum RunState {
     Exhausted,
 }
 
-/// Stable lifecycle order for documentation, diagnostics, and exhaustive tests.
-const ALL_RUN_STATES: [RunState; 14] = [
-    RunState::Prepared,
-    RunState::Collected,
-    RunState::ValidationFailed,
-    RunState::HealRequested,
-    RunState::HealProposed,
-    RunState::AwaitingApproval,
-    RunState::HealApproved,
-    RunState::HealRejected,
-    RunState::Recollected,
-    RunState::Validated,
-    RunState::Accepted,
-    RunState::Analyzed,
-    RunState::Produced,
-    RunState::Exhausted,
+/// One authoritative row for a lifecycle state's persisted and human meaning.
+///
+/// Rows deliberately follow the enum declaration order. Keeping the wire
+/// spelling, explanation, and legal successors together makes the complete
+/// control loop reviewable as one table and prevents those views from drifting.
+#[derive(Clone, Copy)]
+struct RunStateSpec {
+    state: RunState,
+    wire_name: &'static str,
+    summary: &'static str,
+    allowed_next: &'static [RunState],
+}
+
+macro_rules! state_spec {
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]) => {
+        RunStateSpec {
+            state: RunState::$state,
+            wire_name: $wire,
+            summary: $summary,
+            allowed_next: &[$(RunState::$next),*],
+        }
+    };
+}
+
+const RUN_STATE_SPECS: [RunStateSpec; 14] = [
+    state_spec!(Prepared, "prepared", "ready to collect" => [Collected, Exhausted]),
+    state_spec!(Collected, "collected", "the scraper returned data" => [
+        Validated, ValidationFailed, Exhausted,
+    ]),
+    state_spec!(ValidationFailed, "validation_failed", "the data was rejected" => [
+        HealRequested, Exhausted,
+    ]),
+    state_spec!(HealRequested, "heal_requested", "a repair was requested" => [
+        HealProposed, Exhausted,
+    ]),
+    state_spec!(HealProposed, "heal_proposed", "Bright Data proposed a repair" => [
+        AwaitingApproval, Exhausted,
+    ]),
+    state_spec!(AwaitingApproval, "awaiting_approval", "waiting for your approval" => [
+        HealApproved, HealRejected,
+    ]),
+    state_spec!(HealApproved, "heal_approved", "the repair was approved" => [
+        Recollected, Exhausted,
+    ]),
+    state_spec!(HealRejected, "heal_rejected", "the repair was rejected" => []),
+    state_spec!(Recollected, "recollected", "the repaired scraper ran again" => [
+        Validated, ValidationFailed, Exhausted,
+    ]),
+    state_spec!(Validated, "validated", "the data satisfies the contract" => [
+        Accepted, Exhausted,
+    ]),
+    state_spec!(Accepted, "accepted", "the data was accepted as canonical" => [
+        Analyzed, Exhausted,
+    ]),
+    state_spec!(Analyzed, "analyzed", "the DGX Spark analyzed the data" => [
+        Produced, Exhausted,
+    ]),
+    state_spec!(Produced, "produced", "the briefing was rendered" => []),
+    state_spec!(Exhausted, "exhausted", "the repair budget ran out" => []),
 ];
 
+const ALL_RUN_STATES: [RunState; RUN_STATE_SPECS.len()] = run_states_from_specs();
+
+/// Project the stable public order from the authoritative registry.
+const fn run_states_from_specs() -> [RunState; RUN_STATE_SPECS.len()] {
+    let mut states = [RunState::Prepared; RUN_STATE_SPECS.len()];
+    let mut index = 0;
+    while index < RUN_STATE_SPECS.len() {
+        states[index] = RUN_STATE_SPECS[index].state;
+        index += 1;
+    }
+    states
+}
+
 impl RunState {
+    const fn spec(self) -> &'static RunStateSpec {
+        &RUN_STATE_SPECS[self as usize]
+    }
+
     /// Every state in narrative order.
     #[must_use]
     pub const fn all() -> &'static [Self] {
@@ -64,43 +124,13 @@ impl RunState {
     /// Stable spelling persisted in journals and JSON output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Prepared => "prepared",
-            Self::Collected => "collected",
-            Self::ValidationFailed => "validation_failed",
-            Self::HealRequested => "heal_requested",
-            Self::HealProposed => "heal_proposed",
-            Self::AwaitingApproval => "awaiting_approval",
-            Self::HealApproved => "heal_approved",
-            Self::HealRejected => "heal_rejected",
-            Self::Recollected => "recollected",
-            Self::Validated => "validated",
-            Self::Accepted => "accepted",
-            Self::Analyzed => "analyzed",
-            Self::Produced => "produced",
-            Self::Exhausted => "exhausted",
-        }
+        self.spec().wire_name
     }
 
     /// Plain language for the demo progress view.
     #[must_use]
     pub const fn summary(self) -> &'static str {
-        match self {
-            Self::Prepared => "ready to collect",
-            Self::Collected => "the scraper returned data",
-            Self::ValidationFailed => "the data was rejected",
-            Self::HealRequested => "a repair was requested",
-            Self::HealProposed => "Bright Data proposed a repair",
-            Self::AwaitingApproval => "waiting for your approval",
-            Self::HealApproved => "the repair was approved",
-            Self::HealRejected => "the repair was rejected",
-            Self::Recollected => "the repaired scraper ran again",
-            Self::Validated => "the data satisfies the contract",
-            Self::Accepted => "the data was accepted as canonical",
-            Self::Analyzed => "the DGX Spark analyzed the data",
-            Self::Produced => "the briefing was rendered",
-            Self::Exhausted => "the repair budget ran out",
-        }
+        self.spec().summary
     }
 
     /// Whether the run has finished, successfully or not.
@@ -135,21 +165,7 @@ impl RunState {
     /// `Recollected` that does not pass through `AwaitingApproval`.
     #[must_use]
     pub const fn allowed_next(self) -> &'static [Self] {
-        match self {
-            Self::Prepared => &[Self::Collected, Self::Exhausted],
-            Self::Collected | Self::Recollected => {
-                &[Self::Validated, Self::ValidationFailed, Self::Exhausted]
-            }
-            Self::ValidationFailed => &[Self::HealRequested, Self::Exhausted],
-            Self::HealRequested => &[Self::HealProposed, Self::Exhausted],
-            Self::HealProposed => &[Self::AwaitingApproval, Self::Exhausted],
-            Self::AwaitingApproval => &[Self::HealApproved, Self::HealRejected],
-            Self::HealApproved => &[Self::Recollected, Self::Exhausted],
-            Self::Validated => &[Self::Accepted, Self::Exhausted],
-            Self::Accepted => &[Self::Analyzed, Self::Exhausted],
-            Self::Analyzed => &[Self::Produced, Self::Exhausted],
-            Self::HealRejected | Self::Produced | Self::Exhausted => &[],
-        }
+        self.spec().allowed_next
     }
 
     /// Whether `next` is a legal direct successor in the lifecycle graph.
