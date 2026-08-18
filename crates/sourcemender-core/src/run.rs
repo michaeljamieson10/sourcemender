@@ -16,12 +16,13 @@
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
-use sourcemender_foundation::{contains_private_path, Fingerprint, UtcTimestamp};
+use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::brightdata::CollectorId;
 use crate::heal::{HealProposal, HealRequest};
 use crate::opportunity::SourceUrl;
 
+mod persistence;
 mod state;
 
 pub use state::RunState;
@@ -209,7 +210,7 @@ pub struct RunEvent {
     /// UTC time of the transition.
     pub at: UtcTimestamp,
     /// Bounded operator-facing reason for the transition.
-    #[serde(deserialize_with = "deserialize_event_detail")]
+    #[serde(deserialize_with = "persistence::deserialize_event_detail")]
     pub detail: String,
     /// Content identity associated with the transition, when applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -264,253 +265,7 @@ pub struct RunJournal {
     pub updated_at: UtcTimestamp,
 }
 
-/// Raw serde shape kept private so resuming always crosses integrity checks.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct UncheckedRunJournal {
-    schema_version: String,
-    run_id: RunId,
-    contract_id: String,
-    collector_id: Option<CollectorId>,
-    source_url_fingerprint: Fingerprint,
-    source_origin: String,
-    state: RunState,
-    heal_rounds: u32,
-    max_heal_rounds: u32,
-    fixture_mode: bool,
-    pending_approval: Option<PendingApproval>,
-    #[serde(deserialize_with = "deserialize_events")]
-    events: Vec<RunEvent>,
-    created_at: UtcTimestamp,
-    updated_at: UtcTimestamp,
-}
-
-impl<'de> Deserialize<'de> for RunJournal {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        use serde::de::Error as _;
-
-        let unchecked = UncheckedRunJournal::deserialize(deserializer)?;
-        let journal = Self {
-            schema_version: unchecked.schema_version,
-            run_id: unchecked.run_id,
-            contract_id: unchecked.contract_id,
-            collector_id: unchecked.collector_id,
-            source_url_fingerprint: unchecked.source_url_fingerprint,
-            source_origin: unchecked.source_origin,
-            state: unchecked.state,
-            heal_rounds: unchecked.heal_rounds,
-            max_heal_rounds: unchecked.max_heal_rounds,
-            fixture_mode: unchecked.fixture_mode,
-            pending_approval: unchecked.pending_approval,
-            events: unchecked.events,
-            created_at: unchecked.created_at,
-            updated_at: unchecked.updated_at,
-        };
-        journal.validate_integrity().map_err(D::Error::custom)?;
-        Ok(journal)
-    }
-}
-
-/// Deserialize the append-only log without ever retaining more than its cap.
-fn deserialize_events<'de, D>(deserializer: D) -> Result<Vec<RunEvent>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    struct BoundedEvents;
-
-    impl<'de> serde::de::Visitor<'de> for BoundedEvents {
-        type Value = Vec<RunEvent>;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            write!(formatter, "at most {MAX_JOURNAL_EVENTS} run events")
-        }
-
-        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
-        where
-            A: serde::de::SeqAccess<'de>,
-        {
-            use serde::de::Error as _;
-
-            let capacity = sequence.size_hint().unwrap_or(0).min(MAX_JOURNAL_EVENTS);
-            let mut events = Vec::with_capacity(capacity);
-            while let Some(event) = sequence.next_element()? {
-                if events.len() == MAX_JOURNAL_EVENTS {
-                    return Err(A::Error::custom(format_args!(
-                        "run journal exceeds its {MAX_JOURNAL_EVENTS}-event limit"
-                    )));
-                }
-                events.push(event);
-            }
-            Ok(events)
-        }
-    }
-
-    deserializer.deserialize_seq(BoundedEvents)
-}
-
-fn deserialize_event_detail<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use serde::de::Error as _;
-
-    let detail = String::deserialize(deserializer)?;
-    validate_event_detail(&detail).map_err(D::Error::custom)?;
-    Ok(detail)
-}
-
-fn validate_event_detail(detail: &str) -> Result<(), RunError> {
-    let actual = detail.chars().count();
-    if actual > MAX_JOURNAL_EVENT_DETAIL_CHARS {
-        return Err(RunError::EventDetailTooLong {
-            actual,
-            max: MAX_JOURNAL_EVENT_DETAIL_CHARS,
-        });
-    }
-    if contains_private_path(detail) {
-        return Err(RunError::EventDetailPrivatePath);
-    }
-    if crate::brightdata::secret_prefix_outside_url(detail).is_some() {
-        return Err(RunError::EventDetailSecret);
-    }
-    Ok(())
-}
-
 impl RunJournal {
-    /// Check that independently persisted fields still describe one timeline.
-    fn validate_integrity(&self) -> Result<(), RunError> {
-        if self.schema_version != JOURNAL_SCHEMA_VERSION {
-            return Err(Self::invalid_journal("schema version is not supported"));
-        }
-        if self.heal_rounds > self.max_heal_rounds {
-            return Err(Self::invalid_journal(
-                "repair rounds exceed their recorded budget",
-            ));
-        }
-
-        let (replayed_state, replayed_at, requested_rounds) = self.replay_history()?;
-        if replayed_state != self.state {
-            return Err(Self::invalid_journal(
-                "current state does not match the final event",
-            ));
-        }
-        if replayed_at != self.updated_at {
-            return Err(Self::invalid_journal(
-                "updated_at does not match the final event",
-            ));
-        }
-        if requested_rounds != self.heal_rounds {
-            return Err(Self::invalid_journal(
-                "repair-round count does not match the event history",
-            ));
-        }
-        if self.heal_rounds > 0 && self.collector_id.is_none() {
-            return Err(Self::invalid_journal(
-                "repair history has no collector identity",
-            ));
-        }
-        self.validate_pending_approval()
-    }
-
-    /// Replay the append-only portion through the lifecycle graph.
-    fn replay_history(&self) -> Result<(RunState, UtcTimestamp, u32), RunError> {
-        let mut previous_state = RunState::Prepared;
-        let mut previous_at = self.created_at;
-        let mut requested_rounds = 0_u32;
-        for (index, event) in self.events.iter().enumerate() {
-            if usize::try_from(event.sequence).ok() != Some(index) {
-                return Err(Self::invalid_journal(
-                    "event sequence numbers are not contiguous",
-                ));
-            }
-            if !previous_state.allows(event.state) {
-                return Err(Self::invalid_journal(
-                    "event history contains an illegal state transition",
-                ));
-            }
-            if event.at < previous_at {
-                return Err(Self::invalid_journal("event timestamps move backward"));
-            }
-            if matches!(
-                event.state,
-                RunState::HealRequested
-                    | RunState::HealProposed
-                    | RunState::AwaitingApproval
-                    | RunState::HealApproved
-                    | RunState::HealRejected
-            ) && event.fingerprint.is_none()
-            {
-                return Err(Self::invalid_journal(
-                    "a repair event is missing its content identity",
-                ));
-            }
-            if event.state == RunState::HealRequested {
-                requested_rounds = requested_rounds
-                    .checked_add(1)
-                    .ok_or_else(|| Self::invalid_journal("repair-round count overflowed"))?;
-            }
-            previous_state = event.state;
-            previous_at = event.at;
-        }
-        Ok((previous_state, previous_at, requested_rounds))
-    }
-
-    /// Check the content-bound state that exists only at the approval pause.
-    fn validate_pending_approval(&self) -> Result<(), RunError> {
-        match self.state {
-            RunState::AwaitingApproval => {
-                let Some(pending) = &self.pending_approval else {
-                    return Err(Self::invalid_journal(
-                        "awaiting approval has no pending proposal",
-                    ));
-                };
-                if self.collector_id.as_ref() != Some(&pending.collector_id) {
-                    return Err(Self::invalid_journal(
-                        "pending approval names a different collector",
-                    ));
-                }
-                if pending.proposed_at < self.created_at || pending.proposed_at > self.updated_at {
-                    return Err(Self::invalid_journal(
-                        "pending proposal time falls outside the journal",
-                    ));
-                }
-                let proposal_matches = self.events.last().and_then(|event| event.fingerprint)
-                    == Some(pending.proposal_fingerprint);
-                if !proposal_matches {
-                    return Err(Self::invalid_journal(
-                        "pending proposal does not match the final event",
-                    ));
-                }
-                let request_matches = self
-                    .events
-                    .iter()
-                    .rev()
-                    .find(|event| event.state == RunState::HealRequested)
-                    .and_then(|event| event.fingerprint)
-                    == Some(pending.request_fingerprint);
-                if !request_matches {
-                    return Err(Self::invalid_journal(
-                        "pending proposal does not match its repair request",
-                    ));
-                }
-            }
-            _ if self.pending_approval.is_some() => {
-                return Err(Self::invalid_journal(
-                    "a proposal is pending outside the approval state",
-                ));
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-
-    const fn invalid_journal(detail: &'static str) -> RunError {
-        RunError::InvalidJournal { detail }
-    }
-
     /// Create a prepared journal bound to one contract and source identity.
     #[must_use]
     pub fn new(
@@ -563,7 +318,7 @@ impl RunJournal {
             });
         }
         let detail = detail.as_ref();
-        validate_event_detail(detail)?;
+        persistence::validate_event_detail(detail)?;
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
