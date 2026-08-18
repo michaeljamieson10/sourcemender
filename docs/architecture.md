@@ -45,6 +45,13 @@ and reject direct filesystem, network, process, or ambient-clock access from
 the core source tree. Adding an effect-capable dependency or primitive
 therefore requires a visible trust-boundary review.
 
+One ambient read is deliberately narrower than a product decision:
+`Redactor::from_env` may read the single documented Bright Data credential so
+it can mask that exact value in output. The value cannot authorize an operation
+inside the core, change a validation verdict, move the run state, or make a
+verification check pass. Remote-effect authorization and process environment
+construction remain CLI responsibilities.
+
 ## The safety properties are code, not conventions
 
 1. **Bright Data access is an allowlist.** `ScraperOperation` is a closed enum.
