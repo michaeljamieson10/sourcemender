@@ -1,6 +1,6 @@
 use super::*;
 use crate::heal::{HealProposal, HealRequest};
-use crate::receipt::{ApprovalRecord, RunMode, ValidationSummary};
+use crate::receipt::{AnalysisIdentity, ApprovalRecord, RunMode, ValidationSummary};
 use crate::run::{RunId, RunJournal, RunState};
 use crate::validate::{validate_payload, MAX_PAYLOAD_BYTES};
 use crate::{BinarySource, SourceUrl};
@@ -606,6 +606,32 @@ fn a_completed_collection_cannot_hide_which_custom_collector_ran() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
     receipt.collector_id = None;
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
+
+    let report = verify_run(&evidence(&fixture), &contract(), now());
+
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
+    assert!(!report.passed());
+}
+
+#[test]
+fn exhausted_analysis_cannot_drop_the_document_it_consumed() {
+    let mut fixture = fixture();
+    let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    receipt.final_state = RunState::Exhausted;
+    receipt.document_fingerprint = None;
+    receipt.analysis = Some(AnalysisIdentity {
+        model: "open-model/briefing".to_owned(),
+        model_revision: None,
+        request_fingerprint: Fingerprint::sha256(b"request"),
+        response_fingerprint: Fingerprint::sha256(b"response"),
+        queue_ms: None,
+        execute_ms: Some(42),
+    });
+    // Bypass the safe writer to model a receipt edited on disk.
     fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
     let report = verify_run(&evidence(&fixture), &contract(), now());

@@ -111,6 +111,9 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
 
 /// Check that product identities appear only after their lifecycle stages.
 const fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
+    if receipt.analysis.is_some() && receipt.document_fingerprint.is_none() {
+        return Some("receipt records analysis without its accepted document identity");
+    }
     if receipt.document_fingerprint.is_some() && !receipt.final_state.permits_document_identity() {
         return Some("receipt records a document before the lifecycle could accept one");
     }

@@ -215,6 +215,9 @@ top-level story. Its compact validation summaries must also agree on status,
 record count, and whether a named diagnosis exists. The staged repair claim is
 checked in request → proposal → decision → result order, including its budget,
 proposal identity, decision time, and approval outcome.
+Product identities retain their dependency chain even after a later failure:
+an `exhausted` receipt may preserve work completed before that failure, but an
+analysis can never survive without the accepted-document identity it consumed.
 `verify/collection.rs` replays both before and after verdicts through one shared
 protocol at each verdict's recorded validation instant. That preserves the
 original freshness decision even when evidence is reviewed years later, while

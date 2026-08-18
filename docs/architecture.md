@@ -128,9 +128,12 @@ environment access from every other core module, including grouped or direct
    replays both validator verdicts. Missing or unreadable evidence fails when
    the receipt claimed that evidence existed. The receipt's final lifecycle
    state must also match the validation and repair frontier it retains, and
-   every completed collector phase must retain its custom Collector ID. A
-   forged late or anonymous state therefore cannot turn missing earlier
-   evidence into skipped checks or hide which `c_*` collector actually ran.
+   every completed collector phase must retain its custom Collector ID. An
+   analysis identity must retain the accepted-document identity it consumed,
+   including when a later failure leaves the run `exhausted`. A forged late or
+   anonymous state therefore cannot turn missing earlier evidence into skipped
+   checks, orphan a downstream result, or hide which `c_*` collector actually
+   ran.
 
 Model output may rank each already validated record once or draft a briefing.
 It cannot approve a repair, manufacture or duplicate a collected record, or

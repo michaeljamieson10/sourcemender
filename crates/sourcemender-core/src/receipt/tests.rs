@@ -706,6 +706,22 @@ fn receipt_shape_admission_names_product_stage_contradictions() {
         &missing_analysis,
         "analyzed-or-later receipt is missing its analysis identity",
     );
+
+    let mut orphaned_analysis = healed_receipt();
+    orphaned_analysis.final_state = RunState::Exhausted;
+    orphaned_analysis.document_fingerprint = None;
+    orphaned_analysis.analysis = Some(AnalysisIdentity {
+        model: "open-model/briefing".to_owned(),
+        model_revision: None,
+        request_fingerprint: Fingerprint::sha256(b"request"),
+        response_fingerprint: Fingerprint::sha256(b"response"),
+        queue_ms: None,
+        execute_ms: None,
+    });
+    assert_shape_problem(
+        &orphaned_analysis,
+        "receipt records analysis without its accepted document identity",
+    );
 }
 
 #[test]
