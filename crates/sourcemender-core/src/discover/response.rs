@@ -10,6 +10,7 @@ use super::{
 };
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
+use crate::text::collapse_printable_whitespace_bounded;
 
 /// Bright Data CLI spellings observed across supported response envelopes.
 const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"];
@@ -136,32 +137,12 @@ fn aliased_u64(object: &serde_json::Map<String, Value>, aliases: &[&str]) -> Opt
 
 /// Normalize, strip, and bound one piece of text from a remote worker.
 ///
-/// Whitespace is tokenized before control characters are removed, matching the
-/// established display protocol. An escape sequence in a third party's page
-/// title must not be able to move the cursor or repaint the reader's screen.
+/// Whitespace is tokenized while control-only tokens are ignored, keeping the
+/// result canonical as well as terminal-safe. An escape sequence in a third
+/// party's page title must not be able to move the cursor or repaint the
+/// reader's screen.
 pub(super) fn bounded_text(value: &str, max: usize) -> String {
-    let mut output = String::with_capacity(value.len().min(max.saturating_mul(4)));
-    let mut remaining = max;
-
-    for (word_index, word) in value.split_whitespace().enumerate() {
-        if word_index != 0 {
-            if remaining == 0 {
-                break;
-            }
-            output.push(' ');
-            remaining -= 1;
-        }
-
-        for character in word.chars().filter(|character| !character.is_control()) {
-            if remaining == 0 {
-                return output;
-            }
-            output.push(character);
-            remaining -= 1;
-        }
-    }
-
-    output
+    collapse_printable_whitespace_bounded(value, max).value
 }
 
 /// Move the first supported result array out of its remote envelope.

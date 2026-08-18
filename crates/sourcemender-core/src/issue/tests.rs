@@ -49,6 +49,16 @@ fn detail_text_collapses_whitespace_so_receipts_stay_single_line() {
 }
 
 #[test]
+fn control_only_tokens_cannot_make_a_live_issue_fail_replay() {
+    let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "\u{1b}\talpha \u{7} beta\u{0}");
+    let encoded = serde_json::to_vec(&issue).unwrap();
+    let replayed: ValidationIssue = serde_json::from_slice(&encoded).unwrap();
+
+    assert_eq!(issue.detail, "alpha beta");
+    assert_eq!(replayed, issue);
+}
+
+#[test]
 fn issue_fields_are_bounded_and_terminal_safe() {
     let issue = ValidationIssue::field(
         IssueCode::ResearchSchemaDrift,

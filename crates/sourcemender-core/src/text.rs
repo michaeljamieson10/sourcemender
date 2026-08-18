@@ -197,6 +197,59 @@ pub(crate) fn collapse_whitespace_bounded(value: &str, max_chars: usize) -> Coll
     }
 }
 
+/// Collapse whitespace, remove terminal control characters, and retain at most
+/// `max_chars` non-control scalar values.
+///
+/// A control-only token contributes no separator. Keeping that rule in the
+/// same pass as bounding means the result is canonical even when hostile text
+/// places an escape between otherwise ordinary words.
+pub(crate) fn collapse_printable_whitespace_bounded(
+    value: &str,
+    max_chars: usize,
+) -> CollapsedText {
+    let mut collapsed = String::with_capacity(value.len().min(max_chars.saturating_mul(4)));
+    let mut written = 0_usize;
+
+    for word in value.split_whitespace() {
+        let mut printable = word
+            .chars()
+            .filter(|character| !character.is_control())
+            .peekable();
+        if printable.peek().is_none() {
+            continue;
+        }
+
+        if !collapsed.is_empty() {
+            // A separator with no following content would violate canonical
+            // replay, so reserve room for both before appending either.
+            if max_chars.saturating_sub(written) < 2 {
+                return CollapsedText {
+                    value: collapsed,
+                    was_truncated: true,
+                };
+            }
+            collapsed.push(' ');
+            written += 1;
+        }
+
+        for character in printable {
+            if written == max_chars {
+                return CollapsedText {
+                    value: collapsed,
+                    was_truncated: true,
+                };
+            }
+            collapsed.push(character);
+            written += 1;
+        }
+    }
+
+    CollapsedText {
+        value: collapsed,
+        was_truncated: false,
+    }
+}
+
 /// Append a whitespace-normalized prefix to an existing string.
 ///
 /// Returns whether normalized text was omitted after `max_chars` scalar values.
@@ -279,14 +332,18 @@ fn is_canonical_text(value: &str, max_chars: usize, controls: ControlCharacters)
 
 /// Normalize untrusted operator text into one bounded, printable line.
 pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str) -> String {
-    let mut collapsed = collapse_whitespace_bounded(value, max_chars);
-    collapsed.value.retain(|character| !character.is_control());
+    let mut collapsed = collapse_printable_whitespace_bounded(value, max_chars);
 
     if collapsed.value.is_empty() {
         return fallback.to_owned();
     }
     if collapsed.was_truncated {
-        collapsed.value.pop();
+        // Replace the last retained scalar only when the normalized prefix
+        // already fills the ceiling. At a word boundary the canonicalizer may
+        // have left one slot unused rather than persisting a trailing space.
+        if collapsed.value.chars().count() == max_chars {
+            collapsed.value.pop();
+        }
         collapsed.value.push('…');
     }
     collapsed.value

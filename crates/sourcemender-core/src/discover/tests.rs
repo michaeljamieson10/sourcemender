@@ -219,15 +219,28 @@ fn text_from_a_remote_worker_is_bounded() {
 }
 
 #[test]
-fn bounded_text_preserves_normalization_before_filtering_controls() {
-    // Pin the established pipeline order: collapse whitespace, remove
-    // controls, then truncate. A control-only first word therefore leaves
-    // the separator that followed it.
+fn bounded_text_keeps_control_only_tokens_out_of_canonical_spacing() {
     let input = "\u{1b}\t alpha\u{2003}be\u{7}ta gamma";
 
-    assert_eq!(bounded_text(input, 12), " alpha beta ");
-    assert_eq!(bounded_text(input, usize::MAX), " alpha beta gamma");
+    assert_eq!(bounded_text(input, 12), "alpha beta g");
+    assert_eq!(bounded_text(input, usize::MAX), "alpha beta gamma");
     assert_eq!(bounded_text(input, 0), "");
+}
+
+#[test]
+fn control_only_tokens_cannot_make_a_live_report_fail_replay() {
+    let report = parse(&json!([{
+        "url": "https://example.com/x",
+        "title": "\u{1b}\tClear \u{7} result",
+        "snippet": "useful \u{1b} excerpt"
+    }]))
+    .unwrap();
+    let encoded = serde_json::to_vec(&report).unwrap();
+    let replayed: DiscoveryReport = serde_json::from_slice(&encoded).unwrap();
+
+    assert_eq!(replayed, report);
+    assert_eq!(report.sources[0].title, "Clear result");
+    assert_eq!(report.sources[0].snippet.as_deref(), Some("useful excerpt"));
 }
 
 #[test]

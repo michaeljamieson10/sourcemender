@@ -148,7 +148,12 @@ fn bounded_single_lines_are_printable_and_never_blank() {
         "alpha beta"
     );
     assert_eq!(bounded_single_line("\0", 20, "fallback"), "fallback");
+    assert_eq!(
+        bounded_single_line("\0\talpha \u{1b} beta\0", 20, "fallback"),
+        "alpha beta"
+    );
     assert_eq!(bounded_single_line("abcdef", 4, "fallback"), "abc…");
+    assert_eq!(bounded_single_line("abc def", 4, "fallback"), "abc…");
 }
 
 #[test]
@@ -161,6 +166,8 @@ fn canonical_single_line_admission_matches_normalization() {
         ("trailing ", 20),
         ("two\nlines", 20),
         ("nul\0byte", 20),
+        ("\0 leading", 20),
+        ("middle \u{1b} gap", 20),
         ("seven77", 6),
     ] {
         assert_eq!(

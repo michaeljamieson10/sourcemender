@@ -144,7 +144,9 @@ The same non-allocating predicate covers model provenance, discovery text,
 validation diagnostics, and verification rows, while their constructors still
 share the established normalizer for untrusted input. Its single-line policy
 checks the character ceiling, collapsed whitespace, and terminal-control safety
-in one pass.
+in one pass. Control-only tokens contribute no separator, so a live diagnostic
+or discovery result cannot become noncanonical merely because an escape was
+removed before durable replay.
 Canonical persisted prompts and ranked titles also retain their JSON-owned
 buffers; the established whitespace-tolerant prompt and title admission remains
 unchanged for callers that need normalization.
