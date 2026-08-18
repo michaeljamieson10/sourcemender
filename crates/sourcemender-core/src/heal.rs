@@ -141,10 +141,9 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
         // Nothing field-scoped failed, so the result was structurally wrong.
         // Describe the observed shape rather than inventing a field to blame.
         let observed = report
-            .codes()
+            .issues
             .first()
-            .copied()
-            .map_or("the result was unusable", IssueCode::summary);
+            .map_or("the result was unusable", |issue| issue.code.summary());
         prompt.push_str("The scraper is not returning usable structured data: ");
         prompt.push_str(observed);
         prompt.push_str(
