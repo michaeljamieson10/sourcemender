@@ -362,12 +362,27 @@ mod tests {
 
     #[test]
     fn urls_round_trip_through_json_admission() {
-        let url = SourceUrl::parse("https://example.com:443/events?id=7").unwrap();
+        let url: SourceUrl = "https://example.com:443/events?id=7".parse().unwrap();
         let encoded = serde_json::to_string(&url).unwrap();
         let decoded: SourceUrl = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(decoded, url);
+        assert_eq!(url.to_string(), "https://example.com:443/events?id=7");
         assert!(serde_json::from_str::<SourceUrl>(r#""file:///etc/passwd""#).is_err());
+    }
+
+    #[test]
+    fn url_rejections_have_operator_facing_explanations() {
+        assert_eq!(
+            SourceUrl::parse("not a url").unwrap_err().to_string(),
+            "expected an absolute public URL"
+        );
+        assert_eq!(
+            SourceUrl::parse("file:///tmp/data")
+                .unwrap_err()
+                .to_string(),
+            "URL scheme is not allowlisted"
+        );
     }
 
     #[test]

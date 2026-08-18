@@ -1,5 +1,7 @@
 //! Validated public URLs used by normalized opportunity records.
 
+use std::{fmt, str::FromStr};
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::Fingerprint;
 
@@ -15,6 +17,18 @@ pub enum UrlProblem {
     /// Longer than the 2,048-character safety limit.
     TooLong,
 }
+
+impl fmt::Display for UrlProblem {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Malformed => "expected an absolute public URL",
+            Self::SchemeDisallowed => "URL scheme is not allowlisted",
+            Self::TooLong => "URL exceeds the 2,048-character limit",
+        })
+    }
+}
+
+impl std::error::Error for UrlProblem {}
 
 /// An absolute public URL with an allowlisted scheme and no embedded userinfo.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -114,6 +128,20 @@ impl SourceUrl {
             || authority.to_owned(),
             |segment| format!("{authority}/{segment}"),
         )
+    }
+}
+
+impl fmt::Display for SourceUrl {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for SourceUrl {
+    type Err = UrlProblem;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
     }
 }
 
