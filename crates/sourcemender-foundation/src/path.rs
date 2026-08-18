@@ -222,10 +222,7 @@ pub fn contains_private_path(value: &str) -> bool {
     if value.is_empty() {
         return false;
     }
-    if value.to_ascii_lowercase().contains("file://")
-        || value.contains("\\\\")
-        || value.contains(":///")
-    {
+    if has_unambiguous_private_path_marker(value) {
         return true;
     }
     // Remove complete, fully validated editor asset routes before tokenizing.
@@ -237,87 +234,85 @@ pub fn contains_private_path(value: &str) -> bool {
     // only what validated, means anything that fails validation stays in the
     // text and is classified by the ordinary rules below.
     let scrubbed = scrub_canonical_asset_routes(value);
-    let value = scrubbed.as_str();
-    value
-        .split(|character: char| {
-            character.is_whitespace()
-                || matches!(
-                    character,
-                    '\'' | '"' | '`' | '=' | '(' | ')' | '[' | ']' | '{' | '}' | ',' | ';'
-                )
-        })
+    scrubbed
+        .split(is_path_token_delimiter)
         .filter(|candidate| !candidate.is_empty())
-        .any(|candidate| {
-            // Markup is not a filesystem path. An SVG icon body tokenizes to
-            // fragments like `/></g>`, which begin with a slash and would
-            // otherwise read as an absolute path — that false positive rejected
-            // a whole project-state commit for "prohibited private data" over a
-            // lucide icon. Angle brackets are illegal in Windows paths and
-            // vanishingly rare in POSIX ones, so a token containing one is
-            // markup rather than a location. This check runs before the
-            // punctuation trim: a bare closing tag such as `</svg>` in an
-            // authored JSX code slide would otherwise trim to `/svg` and read
-            // as an absolute path, rejecting the whole deck-source commit.
-            if candidate.contains('<') || candidate.contains('>') {
-                return false;
-            }
-            let candidate = candidate.trim_matches(|character: char| {
-                matches!(character, '.' | ':' | '!' | '?')
-            });
-            // A standalone slash/tilde can be ordinary bounded prose (for
-            // example "conflict / reveal").  Absolute/home paths require at
-            // least one following character; ProjectRelativePath still
-            // rejects the standalone tokens through its structural checks.
-            // A tilde only names a home directory when a separator follows it
-            // (`~/x`, `~user/x`). Prose uses it for "approximately" — a chart
-            // title like "~$950B Announced at the Summit" is not a path.
-            let tilde_is_home = !candidate.starts_with('~')
-                || candidate.contains('/')
-                || candidate.contains('\\');
-            if (candidate.starts_with('/') || candidate.starts_with('~'))
-                && tilde_is_home
-                && candidate.chars().count() > 1
-                // A run of separators alone names nothing. `//` is a comment
-                // marker in most languages and appears in authored code lines,
-                // where it previously read as an absolute path and rejected the
-                // whole commit. A real location has at least one alphanumeric
-                // character after the leading separator, so `/etc/passwd` and
-                // `//server/share` are still caught.
-                && candidate
-                    .chars()
-                    .skip(1)
-                    .any(|character| character.is_alphanumeric())
-            {
-                return true;
-            }
-            // A home path continues with `/`, `\`, or a username character.
-            // Editorial prose like "~$250B" or "~40%" is an approximation
-            // tilde, never a home directory.
-            if candidate.starts_with('~') && candidate.chars().count() > 1 {
-                let next = candidate.chars().nth(1);
-                if matches!(next, Some(next) if next == '/' || next == '\\' || next.is_ascii_alphabetic() || next == '_' || next == '-')
-                {
-                    return true;
-                }
-            }
-            let bytes = candidate.as_bytes();
-            if bytes.windows(3).enumerate().any(|(index, window)| {
-                window[0].is_ascii_alphabetic()
-                    && window[1] == b':'
-                    && matches!(window[2], b'/' | b'\\')
-                    && (index == 0 || !bytes[index - 1].is_ascii_alphanumeric())
-            }) {
-                return true;
-            }
-            candidate.char_indices().any(|(index, character)| {
-                if index == 0 || !matches!(character, '/' | '~') {
-                    return false;
-                }
-                let previous = candidate[..index].chars().next_back();
-                let next = candidate[index + character.len_utf8()..].chars().next();
-                previous == Some(':') && !(character == '/' && next == Some('/'))
-            })
-        })
+        .any(is_private_path_candidate)
+}
+
+/// Markers that cannot be confused with ordinary prose or public HTTP(S) URLs.
+fn has_unambiguous_private_path_marker(value: &str) -> bool {
+    value.to_ascii_lowercase().contains("file://")
+        || value.contains("\\\\")
+        || value.contains(":///")
+}
+
+fn is_path_token_delimiter(character: char) -> bool {
+    character.is_whitespace()
+        || matches!(
+            character,
+            '\'' | '"' | '`' | '=' | '(' | ')' | '[' | ']' | '{' | '}' | ',' | ';'
+        )
+}
+
+/// Classify one whitespace/punctuation-bounded token.
+fn is_private_path_candidate(candidate: &str) -> bool {
+    // Markup is not a filesystem path. An SVG icon body tokenizes to
+    // fragments like `/></g>`, which begin with a slash and would otherwise
+    // read as an absolute path. This runs before punctuation trimming so a
+    // closing tag such as `</svg>` cannot become `/svg`.
+    if candidate.contains('<') || candidate.contains('>') {
+        return false;
+    }
+    let candidate =
+        candidate.trim_matches(|character: char| matches!(character, '.' | ':' | '!' | '?'));
+
+    // A standalone slash/tilde can be ordinary prose. A tilde is a home path
+    // here only when a separator follows somewhere in the token; the username
+    // form without a separator is handled immediately below.
+    let tilde_is_home =
+        !candidate.starts_with('~') || candidate.contains('/') || candidate.contains('\\');
+    if (candidate.starts_with('/') || candidate.starts_with('~'))
+        && tilde_is_home
+        && candidate.chars().count() > 1
+        // A run of separators alone names nothing. `//` is a source-code
+        // comment marker; a real location has an alphanumeric character after
+        // the leading separator, so `/etc/passwd` and `//server/share` remain.
+        && candidate
+            .chars()
+            .skip(1)
+            .any(|character| character.is_alphanumeric())
+    {
+        return true;
+    }
+
+    // Editorial prose like "~$250B" or "~40%" is an approximation tilde.
+    if candidate.starts_with('~') && candidate.chars().count() > 1 {
+        let next = candidate.chars().nth(1);
+        if matches!(next, Some(next) if next == '/' || next == '\\' || next.is_ascii_alphabetic() || next == '_' || next == '-')
+        {
+            return true;
+        }
+    }
+
+    let bytes = candidate.as_bytes();
+    if bytes.windows(3).enumerate().any(|(index, window)| {
+        window[0].is_ascii_alphabetic()
+            && window[1] == b':'
+            && matches!(window[2], b'/' | b'\\')
+            && (index == 0 || !bytes[index - 1].is_ascii_alphanumeric())
+    }) {
+        return true;
+    }
+
+    candidate.char_indices().any(|(index, character)| {
+        if index == 0 || !matches!(character, '/' | '~') {
+            return false;
+        }
+        let previous = candidate[..index].chars().next_back();
+        let next = candidate[index + character.len_utf8()..].chars().next();
+        previous == Some(':') && !(character == '/' && next == Some('/'))
+    })
 }
 
 #[cfg(test)]
