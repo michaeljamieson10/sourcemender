@@ -24,6 +24,7 @@ mod summary;
 
 pub use duration::RunDurations;
 pub use error::ReceiptError;
+pub(crate) use shape::RepairClaims;
 pub use summary::ValidationSummary;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};

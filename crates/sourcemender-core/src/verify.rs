@@ -16,7 +16,7 @@
 use sourcemender_foundation::UtcTimestamp;
 
 use crate::contract::ExtractionContract;
-use crate::receipt::{RunMode, RunReceipt};
+use crate::receipt::{RepairClaims, RunMode, RunReceipt};
 
 mod check;
 mod collection;
@@ -225,11 +225,7 @@ fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
             receipt.heal_rounds.to_string(),
         );
     }
-    let claims_repair = receipt.heal_request_fingerprint.is_some()
-        || receipt.heal_proposal_fingerprint.is_some()
-        || receipt.approval.is_some()
-        || receipt.final_validation.is_some();
-    if receipt.heal_rounds == 0 && claims_repair {
+    if receipt.heal_rounds == 0 && RepairClaims::from_receipt(receipt).any() {
         return VerificationCheck::failed(
             CheckId::HealRoundBudget,
             "the receipt claims repair evidence but records zero repair rounds",

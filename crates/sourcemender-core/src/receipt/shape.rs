@@ -18,7 +18,7 @@ use super::{
 /// projection, so one cannot silently reinterpret whether a request, proposal,
 /// decision, or repaired result exists.
 #[derive(Clone, Copy)]
-struct RepairClaims {
+pub(crate) struct RepairClaims {
     request: bool,
     proposal: bool,
     result: bool,
@@ -26,16 +26,20 @@ struct RepairClaims {
 }
 
 impl RepairClaims {
-    fn from_receipt(receipt: &RunReceipt) -> Self {
+    pub(crate) const fn from_receipt(receipt: &RunReceipt) -> Self {
+        let decision = match &receipt.approval {
+            Some(approval) => Some(approval.decision),
+            None => None,
+        };
         Self {
             request: receipt.heal_request_fingerprint.is_some(),
             proposal: receipt.heal_proposal_fingerprint.is_some(),
             result: receipt.final_validation.is_some(),
-            decision: receipt.approval.as_ref().map(|approval| approval.decision),
+            decision,
         }
     }
 
-    const fn any(self) -> bool {
+    pub(crate) const fn any(self) -> bool {
         self.request || self.proposal || self.decision.is_some() || self.result
     }
 
@@ -273,10 +277,7 @@ const fn receipt_retains_collector_activity(receipt: &RunReceipt) -> bool {
         return true;
     }
     receipt.initial_validation.is_some()
-        || receipt.heal_request_fingerprint.is_some()
-        || receipt.heal_proposal_fingerprint.is_some()
-        || receipt.approval.is_some()
-        || receipt.final_validation.is_some()
+        || RepairClaims::from_receipt(receipt).any()
         || receipt.document_fingerprint.is_some()
         || receipt.analysis.is_some()
 }
