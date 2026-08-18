@@ -348,11 +348,7 @@ pub(super) fn number_field(
             Some(value) => Some(value),
             None => {
                 issues.push(ValidationIssue::field(
-                    if field == FieldName::EstimatedPrizeValueUsd {
-                        IssueCode::ResearchPrizeValueInvalid
-                    } else {
-                        IssueCode::ResearchFieldType
-                    },
+                    invalid_number_code(field),
                     index,
                     field.as_str(),
                     "expected a non-negative whole number",
@@ -362,17 +358,23 @@ pub(super) fn number_field(
         },
         Some(other) => {
             issues.push(ValidationIssue::field(
-                if field == FieldName::EstimatedPrizeValueUsd {
-                    IssueCode::ResearchPrizeValueInvalid
-                } else {
-                    IssueCode::ResearchFieldType
-                },
+                invalid_number_code(field),
                 index,
                 field.as_str(),
                 format!("expected a number, found {}", json_kind(other)),
             ));
             None
         }
+    }
+}
+
+/// Prize values have a domain-specific numeric failure; other numeric fields
+/// use the general JSON-type diagnosis.
+const fn invalid_number_code(field: FieldName) -> IssueCode {
+    if matches!(field, FieldName::EstimatedPrizeValueUsd) {
+        IssueCode::ResearchPrizeValueInvalid
+    } else {
+        IssueCode::ResearchFieldType
     }
 }
 
