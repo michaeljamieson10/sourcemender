@@ -115,7 +115,7 @@ fn verify_checks(
     receipt: &RunReceipt,
     contract: &ExtractionContract,
 ) -> [VerificationCheck; CHECK_COUNT] {
-    let [receipt_schema, receipt_privacy] = verify_receipt(receipt, evidence.receipt_bytes);
+    let receipt_checks = verify_receipt(receipt, evidence.receipt_bytes);
     let initial_collection = verify_initial(
         CollectionEvidence {
             payload: evidence.collect_1,
@@ -135,8 +135,8 @@ fn verify_checks(
     );
 
     [
-        receipt_schema,
-        receipt_privacy,
+        receipt_checks.schema,
+        receipt_checks.privacy,
         initial_collection.fingerprint,
         initial_collection.determinism,
         repair.request_fingerprint,
@@ -174,7 +174,13 @@ fn unreadable_receipt_report(
     }
 }
 
-fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCheck; 2] {
+/// Proof rows emitted while admitting the receipt that seeds every later check.
+struct ReceiptChecks {
+    schema: VerificationCheck,
+    privacy: VerificationCheck,
+}
+
+fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> ReceiptChecks {
     let schema = if let Some(problem) = receipt.shape_problem() {
         VerificationCheck::failed(
             CheckId::ReceiptSchema,
@@ -199,7 +205,7 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
         ),
     };
 
-    [schema, privacy]
+    ReceiptChecks { schema, privacy }
 }
 
 fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
