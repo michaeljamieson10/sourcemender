@@ -219,7 +219,7 @@ fn is_private_path_candidate(candidate: &str) -> bool {
         && candidate
             .chars()
             .skip(1)
-            .any(|character| character.is_alphanumeric())
+            .any(char::is_alphanumeric)
     {
         return true;
     }

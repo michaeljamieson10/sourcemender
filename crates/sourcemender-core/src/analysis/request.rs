@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use serde::Serialize;
-use sourcemender_foundation::Fingerprint;
+use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::ResearchDocument;
 use crate::text::collapse_whitespace_bounded;
@@ -59,7 +59,7 @@ impl AnalysisRequest {
                     .map_or_else(String::new, |value| format!(", about ${value} USD")),
                 record
                     .submission_deadline
-                    .map_or_else(|| "unknown".to_owned(), |deadline| deadline.to_rfc3339()),
+                    .map_or_else(|| "unknown".to_owned(), UtcTimestamp::to_rfc3339),
                 record.solo_allowed.map_or("unknown", |allowed| if allowed {
                     "yes"
                 } else {
