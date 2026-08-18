@@ -96,7 +96,9 @@ construction remain CLI responsibilities.
    repair count, final state, and pending proposal lineage—including proposal
    time after request time—before accepting it.
    Event explanations are length-bounded and privacy-admitted on both append
-   and resume.
+   and resume. The same state registry declares when a receipt may or must
+   retain accepted-document and model-analysis identities, so lifecycle growth
+   cannot drift away from receipt admission.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    It also requires request, proposal, admission, and decision times to remain

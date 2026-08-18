@@ -127,7 +127,8 @@ owns resume admission, and [`run.rs`](../crates/sourcemender-core/src/run.rs)
 owns generic journal transitions. [`repair.rs`](../crates/sourcemender-core/src/run/repair.rs)
 owns the content-bound request, proposal, and decision transitions. The
 `RUN_STATE_SPECS` registry keeps each state's wire name, plain-language
-explanation, and `allowed_next` transition row together. The repair path is:
+explanation, `allowed_next` transition row, and document/analysis identity
+obligations together. The repair path is:
 
 ```text
 validation_failed
@@ -235,7 +236,7 @@ persisted report cannot become a vacuous success.
 | New required field | `FieldName`, `ExtractionContract`, `validate/record.rs`, `validate/record/field.rs` | Missing, wrong-type, bounds, and round-trip tests |
 | New contract profile | One `ContractSpec` row behind `ExtractionContract::catalog()` | Catalog identity, uniqueness, replay admission, superset/compatibility, and bounded collector-brief tests |
 | New Bright Data operation | `ScraperOperation` plus one `OperationSpec` policy row | Mutation classification, timeout, exact argv, JSON-output, and injection tests |
-| New run phase | `RUN_STATE_SPECS` in `run/state.rs` | Happy path, forbidden bypass, resume, and terminal-state tests |
+| New run phase | One `RUN_STATE_SPECS` row in `run/state.rs` | Happy path, forbidden bypass, product-identity, resume, and terminal-state tests |
 | New persisted artifact | `RunReceipt`, `RunEvidence`, `CheckId::all()` | Fingerprint, missing, unreadable, tamper, and privacy tests |
 | New report surface | `ReportInputs` | Escaping, private-path, failed-verification, and fixture-label tests |
 

@@ -39,23 +39,52 @@ pub enum RunState {
 /// One authoritative row for a lifecycle state's persisted and human meaning.
 ///
 /// Rows deliberately follow the enum declaration order. Keeping the wire
-/// spelling, explanation, and legal successors together makes the complete
-/// control loop reviewable as one table and prevents those views from drifting.
+/// spelling, explanation, legal successors, and product obligations together
+/// makes the complete control loop reviewable as one table and prevents those
+/// views from drifting.
 #[derive(Clone, Copy)]
 struct RunStateSpec {
     state: RunState,
     wire_name: &'static str,
     summary: &'static str,
     allowed_next: &'static [RunState],
+    permitted_products: ProductStage,
+    required_products: ProductStage,
+}
+
+/// Furthest product identity a lifecycle state may or must retain.
+///
+/// Analysis implies an accepted document because model input cannot precede
+/// deterministic document admission.
+#[derive(Clone, Copy)]
+enum ProductStage {
+    None,
+    Document,
+    Analysis,
+}
+
+impl ProductStage {
+    const fn includes_document(self) -> bool {
+        matches!(self, Self::Document | Self::Analysis)
+    }
+
+    const fn includes_analysis(self) -> bool {
+        matches!(self, Self::Analysis)
+    }
 }
 
 macro_rules! state_spec {
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]) => {
+        state_spec!($state, $wire, $summary => [$($next),*]; products None / None)
+    };
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; products $permitted:ident / $required:ident) => {
         RunStateSpec {
             state: RunState::$state,
             wire_name: $wire,
             summary: $summary,
             allowed_next: &[$(RunState::$next),*],
+            permitted_products: ProductStage::$permitted,
+            required_products: ProductStage::$required,
         }
     };
 }
@@ -93,12 +122,16 @@ const RUN_STATE_SPECS: [RunStateSpec; RUN_STATE_COUNT] = [
     ]),
     state_spec!(Accepted, "accepted", "the data was accepted as canonical" => [
         Analyzed, Exhausted,
-    ]),
+    ]; products Document / Document),
     state_spec!(Analyzed, "analyzed", "the DGX Spark analyzed the data" => [
         Produced, Exhausted,
-    ]),
-    state_spec!(Produced, "produced", "the briefing was rendered" => []),
-    state_spec!(Exhausted, "exhausted", "the repair budget ran out" => []),
+    ]; products Analysis / Analysis),
+    state_spec!(Produced, "produced", "the briefing was rendered" => [];
+        products Analysis / Analysis),
+    // A later failure may retain products completed before exhaustion, but it
+    // cannot require a product from the stage that failed.
+    state_spec!(Exhausted, "exhausted", "the repair budget ran out" => [];
+        products Analysis / None),
 ];
 
 // Direct indexing is safe only while each row follows its enum declaration.
@@ -173,6 +206,26 @@ impl RunState {
                 | Self::HealApproved
                 | Self::HealRejected
         )
+    }
+
+    /// Whether a receipt in this state may retain an accepted document.
+    pub(crate) const fn permits_document_identity(self) -> bool {
+        self.spec().permitted_products.includes_document()
+    }
+
+    /// Whether a receipt in this state must retain an accepted document.
+    pub(crate) const fn requires_document_identity(self) -> bool {
+        self.spec().required_products.includes_document()
+    }
+
+    /// Whether a receipt in this state may retain a model-analysis identity.
+    pub(crate) const fn permits_analysis_identity(self) -> bool {
+        self.spec().permitted_products.includes_analysis()
+    }
+
+    /// Whether a receipt in this state must retain a model-analysis identity.
+    pub(crate) const fn requires_analysis_identity(self) -> bool {
+        self.spec().required_products.includes_analysis()
     }
 
     /// The legal successors of this state.

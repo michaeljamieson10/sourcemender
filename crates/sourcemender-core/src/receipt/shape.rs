@@ -6,7 +6,6 @@
 //! request → proposal → decision → result story they protect.
 
 use crate::brightdata::ApprovalDecision;
-use crate::run::RunState;
 
 use super::{RunMode, RunReceipt, ValidationSummary, RECEIPT_SCHEMA_VERSION};
 
@@ -106,54 +105,31 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
 
 /// Check that product identities appear only after their lifecycle stages.
 const fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
-    if receipt.document_fingerprint.is_some() && !state_allows_document(receipt.final_state) {
+    if receipt.document_fingerprint.is_some() && !receipt.final_state.permits_document_identity() {
         return Some("receipt records a document before the lifecycle could accept one");
     }
-    if receipt.document_fingerprint.is_none() && state_requires_document(receipt.final_state) {
+    if receipt.document_fingerprint.is_none() && receipt.final_state.requires_document_identity() {
         return Some("accepted-or-later receipt is missing its document identity");
     }
 
-    if receipt.analysis.is_some() && !state_allows_analysis(receipt.final_state) {
+    if receipt.analysis.is_some() && !receipt.final_state.permits_analysis_identity() {
         return Some("receipt records analysis before the lifecycle could produce it");
     }
-    if receipt.analysis.is_none() && state_requires_analysis(receipt.final_state) {
+    if receipt.analysis.is_none() && receipt.final_state.requires_analysis_identity() {
         return Some("analyzed-or-later receipt is missing its analysis identity");
     }
     None
 }
 
-/// States that may legitimately retain a document, including later failure.
-const fn state_allows_document(state: RunState) -> bool {
-    state_requires_document(state) || matches!(state, RunState::Exhausted)
-}
-
-/// Successful lifecycle stages whose claim requires a document identity.
-const fn state_requires_document(state: RunState) -> bool {
-    matches!(
-        state,
-        RunState::Accepted | RunState::Analyzed | RunState::Produced
-    )
-}
-
-/// States that may legitimately retain analysis, including later failure.
-const fn state_allows_analysis(state: RunState) -> bool {
-    state_requires_analysis(state) || matches!(state, RunState::Exhausted)
-}
-
-/// Successful lifecycle stages whose claim requires an analysis identity.
-const fn state_requires_analysis(state: RunState) -> bool {
-    matches!(state, RunState::Analyzed | RunState::Produced)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::run::RunState;
 
     #[test]
     fn product_identity_rules_name_allowed_and_required_stages() {
         for state in RunState::all() {
             assert_eq!(
-                state_allows_document(*state),
+                state.permits_document_identity(),
                 matches!(
                     state,
                     RunState::Accepted
@@ -163,21 +139,21 @@ mod tests {
                 )
             );
             assert_eq!(
-                state_requires_document(*state),
+                state.requires_document_identity(),
                 matches!(
                     state,
                     RunState::Accepted | RunState::Analyzed | RunState::Produced
                 )
             );
             assert_eq!(
-                state_allows_analysis(*state),
+                state.permits_analysis_identity(),
                 matches!(
                     state,
                     RunState::Analyzed | RunState::Produced | RunState::Exhausted
                 )
             );
             assert_eq!(
-                state_requires_analysis(*state),
+                state.requires_analysis_identity(),
                 matches!(state, RunState::Analyzed | RunState::Produced)
             );
         }
