@@ -102,6 +102,30 @@ pub(crate) fn collapsed_char_count(value: &str) -> usize {
     })
 }
 
+/// Whether text is already whitespace-collapsed and within its scalar ceiling.
+///
+/// Empty text is canonical here because several optional domain fields use an
+/// empty string. Callers that require content add that domain rule separately.
+pub(crate) fn is_canonical_collapsed_text(value: &str, max_chars: usize) -> bool {
+    let mut count = 0_usize;
+    let mut previous_was_space = false;
+    for character in value.chars() {
+        count = count.saturating_add(1);
+        if count > max_chars {
+            return false;
+        }
+        if character.is_whitespace() {
+            if character != ' ' || count == 1 || previous_was_space {
+                return false;
+            }
+            previous_was_space = true;
+        } else {
+            previous_was_space = false;
+        }
+    }
+    !previous_was_space
+}
+
 /// Normalize untrusted operator text into one bounded, printable line.
 pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str) -> String {
     let mut collapsed = collapse_whitespace_bounded(value, max_chars);
@@ -123,7 +147,9 @@ pub(crate) fn bounded_single_line(value: &str, max_chars: usize, fallback: &str)
 /// the check here prevents persisted types from subtly disagreeing about what
 /// "one bounded printable line" means.
 pub(crate) fn is_canonical_single_line(value: &str, max_chars: usize) -> bool {
-    !value.is_empty() && bounded_single_line(value, max_chars, "") == value
+    !value.is_empty()
+        && is_canonical_collapsed_text(value, max_chars)
+        && !value.chars().any(char::is_control)
 }
 
 #[cfg(test)]
@@ -218,5 +244,26 @@ mod tests {
             assert!(!is_canonical_single_line(value, 20), "admitted {value:?}");
         }
         assert!(!is_canonical_single_line("seven77", 6));
+    }
+
+    #[test]
+    fn canonical_collapsed_admission_matches_materialized_normalization() {
+        for (value, max) in [
+            ("", 0),
+            ("ready", 5),
+            ("ready", 4),
+            (" leading", 20),
+            ("trailing ", 20),
+            ("two  spaces", 20),
+            ("two\twords", 20),
+            ("é é", 3),
+            ("nul\0byte", 20),
+        ] {
+            assert_eq!(
+                is_canonical_collapsed_text(value, max),
+                value.chars().count() <= max && collapse_whitespace(value) == value,
+                "mismatched {value:?} at {max} characters"
+            );
+        }
     }
 }

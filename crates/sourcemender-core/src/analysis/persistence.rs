@@ -6,10 +6,11 @@ use serde::Deserialize;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use super::{
-    admit_metadata, admit_prose_text, admit_ranked_title, RankedOpportunity, ResearchAnalysis,
+    admit_metadata, admit_ranked_title, RankedOpportunity, ResearchAnalysis,
     ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
     MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
+use crate::text::{collapsed_char_count, is_canonical_collapsed_text};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -131,8 +132,18 @@ where
     use serde::de::Error as _;
 
     let prose = String::deserialize(deserializer)?;
-    let admitted = admit_prose_text(&prose, field, max).map_err(D::Error::custom)?;
-    if admitted != prose {
+    if prose.split_whitespace().next().is_none() {
+        return Err(D::Error::custom(super::AnalysisError::Blank { field }));
+    }
+    let actual = collapsed_char_count(&prose);
+    if actual > max {
+        return Err(D::Error::custom(super::AnalysisError::TooLong {
+            field,
+            max,
+            actual,
+        }));
+    }
+    if !is_canonical_collapsed_text(&prose, max) {
         return Err(D::Error::custom(format_args!(
             "persisted {field} is not canonical"
         )));

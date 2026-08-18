@@ -6,7 +6,7 @@ use serde::Deserialize;
 use sourcemender_foundation::UtcTimestamp;
 
 use crate::contract::{FieldName, MAX_CONTRACT_RECORDS};
-use crate::text::collapse_whitespace;
+use crate::text::is_canonical_collapsed_text;
 
 use super::{
     ResearchDocument, ResearchOpportunity, SourceEvidence, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS,
@@ -66,10 +66,7 @@ where
     use serde::de::Error as _;
 
     let text = String::deserialize(deserializer)?;
-    if (required && text.is_empty())
-        || text.chars().count() > max
-        || collapse_whitespace(&text) != text
-    {
+    if (required && text.is_empty()) || !is_canonical_collapsed_text(&text, max) {
         return Err(D::Error::custom(format_args!(
             "persisted {field} is not bounded canonical text"
         )));
