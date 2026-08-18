@@ -11,7 +11,7 @@ use serde::Deserialize;
 use sourcemender_foundation::ProjectRelativePath;
 
 use crate::contract::deserialize_field_names;
-use crate::text::is_canonical_single_line;
+use crate::text::{deserialize_canonical_single_line, is_canonical_single_line};
 
 use super::{ArtifactRef, ReceiptError, RunReceipt, MAX_RECEIPT_BYTES};
 
@@ -144,15 +144,11 @@ pub(super) fn deserialize_artifact_kind<'de, D>(deserializer: D) -> Result<Strin
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let kind = String::deserialize(deserializer)?;
-    if !is_canonical_single_line(&kind, MAX_ARTIFACT_KIND_CHARS) {
-        return Err(D::Error::custom(
-            "artifact kind must be one bounded printable line",
-        ));
-    }
-    Ok(kind)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_ARTIFACT_KIND_CHARS,
+        "artifact kind must be one bounded printable line",
+    )
 }
 
 pub(super) fn deserialize_artifact_path<'de, D>(

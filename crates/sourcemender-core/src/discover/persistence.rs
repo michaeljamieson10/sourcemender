@@ -12,7 +12,10 @@ use super::{
     MAX_DISCOVERED_SOURCES, MAX_SNIPPET_CHARS,
 };
 use crate::opportunity::MAX_TITLE_CHARS;
-use crate::text::is_canonical_single_line;
+use crate::text::{
+    deserialize_canonical_single_line, deserialize_optional_canonical_single_line,
+    is_canonical_single_line,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,15 +90,11 @@ pub(super) fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Er
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let title = String::deserialize(deserializer)?;
-    if !is_canonical_single_line(&title, MAX_TITLE_CHARS) {
-        return Err(D::Error::custom(
-            "persisted discovery title is blank, unsafe, or overlong",
-        ));
-    }
-    Ok(title)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_TITLE_CHARS,
+        "persisted discovery title is blank, unsafe, or overlong",
+    )
 }
 
 pub(super) fn deserialize_optional_snippet<'de, D>(
@@ -104,18 +103,11 @@ pub(super) fn deserialize_optional_snippet<'de, D>(
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let snippet = Option::<String>::deserialize(deserializer)?;
-    if snippet
-        .as_deref()
-        .is_some_and(|value| !is_canonical_single_line(value, MAX_SNIPPET_CHARS))
-    {
-        return Err(D::Error::custom(
-            "persisted discovery snippet is blank, unsafe, or overlong",
-        ));
-    }
-    Ok(snippet)
+    deserialize_optional_canonical_single_line(
+        deserializer,
+        MAX_SNIPPET_CHARS,
+        "persisted discovery snippet is blank, unsafe, or overlong",
+    )
 }
 
 pub(super) fn deserialize_optional_relevance<'de, D>(

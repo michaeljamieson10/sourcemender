@@ -5,6 +5,48 @@ use serde::Deserialize;
 /// Maximum persisted schema-version label retained by any core envelope.
 pub(crate) const MAX_SCHEMA_VERSION_CHARS: usize = 128;
 
+/// Deserialize one required canonical line with a field-specific refusal.
+///
+/// Persisted envelopes keep their domain wording and character ceiling at the
+/// call site while sharing the exact same string-shape admission mechanism.
+pub(crate) fn deserialize_canonical_single_line<'de, D>(
+    deserializer: D,
+    max_chars: usize,
+    error: &'static str,
+) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let value = String::deserialize(deserializer)?;
+    if !is_canonical_single_line(&value, max_chars) {
+        return Err(D::Error::custom(error));
+    }
+    Ok(value)
+}
+
+/// Optional counterpart to [`deserialize_canonical_single_line`].
+pub(crate) fn deserialize_optional_canonical_single_line<'de, D>(
+    deserializer: D,
+    max_chars: usize,
+    error: &'static str,
+) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let value = Option::<String>::deserialize(deserializer)?;
+    if value
+        .as_deref()
+        .is_some_and(|text| !is_canonical_single_line(text, max_chars))
+    {
+        return Err(D::Error::custom(error));
+    }
+    Ok(value)
+}
+
 /// Deserialize one bounded schema label without deciding whether it is current.
 ///
 /// Format owners still compare the admitted value with their supported schema.

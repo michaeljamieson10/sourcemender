@@ -4,9 +4,11 @@ use std::fmt;
 
 use serde::Deserialize;
 
+use crate::text::{deserialize_canonical_single_line, deserialize_optional_canonical_single_line};
+
 use super::{
-    text_is_canonical, CheckId, CheckStatus, VerificationCheck, MAX_CHECK_DETAIL_CHARS,
-    MAX_CHECK_TITLE_CHARS, MAX_CHECK_VALUE_CHARS,
+    CheckId, CheckStatus, VerificationCheck, MAX_CHECK_DETAIL_CHARS, MAX_CHECK_TITLE_CHARS,
+    MAX_CHECK_VALUE_CHARS,
 };
 
 #[derive(Deserialize)]
@@ -51,48 +53,33 @@ fn deserialize_detail<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let detail = String::deserialize(deserializer)?;
-    if !text_is_canonical(&detail, MAX_CHECK_DETAIL_CHARS) {
-        return Err(D::Error::custom(
-            "verification detail is not one bounded printable line",
-        ));
-    }
-    Ok(detail)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_CHECK_DETAIL_CHARS,
+        "verification detail is not one bounded printable line",
+    )
 }
 
 fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let title = String::deserialize(deserializer)?;
-    if !text_is_canonical(&title, MAX_CHECK_TITLE_CHARS) {
-        return Err(D::Error::custom(
-            "verification title is not one bounded printable line",
-        ));
-    }
-    Ok(title)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_CHECK_TITLE_CHARS,
+        "verification title is not one bounded printable line",
+    )
 }
 
 fn deserialize_optional_value<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let value = Option::<String>::deserialize(deserializer)?;
-    if value
-        .as_deref()
-        .is_some_and(|text| !text_is_canonical(text, MAX_CHECK_VALUE_CHARS))
-    {
-        return Err(D::Error::custom(
-            "verification comparison is not one bounded printable line",
-        ));
-    }
-    Ok(value)
+    deserialize_optional_canonical_single_line(
+        deserializer,
+        MAX_CHECK_VALUE_CHARS,
+        "verification comparison is not one bounded printable line",
+    )
 }
 
 pub(in crate::verify) fn deserialize_checks<'de, D>(

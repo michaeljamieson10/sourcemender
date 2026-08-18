@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-use crate::text::is_canonical_single_line;
+use crate::text::deserialize_canonical_single_line;
 
 use super::{ExtractionContract, FieldName, MAX_CONTRACT_RECORDS, MIN_CONTRACT_RECORDS};
 
@@ -68,30 +68,22 @@ pub(crate) fn deserialize_contract_id<'de, D>(deserializer: D) -> Result<String,
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let contract_id = String::deserialize(deserializer)?;
-    if !is_canonical_single_line(&contract_id, MAX_CONTRACT_ID_CHARS) {
-        return Err(D::Error::custom(
-            "contract id must be one bounded printable line",
-        ));
-    }
-    Ok(contract_id)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_CONTRACT_ID_CHARS,
+        "contract id must be one bounded printable line",
+    )
 }
 
 pub(super) fn deserialize_contract_label<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    use serde::de::Error as _;
-
-    let label = String::deserialize(deserializer)?;
-    if !is_canonical_single_line(&label, MAX_CONTRACT_LABEL_CHARS) {
-        return Err(D::Error::custom(
-            "contract label must be one bounded printable line",
-        ));
-    }
-    Ok(label)
+    deserialize_canonical_single_line(
+        deserializer,
+        MAX_CONTRACT_LABEL_CHARS,
+        "contract label must be one bounded printable line",
+    )
 }
 
 pub(super) fn deserialize_required_fields<'de, D>(

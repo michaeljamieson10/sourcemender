@@ -282,8 +282,8 @@ impl VerificationCheck {
     }
 
     fn has_valid_wire_shape(&self) -> bool {
-        text_is_canonical(&self.title, MAX_CHECK_TITLE_CHARS)
-            && text_is_canonical(&self.detail, MAX_CHECK_DETAIL_CHARS)
+        is_canonical_single_line(&self.title, MAX_CHECK_TITLE_CHARS)
+            && is_canonical_single_line(&self.detail, MAX_CHECK_DETAIL_CHARS)
             && match self.status {
                 CheckStatus::Passed | CheckStatus::Skipped => {
                     self.expected.is_none() && self.actual.is_none()
@@ -291,11 +291,10 @@ impl VerificationCheck {
                 CheckStatus::Failed => {
                     self.expected
                         .as_deref()
-                        .is_some_and(|value| text_is_canonical(value, MAX_CHECK_VALUE_CHARS))
-                        && self
-                            .actual
-                            .as_deref()
-                            .is_some_and(|value| text_is_canonical(value, MAX_CHECK_VALUE_CHARS))
+                        .is_some_and(|value| is_canonical_single_line(value, MAX_CHECK_VALUE_CHARS))
+                        && self.actual.as_deref().is_some_and(|value| {
+                            is_canonical_single_line(value, MAX_CHECK_VALUE_CHARS)
+                        })
                 }
             }
     }
@@ -308,10 +307,6 @@ fn bounded_check_text(value: Cow<'_, str>, max: usize) -> String {
     } else {
         bounded_single_line(&value, max, "(empty)")
     }
-}
-
-fn text_is_canonical(value: &str, max: usize) -> bool {
-    is_canonical_single_line(value, max)
 }
 
 #[cfg(test)]
