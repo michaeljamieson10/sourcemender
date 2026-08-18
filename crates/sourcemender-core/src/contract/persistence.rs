@@ -130,6 +130,11 @@ where
                 }
                 fields.push(field);
             }
+            if fields.is_empty() {
+                return Err(A::Error::custom(
+                    "contract must require at least one registered field",
+                ));
+            }
             Ok(fields)
         }
     }

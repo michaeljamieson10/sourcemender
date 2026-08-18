@@ -187,6 +187,10 @@ mod tests {
             .push(field);
         assert!(serde_json::from_value::<ExtractionContract>(duplicate_field).is_err());
 
+        let mut no_fields = baseline.clone();
+        no_fields["required_fields"] = serde_json::json!([]);
+        assert!(serde_json::from_value::<ExtractionContract>(no_fields).is_err());
+
         let mut zero_minimum = baseline.clone();
         zero_minimum["min_records"] = serde_json::json!(0);
         assert!(serde_json::from_value::<ExtractionContract>(zero_minimum).is_err());
