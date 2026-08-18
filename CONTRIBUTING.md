@@ -31,6 +31,8 @@ Rust dependencies, the gate makes no project-service or model calls.
 - Credentials travel by an allowlisted environment and are redacted before
   output or persistence.
 - A model may explain validated records; it may not decide whether they pass.
+- Persisted replay may share neutral domain rules with live admission, but it
+  must not delegate to the live response parser.
 - No repair can reach re-collection without an approval bound to the exact
   proposal fingerprint.
 - Missing, unreadable, or changed claimed evidence must fail verification.
