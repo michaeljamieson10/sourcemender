@@ -93,6 +93,19 @@ impl FromStr for UtcTimestamp {
     }
 }
 
+impl TryFrom<OffsetDateTime> for UtcTimestamp {
+    type Error = FoundationError;
+
+    fn try_from(value: OffsetDateTime) -> Result<Self, Self::Error> {
+        if value.offset() != UtcOffset::UTC {
+            return Err(FoundationError::InvalidTimestamp {
+                value: value.to_string(),
+            });
+        }
+        Ok(Self(value))
+    }
+}
+
 impl Serialize for UtcTimestamp {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -126,6 +139,15 @@ mod tests {
     #[test]
     fn rejects_non_utc_offsets() {
         assert!(UtcTimestamp::parse("2026-07-25T08:30:00-04:00").is_err());
+    }
+
+    #[test]
+    fn typed_conversion_requires_utc_and_preserves_the_instant() {
+        let local = OffsetDateTime::parse("2026-07-25T08:30:00.125-04:00", &Rfc3339).unwrap();
+        assert!(UtcTimestamp::try_from(local).is_err());
+
+        let utc = UtcTimestamp::try_from(local.to_offset(UtcOffset::UTC)).unwrap();
+        assert_eq!(utc.to_rfc3339(), "2026-07-25T12:30:00.125Z");
     }
 
     #[test]

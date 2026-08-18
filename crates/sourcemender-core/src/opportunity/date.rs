@@ -124,10 +124,10 @@ pub(crate) fn parse_timestamp(value: &str) -> Option<UtcTimestamp> {
     }
     // `UtcTimestamp::parse` accepts only a UTC spelling, but a collector may
     // legitimately report a local offset such as `-04:00`. RFC 3339 with any
-    // offset still names one real instant, so convert it to UTC and re-parse
-    // through the core type rather than rejecting a timestamp that is not
-    // ambiguous — persisted output stays canonical either way.
+    // offset still names one real instant, so convert it to the typed UTC value
+    // rather than rejecting a timestamp that is not ambiguous — persisted
+    // output stays canonical either way.
     let parsed = OffsetDateTime::parse(trimmed, &Rfc3339).ok()?;
     let utc = parsed.to_offset(time::UtcOffset::UTC);
-    UtcTimestamp::parse(&utc.format(&Rfc3339).ok()?).ok()
+    UtcTimestamp::try_from(utc).ok()
 }
