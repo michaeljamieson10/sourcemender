@@ -37,6 +37,8 @@ fn request() -> AnalysisRequest {
     AnalysisRequest::from_document(&document()).unwrap()
 }
 
+// Request construction from already admitted records.
+
 #[test]
 fn the_request_describes_only_validated_records() {
     let request = request();
@@ -81,6 +83,8 @@ fn prompt_truncation_counts_unicode_characters_after_normalizing_space() {
     assert_eq!(requirements.chars().count(), 240);
     assert!(!requirements.contains("ignored"));
 }
+
+// Live response admission and model provenance.
 
 #[test]
 fn a_well_formed_response_is_accepted() {
@@ -167,6 +171,8 @@ fn model_provenance_is_bounded_before_persistence() {
         }
     );
 }
+
+// Persisted analysis replay.
 
 #[test]
 fn persisted_analysis_has_closed_outer_and_ranked_shapes() {
@@ -342,6 +348,8 @@ fn persisted_analysis_rejects_empty_and_misordered_rankings() {
         .contains("analysis ranking is not in canonical score/title order"));
 }
 
+// Title allowlisting and per-record cardinality.
+
 #[test]
 fn a_hallucinated_opportunity_is_refused() {
     // The whole point of the last gate: a model may rank, it may not invent.
@@ -417,6 +425,8 @@ fn a_shared_title_can_appear_once_per_validated_record() {
 
     assert!(parse_analysis(&raw, &request, "m", None, at()).is_ok());
 }
+
+// Outer response shape and typed members.
 
 #[test]
 fn a_non_json_response_is_refused() {
@@ -523,6 +533,8 @@ fn wrong_model_json_types_name_their_actual_boundary() {
         );
     }
 }
+
+// Ranking, authored-text, and score bounds.
 
 #[test]
 fn an_empty_ranking_is_refused() {
@@ -694,6 +706,8 @@ fn runaway_prose_is_bounded() {
         }
     );
 }
+
+// Canonical ordering and stable request identity.
 
 #[test]
 fn the_ranking_is_sorted_deterministically() {

@@ -86,6 +86,8 @@ fn assert_shape_problem(receipt: &RunReceipt, expected: &str) {
     assert_eq!(receipt.shape_problem(), Some(expected));
 }
 
+// Execution mode and conservative self-heal claims.
+
 #[test]
 fn execution_modes_have_stable_wire_and_banner_text() {
     let modes = [
@@ -273,6 +275,8 @@ fn schema_stability_across_the_repair_is_asserted_not_assumed() {
     assert!(!receipt_drifted.schema_remained_stable());
 }
 
+// Privacy admission for encoded receipts.
+
 #[test]
 fn a_receipt_refuses_to_encode_a_private_path() {
     let mut receipt = healed_receipt();
@@ -368,6 +372,8 @@ fn receipt_privacy_keeps_private_path_precedence_after_decoding() {
         ReceiptError::PrivatePath,
     );
 }
+
+// Persisted envelope, artifact, and metadata admission.
 
 #[test]
 fn an_ordinary_receipt_encodes_and_round_trips() {
@@ -568,6 +574,8 @@ fn canonical_encoding_reapplies_replay_admission() {
         ReceiptError::InvalidShape(_)
     ));
 }
+
+// Cross-field receipt-shape contradictions.
 
 #[test]
 fn receipt_shape_admission_names_envelope_and_verdict_contradictions() {
@@ -848,6 +856,8 @@ fn receipt_shape_binds_lifecycle_progress_to_retained_evidence() {
     );
 }
 
+// Outer size, model provenance, defaults, and deterministic bytes.
+
 #[test]
 fn canonical_encoding_has_an_outer_byte_ceiling() {
     let mut receipt = healed_receipt();
@@ -911,6 +921,8 @@ fn the_receipt_never_contains_the_full_source_url() {
     assert!(!text.contains("https://www.wemakedevs.org/hackathons/scrape-verse"));
     assert!(text.contains("wemakedevs.org/hackathons"));
 }
+
+// Duration accounting and human narrative.
 
 #[test]
 fn total_recovery_time_sums_the_repair_phases() {
