@@ -494,6 +494,31 @@ mod tests {
     }
 
     #[test]
+    fn execution_modes_have_stable_wire_and_banner_text() {
+        for (mode, wire, banner) in [
+            (
+                RunMode::Live,
+                "live",
+                "LIVE — real Bright Data Scraper Studio",
+            ),
+            (
+                RunMode::Fixture,
+                "fixture",
+                "FIXTURE — replayed offline, no Bright Data call",
+            ),
+            (
+                RunMode::Unknown,
+                "unknown",
+                "UNKNOWN — the receipt does not say",
+            ),
+        ] {
+            assert_eq!(mode.as_str(), wire);
+            assert_eq!(mode.banner(), banner);
+            assert_eq!(serde_json::to_value(mode).unwrap(), json!(wire));
+        }
+    }
+
+    #[test]
     fn a_receipt_only_claims_a_live_heal_when_all_four_conditions_hold() {
         let receipt = healed_receipt();
         assert!(receipt.proves_live_self_heal());
@@ -524,9 +549,17 @@ mod tests {
         let receipt = healed_receipt();
         assert!(receipt.schema_remained_stable());
 
-        let mut drifted = receipt;
+        let mut drifted = receipt.clone();
         drifted.final_validation.as_mut().unwrap().contract_id = "something-else".to_owned();
         assert!(!drifted.schema_remained_stable());
+
+        let mut no_initial_verdict = receipt.clone();
+        no_initial_verdict.initial_validation = None;
+        assert!(!no_initial_verdict.schema_remained_stable());
+
+        let mut no_final_verdict = receipt;
+        no_final_verdict.final_validation = None;
+        assert!(!no_final_verdict.schema_remained_stable());
     }
 
     #[test]
@@ -598,6 +631,15 @@ mod tests {
         let decoded: RunReceipt = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(decoded, receipt);
         assert_eq!(decoded.schema_version, RECEIPT_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn legacy_receipts_receive_the_original_heal_budget() {
+        let mut value = serde_json::to_value(healed_receipt()).unwrap();
+        value.as_object_mut().unwrap().remove("max_heal_rounds");
+
+        let decoded: RunReceipt = serde_json::from_value(value).unwrap();
+        assert_eq!(decoded.max_heal_rounds, DEFAULT_MAX_HEAL_ROUNDS);
     }
 
     #[test]
