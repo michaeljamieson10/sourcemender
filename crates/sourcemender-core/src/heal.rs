@@ -47,8 +47,10 @@ impl HealRequest {
     ///
     /// # Errors
     ///
-    /// Returns [`AdapterError`] if the deterministic repair prompt does not
-    /// satisfy the Bright Data text boundary.
+    /// Returns [`AdapterError::InvalidRepairDiagnosis`] when the failed report
+    /// uses another schema or contract, carries no named issue, or postdates
+    /// the request. Returns another [`AdapterError`] if the deterministic
+    /// repair prompt does not satisfy the Bright Data text boundary.
     pub fn from_report(
         report: &ValidationReport,
         contract: &ExtractionContract,

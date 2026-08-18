@@ -96,9 +96,10 @@ pub struct ResearchAnalysis {
 /// # Errors
 ///
 /// Returns [`AnalysisError`] when the response exceeds the outer byte ceiling,
-/// is not JSON, omits a required member, exceeds a field bound, carries an
-/// invalid score, ranks a title outside the request's validated allowlist, or
-/// supplies blank, oversized, or noncanonical model provenance.
+/// is not JSON, omits a required member, has an empty or over-limit ranking,
+/// exceeds a text bound, carries a score outside 0–100, ranks an uncollected or
+/// duplicate title, or supplies blank, oversized, or noncanonical model
+/// provenance.
 pub fn parse_analysis(
     raw: &[u8],
     request: &AnalysisRequest,
