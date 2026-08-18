@@ -70,7 +70,8 @@ at most 32 citations. Their canonical text ceilings, registered citation field,
 public citation URL, excerpt ceiling, team-size range, and prize-value ceiling
 are re-applied before downstream analysis can consume a document read from
 disk. Team ranges, announcement/deadline order, and hardware-prize descriptions
-must also remain internally consistent.
+must also remain internally consistent, and opportunity identities must remain
+unique.
 
 ## Peak-memory behavior
 

@@ -676,6 +676,11 @@ mod tests {
 
         let mut excess = baseline;
         let record = excess["records"][0].clone();
+
+        let mut duplicate = excess.clone();
+        duplicate["records"] = serde_json::json!([record.clone(), record.clone()]);
+        assert!(serde_json::from_value::<ResearchDocument>(duplicate).is_err());
+
         excess["records"] = serde_json::Value::Array(
             (0..=crate::contract::MAX_CONTRACT_RECORDS)
                 .map(|_| record.clone())
