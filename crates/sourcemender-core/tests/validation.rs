@@ -219,6 +219,27 @@ fn a_credential_shaped_token_in_the_payload_is_refused() {
 }
 
 #[test]
+fn a_bearer_token_in_the_payload_is_refused() {
+    let mut record = complete_record();
+    record["requirements_summary"] =
+        json!("Call the endpoint with Bearer abcdef1234567890 to authenticate.");
+    assert_rejected_with(
+        &payload(&[record]),
+        &strict(),
+        IssueCode::ResearchSecretLeak,
+    );
+
+    let mut ordinary_prose = complete_record();
+    ordinary_prose["requirements_summary"] = json!("The bearer of good news may enter.");
+    assert_eq!(
+        validate_payload(&payload(&[ordinary_prose]), &strict(), now())
+            .report
+            .status,
+        ValidationStatus::Passed
+    );
+}
+
+#[test]
 fn a_credential_shaped_slug_inside_a_url_is_not_a_credential() {
     // `sk-group-and-nvidia` is a news slug, not a key. The shared core exemption
     // must keep a legitimate source URL from failing an otherwise good record.

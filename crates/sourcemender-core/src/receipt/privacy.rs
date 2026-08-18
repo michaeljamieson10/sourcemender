@@ -27,10 +27,17 @@ fn reject_secret_outside_url(text: &str, prefix: &str) -> Result<(), ReceiptErro
     let mut from = 0;
     while let Some(offset) = text[from..].find(prefix) {
         let start = from + offset;
+        let after_prefix = start + prefix.len();
+        if prefix == "Bearer "
+            && crate::brightdata::bearer_credential_len(&text[after_prefix..]) < 8
+        {
+            from = after_prefix;
+            continue;
+        }
         if !secret_prefix_is_inside_url(text, start) {
             return Err(ReceiptError::SecretLeak);
         }
-        from = start + prefix.len();
+        from = after_prefix;
     }
     Ok(())
 }

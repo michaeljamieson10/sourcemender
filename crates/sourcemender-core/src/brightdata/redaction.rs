@@ -100,11 +100,7 @@ fn redact_generic_secrets(text: &str) -> String {
             // header quoted inside JSON is followed by `"` and `}`, and eating
             // those would leave unparseable evidence behind. The dot is here
             // because a JWT carries two.
-            let token_len = after
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
-                .map(char::len_utf8)
-                .sum::<usize>();
+            let token_len = bearer_credential_len(after);
             if token_len >= 8 {
                 output.push_str("Bearer ");
                 output.push_str(REDACTION_PLACEHOLDER);
@@ -117,4 +113,13 @@ fn redact_generic_secrets(text: &str) -> String {
         rest = &rest[step..];
     }
     output
+}
+
+/// Byte length of the credential alphabet immediately after a bearer header.
+pub(crate) fn bearer_credential_len(after_header: &str) -> usize {
+    after_header
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        .map(char::len_utf8)
+        .sum()
 }

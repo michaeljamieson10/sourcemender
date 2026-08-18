@@ -30,7 +30,7 @@ mod redaction;
 pub use binary::{environment_allowlist, BinarySource, ResolvedBinary};
 pub use input::{AdapterError, BoundedPrompt, CollectorId, ScraperName};
 pub use operation::{ApprovalDecision, ScraperOperation, TimeoutClass};
-pub(crate) use redaction::SECRET_TOKEN_PREFIXES;
+pub(crate) use redaction::{bearer_credential_len, SECRET_TOKEN_PREFIXES};
 pub use redaction::{Redactor, REDACTION_PLACEHOLDER};
 
 /// The npm package that provides the official CLI.

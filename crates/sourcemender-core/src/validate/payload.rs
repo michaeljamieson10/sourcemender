@@ -222,10 +222,21 @@ const fn non_structured_detail(code: IssueCode) -> &'static str {
 
 /// Refuse to persist a payload that carries credential-shaped or private text.
 fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
-    for prefix in crate::brightdata::SECRET_TOKEN_PREFIXES {
+    for prefix in crate::brightdata::SECRET_TOKEN_PREFIXES
+        .iter()
+        .copied()
+        .chain(std::iter::once("Bearer "))
+    {
         let mut from = 0;
         while let Some(offset) = text[from..].find(prefix) {
             let start = from + offset;
+            let after_prefix = start + prefix.len();
+            if prefix == "Bearer "
+                && crate::brightdata::bearer_credential_len(&text[after_prefix..]) < 8
+            {
+                from = after_prefix;
+                continue;
+            }
             // A news slug like `.../sk-group-and-nvidia/` is a dictionary word,
             // not a credential. `sourcemender-core` owns that exemption so every
             // privacy scanner in the repository agrees on it.
@@ -236,7 +247,7 @@ fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
                 ));
                 return;
             }
-            from = start + prefix.len();
+            from = after_prefix;
         }
     }
     if contains_private_path(text) {
