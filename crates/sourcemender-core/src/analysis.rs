@@ -515,4 +515,15 @@ mod tests {
     fn the_request_fingerprint_is_stable_for_the_same_document() {
         assert_eq!(request().fingerprint(), request().fingerprint());
     }
+
+    #[test]
+    fn request_fingerprints_retain_the_established_prompt_protocol() {
+        let request = request();
+        let legacy_payload = format!("{}\n{}", request.system_prompt, request.user_prompt);
+
+        assert_eq!(
+            request.fingerprint(),
+            Fingerprint::sha256_namespaced("research-analysis-request", legacy_payload)
+        );
+    }
 }

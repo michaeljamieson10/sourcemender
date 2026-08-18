@@ -100,10 +100,12 @@ impl AnalysisRequest {
     /// Stable identity of the request, for the receipt.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
-        Fingerprint::sha256_namespaced(
-            "research-analysis-request",
-            format!("{}\n{}", self.system_prompt, self.user_prompt),
-        )
+        let prompt_parts: [&[u8]; 3] = [
+            self.system_prompt.as_bytes(),
+            b"\n",
+            self.user_prompt.as_bytes(),
+        ];
+        Fingerprint::sha256_namespaced_parts("research-analysis-request", prompt_parts)
     }
 }
 
