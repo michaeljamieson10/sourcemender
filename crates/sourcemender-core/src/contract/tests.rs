@@ -40,6 +40,15 @@ fn the_catalog_has_one_unique_row_per_stable_profile() {
 }
 
 #[test]
+fn every_compiled_profile_passes_the_persisted_admission_boundary() {
+    for contract in ExtractionContract::catalog() {
+        let encoded = serde_json::to_vec(&contract).unwrap();
+        let replayed: ExtractionContract = serde_json::from_slice(&encoded).unwrap();
+        assert_eq!(replayed, contract);
+    }
+}
+
+#[test]
 fn persisted_contracts_use_the_shared_bounded_identity_rule() {
     let baseline = serde_json::to_value(ExtractionContract::baseline()).unwrap();
 

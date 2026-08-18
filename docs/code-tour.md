@@ -221,7 +221,7 @@ persisted report cannot become a vacuous success.
 | Change | Start here | Add before considering it complete |
 | --- | --- | --- |
 | New required field | `FieldName`, `ExtractionContract`, `validate/record.rs`, `validate/record/field.rs` | Missing, wrong-type, bounds, and round-trip tests |
-| New contract profile | One `ContractSpec` row behind `ExtractionContract::catalog()` | Catalog identity/uniqueness, superset/compatibility, and bounded collector-brief tests |
+| New contract profile | One `ContractSpec` row behind `ExtractionContract::catalog()` | Catalog identity, uniqueness, replay admission, superset/compatibility, and bounded collector-brief tests |
 | New Bright Data operation | `ScraperOperation` | Mutation classification, timeout, exact argv, JSON-output, and injection tests |
 | New run phase | `RUN_STATE_SPECS` in `run/state.rs` | Happy path, forbidden bypass, resume, and terminal-state tests |
 | New persisted artifact | `RunReceipt`, `RunEvidence`, `CheckId::all()` | Fingerprint, missing, unreadable, tamper, and privacy tests |
