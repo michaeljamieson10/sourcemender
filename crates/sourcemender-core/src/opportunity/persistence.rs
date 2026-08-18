@@ -10,49 +10,55 @@ use crate::text::collapse_whitespace;
 
 use super::{
     ResearchDocument, ResearchOpportunity, SourceEvidence, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS,
-    MAX_HARDWARE_PRIZE_CHARS, MAX_LOCATION_CHARS, MAX_ORGANIZER_CHARS, MAX_SUMMARY_CHARS,
-    MAX_TITLE_CHARS, SCHEMA_VERSION,
+    MAX_HARDWARE_PRIZE_CHARS, MAX_LOCATION_CHARS, MAX_ORGANIZER_CHARS, MAX_PRIZE_VALUE_USD,
+    MAX_SUMMARY_CHARS, MAX_TEAM_SIZE, MAX_TITLE_CHARS, SCHEMA_VERSION,
 };
 
 pub(super) fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "title", MAX_TITLE_CHARS)
+    deserialize_canonical_text(deserializer, "title", MAX_TITLE_CHARS, true)
 }
 
 pub(super) fn deserialize_organizer<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "organizer", MAX_ORGANIZER_CHARS)
+    deserialize_canonical_text(deserializer, "organizer", MAX_ORGANIZER_CHARS, true)
 }
 
 pub(super) fn deserialize_location<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "location_name", MAX_LOCATION_CHARS)
+    deserialize_canonical_text(deserializer, "location_name", MAX_LOCATION_CHARS, false)
 }
 
 pub(super) fn deserialize_hardware_prize<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "hardware_prize", MAX_HARDWARE_PRIZE_CHARS)
+    deserialize_canonical_text(
+        deserializer,
+        "hardware_prize",
+        MAX_HARDWARE_PRIZE_CHARS,
+        false,
+    )
 }
 
 pub(super) fn deserialize_summary<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_canonical_text(deserializer, "summary", MAX_SUMMARY_CHARS)
+    deserialize_canonical_text(deserializer, "summary", MAX_SUMMARY_CHARS, false)
 }
 
 fn deserialize_canonical_text<'de, D>(
     deserializer: D,
     field: &'static str,
     max: usize,
+    required: bool,
 ) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -60,12 +66,49 @@ where
     use serde::de::Error as _;
 
     let text = String::deserialize(deserializer)?;
-    if text.chars().count() > max || collapse_whitespace(&text) != text {
+    if (required && text.is_empty())
+        || text.chars().count() > max
+        || collapse_whitespace(&text) != text
+    {
         return Err(D::Error::custom(format_args!(
             "persisted {field} is not bounded canonical text"
         )));
     }
     Ok(text)
+}
+
+pub(super) fn deserialize_optional_team_size<'de, D>(
+    deserializer: D,
+) -> Result<Option<u32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let value = Option::<u32>::deserialize(deserializer)?;
+    if value.is_some_and(|value| value == 0 || value > MAX_TEAM_SIZE) {
+        return Err(D::Error::custom(format_args!(
+            "team size must be between 1 and {MAX_TEAM_SIZE}"
+        )));
+    }
+    Ok(value)
+}
+
+pub(super) fn deserialize_optional_prize_value<'de, D>(
+    deserializer: D,
+) -> Result<Option<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let value = Option::<u64>::deserialize(deserializer)?;
+    if value.is_some_and(|value| value > MAX_PRIZE_VALUE_USD) {
+        return Err(D::Error::custom(format_args!(
+            "prize value exceeds the {MAX_PRIZE_VALUE_USD} limit"
+        )));
+    }
+    Ok(value)
 }
 
 pub(super) fn deserialize_evidence_field<'de, D>(deserializer: D) -> Result<String, D::Error>

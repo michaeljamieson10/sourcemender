@@ -185,10 +185,18 @@ pub struct ResearchOpportunity {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solo_allowed: Option<bool>,
     /// Smallest permitted team, when the rules specify one.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "persistence::deserialize_optional_team_size"
+    )]
     pub team_minimum: Option<u32>,
     /// Largest permitted team, when the rules specify one.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "persistence::deserialize_optional_team_size"
+    )]
     pub team_maximum: Option<u32>,
     /// Normalized primary form of the prize.
     pub prize_type: PrizeType,
@@ -196,7 +204,11 @@ pub struct ResearchOpportunity {
     #[serde(deserialize_with = "persistence::deserialize_hardware_prize")]
     pub hardware_prize: String,
     /// Conservative US-dollar prize estimate, when one can be established.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "persistence::deserialize_optional_prize_value"
+    )]
     pub estimated_prize_value_usd: Option<u64>,
     /// Bounded summary of the submission requirements.
     #[serde(deserialize_with = "persistence::deserialize_summary")]
@@ -616,6 +628,19 @@ mod tests {
         let mut noncanonical_organizer = baseline.clone();
         noncanonical_organizer["records"][0]["organizer"] = serde_json::json!("We\nMake Devs");
         assert!(serde_json::from_value::<ResearchDocument>(noncanonical_organizer).is_err());
+
+        let mut blank_title = baseline.clone();
+        blank_title["records"][0]["title"] = serde_json::json!("");
+        assert!(serde_json::from_value::<ResearchDocument>(blank_title).is_err());
+
+        let mut invalid_team = baseline.clone();
+        invalid_team["records"][0]["team_maximum"] = serde_json::json!(MAX_TEAM_SIZE + 1);
+        assert!(serde_json::from_value::<ResearchDocument>(invalid_team).is_err());
+
+        let mut invalid_prize = baseline.clone();
+        invalid_prize["records"][0]["estimated_prize_value_usd"] =
+            serde_json::json!(MAX_PRIZE_VALUE_USD + 1);
+        assert!(serde_json::from_value::<ResearchDocument>(invalid_prize).is_err());
 
         let mut unknown_evidence_field = baseline.clone();
         unknown_evidence_field["records"][0]["source_evidence"][0]["field"] =
