@@ -21,11 +21,12 @@ impl ProjectRelativePath {
     /// and [`FoundationError::UnsafePath`] for empty, traversing, or
     /// non-canonical relative paths.
     pub fn new(value: impl AsRef<str>) -> Result<Self, FoundationError> {
-        let value = value.as_ref();
-        if contains_private_path(value) {
-            return Err(FoundationError::AbsolutePath {
-                value: value.to_owned(),
-            });
+        Self::from_owned(value.as_ref().to_owned())
+    }
+
+    fn from_owned(value: String) -> Result<Self, FoundationError> {
+        if contains_private_path(&value) {
+            return Err(FoundationError::AbsolutePath { value });
         }
         if value.is_empty()
             || value.contains('\0')
@@ -34,11 +35,9 @@ impl ProjectRelativePath {
                 .split('/')
                 .any(|part| part.is_empty() || matches!(part, "." | ".."))
         {
-            return Err(FoundationError::UnsafePath {
-                value: value.to_owned(),
-            });
+            return Err(FoundationError::UnsafePath { value });
         }
-        Ok(Self(value.to_owned()))
+        Ok(Self(value))
     }
 
     /// Borrow the canonical `/`-separated spelling.
@@ -60,7 +59,7 @@ impl ProjectRelativePath {
     /// Returns the same validation errors as [`Self::new`] when `child` would
     /// make the combined path private, absolute, traversing, or non-canonical.
     pub fn join(&self, child: impl AsRef<str>) -> Result<Self, FoundationError> {
-        Self::new(format!("{}/{}", self.as_str(), child.as_ref()))
+        Self::from_owned(format!("{}/{}", self.as_str(), child.as_ref()))
     }
 }
 
@@ -99,7 +98,7 @@ impl<'de> Deserialize<'de> for ProjectRelativePath {
         D: Deserializer<'de>,
     {
         let value = String::deserialize(deserializer)?;
-        Self::new(value).map_err(D::Error::custom)
+        Self::from_owned(value).map_err(D::Error::custom)
     }
 }
 
