@@ -1256,7 +1256,11 @@ mod tests {
     #[test]
     fn run_ids_offer_standard_text_interfaces() {
         let run_id: RunId = "run-20260817-0001".parse().unwrap();
+        let encoded = serde_json::to_string(&run_id).unwrap();
+        let decoded: RunId = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(run_id.to_string(), run_id.as_ref());
+        assert_eq!(decoded, run_id);
+        assert_eq!(encoded, r#""run-20260817-0001""#);
     }
 }

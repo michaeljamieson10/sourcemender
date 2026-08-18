@@ -19,22 +19,21 @@ impl RunId {
     /// Returns [`RunError::InvalidRunId`] when `value` is not 8–64 characters
     /// from the lowercase, digit, and dash allowlist.
     pub fn parse(value: &str) -> Result<Self, RunError> {
+        Self::from_owned(value.to_owned())
+    }
+
+    fn from_owned(value: String) -> Result<Self, RunError> {
         let trimmed = value.trim();
-        let valid_start = trimmed
-            .as_bytes()
-            .first()
-            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
-        if !valid_start
-            || !(8..=64).contains(&trimmed.len())
-            || !trimmed
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        {
-            return Err(RunError::InvalidRunId {
+        let valid = run_id_is_valid(trimmed);
+        let already_canonical = trimmed.len() == value.len();
+        match (valid, already_canonical) {
+            (true, true) => Ok(Self(value)),
+            (false, true) => Err(RunError::InvalidRunId { value }),
+            (true, false) => Ok(Self(trimmed.to_owned())),
+            (false, false) => Err(RunError::InvalidRunId {
                 value: trimmed.to_owned(),
-            });
+            }),
         }
-        Ok(Self(trimmed.to_owned()))
     }
 
     /// Borrow the validated identifier spelling.
@@ -71,6 +70,17 @@ impl<'de> Deserialize<'de> for RunId {
     {
         use serde::de::Error as _;
         let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(D::Error::custom)
+        Self::from_owned(value).map_err(D::Error::custom)
     }
+}
+
+fn run_id_is_valid(value: &str) -> bool {
+    value
+        .as_bytes()
+        .first()
+        .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        && (8..=64).contains(&value.len())
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }

@@ -90,6 +90,8 @@ every event, source, and citation URL during typed admission.
 Canonical collector identities follow the same owned-buffer path when durable
 evidence is replayed; the whitespace-tolerant public constructor keeps its
 established normalization behavior.
+Durable run identities likewise reuse their JSON-owned allocation after their
+path-safe alphabet and length have been checked.
 
 ## Peak-memory behavior
 
