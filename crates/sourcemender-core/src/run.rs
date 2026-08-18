@@ -1028,6 +1028,31 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_repair_request_never_spends_a_round() {
+        let request = heal_request();
+
+        let mut wrong_state = journal();
+        let before = wrong_state.clone();
+        assert!(matches!(
+            wrong_state
+                .request_heal(&request, at("2026-08-17T12:01:00Z"))
+                .unwrap_err(),
+            RunError::InvalidTransition { .. }
+        ));
+        assert_eq!(wrong_state, before);
+
+        let mut full = full_journal();
+        full.max_heal_rounds += 1;
+        let before = full.clone();
+        assert_eq!(
+            full.request_heal(&request, at("2026-08-17T12:10:00Z"))
+                .unwrap_err(),
+            RunError::JournalFull
+        );
+        assert_eq!(full, before);
+    }
+
+    #[test]
     fn a_raised_budget_permits_exactly_that_many_rounds() {
         let (mut journal, proposal) = awaiting_approval();
         journal.max_heal_rounds = 2;
