@@ -135,6 +135,13 @@ fn registry_keys_are_ascii_bounded_and_case_explicit() {
 }
 
 #[test]
+fn closed_string_vocabularies_reject_exact_duplicates() {
+    assert!(strings_are_unique(&[]));
+    assert!(strings_are_unique(&["alpha", "beta", "ALPHA"]));
+    assert!(!strings_are_unique(&["alpha", "beta", "alpha"]));
+}
+
+#[test]
 fn ascii_marker_matching_borrows_mixed_case_utf8_text() {
     let text = "Éclair <BoDy> CAPTCHA";
     assert!(starts_with_ascii_case_insensitive(

@@ -16,7 +16,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::equals_any_ascii_case;
+use crate::text::{equals_any_ascii_case, strings_are_unique};
 
 mod binary;
 mod input;
@@ -69,6 +69,12 @@ pub enum HealStatus {
 const AWAITING_APPROVAL_STATUS_ALIASES: [&str; 2] = ["awaiting_approval", "awaiting-approval"];
 const DONE_STATUS_ALIASES: [&str; 4] = ["done", "completed", "succeeded", "success"];
 const FAILED_STATUS_ALIASES: [&str; 2] = ["failed", "error"];
+
+const _: () = {
+    assert!(strings_are_unique(&AWAITING_APPROVAL_STATUS_ALIASES));
+    assert!(strings_are_unique(&DONE_STATUS_ALIASES));
+    assert!(strings_are_unique(&FAILED_STATUS_ALIASES));
+};
 
 impl HealStatus {
     /// Normalize documented and observed CLI status spellings.

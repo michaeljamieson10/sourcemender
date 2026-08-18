@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{ScraperOperation, API_KEY_ENV, CLI_BINARY, CLI_PACKAGE};
-use crate::text::strings_equal;
+use crate::text::strings_are_unique;
 
 /// Complete ambient environment admitted across the Bright Data boundary.
 const WORKER_ENVIRONMENT_ALLOWLIST: [&str; 10] = [
@@ -26,17 +26,10 @@ const WORKER_ENVIRONMENT_ALLOWLIST: [&str; 10] = [
 // Environment policy is a set even though its stable declaration order is
 // useful to reviewers. Refuse an accidental duplicate while compiling.
 const _: () = {
+    assert!(strings_are_unique(&WORKER_ENVIRONMENT_ALLOWLIST));
     let mut index = 0;
     while index < WORKER_ENVIRONMENT_ALLOWLIST.len() {
         assert!(!WORKER_ENVIRONMENT_ALLOWLIST[index].is_empty());
-        let mut prior = 0;
-        while prior < index {
-            assert!(!strings_equal(
-                WORKER_ENVIRONMENT_ALLOWLIST[prior],
-                WORKER_ENVIRONMENT_ALLOWLIST[index]
-            ));
-            prior += 1;
-        }
         index += 1;
     }
 };

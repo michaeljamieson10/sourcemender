@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
-use crate::text::equals_any_ascii_case;
+use crate::text::{equals_any_ascii_case, strings_are_unique};
 
 mod date;
 mod persistence;
@@ -87,6 +87,12 @@ const IN_PERSON_LOCATION_ALIASES: [&str; 5] =
     ["in_person", "onsite", "on_site", "offline", "physical"];
 const HYBRID_LOCATION_ALIASES: [&str; 1] = ["hybrid"];
 
+const _: () = {
+    assert!(strings_are_unique(&REMOTE_LOCATION_ALIASES));
+    assert!(strings_are_unique(&IN_PERSON_LOCATION_ALIASES));
+    assert!(strings_are_unique(&HYBRID_LOCATION_ALIASES));
+};
+
 impl LocationType {
     /// Normalize common source spellings into the stable location vocabulary.
     #[must_use]
@@ -141,6 +147,14 @@ const CASH_PRIZE_ALIASES: [&str; 3] = ["cash", "money", "prize_money"];
 const CREDIT_PRIZE_ALIASES: [&str; 3] = ["credits", "credit", "cloud_credits"];
 const MIXED_PRIZE_ALIASES: [&str; 2] = ["mixed", "combination"];
 const UNKNOWN_PRIZE_ALIASES: [&str; 3] = ["", "unknown", "none"];
+
+const _: () = {
+    assert!(strings_are_unique(&HARDWARE_PRIZE_ALIASES));
+    assert!(strings_are_unique(&CASH_PRIZE_ALIASES));
+    assert!(strings_are_unique(&CREDIT_PRIZE_ALIASES));
+    assert!(strings_are_unique(&MIXED_PRIZE_ALIASES));
+    assert!(strings_are_unique(&UNKNOWN_PRIZE_ALIASES));
+};
 
 impl PrizeType {
     /// Normalize common source spellings into the stable prize vocabulary.

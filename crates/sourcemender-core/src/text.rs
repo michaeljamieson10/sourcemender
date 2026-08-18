@@ -117,6 +117,25 @@ pub(crate) const fn strings_equal(left: &str, right: &str) -> bool {
     true
 }
 
+/// Whether a closed string vocabulary contains no duplicate spellings.
+// See [`strings_equal`]: anonymous const assertions do not count as uses for
+// rustc's dead-code analysis.
+#[allow(dead_code)]
+pub(crate) const fn strings_are_unique(values: &[&str]) -> bool {
+    let mut index = 0;
+    while index < values.len() {
+        let mut prior = 0;
+        while prior < index {
+            if strings_equal(values[prior], values[index]) {
+                return false;
+            }
+            prior += 1;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// Whether a stable registry key uses lowercase ASCII words and separators.
 ///
 /// Keys must start and end with a letter or digit. Dots, hyphens, and
