@@ -562,7 +562,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sourcemender-foundation",
- "tempfile",
  "thiserror",
  "time",
 ]
