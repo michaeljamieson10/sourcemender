@@ -16,7 +16,8 @@ Rust dependencies, the gate makes no project-service or model calls.
    `ScraperOperation`, `RunState`, and `CheckId`.
 3. Add a regression test at the boundary the change affects. Failure tests
    should assert the stable issue or verification code, not incidental prose.
-4. Run `make check`. For dependency changes, also run `make supply-chain`.
+4. Run `make check`. Before a release or submission, also run
+   `make release-test`; for dependency changes, run `make supply-chain`.
 5. Keep each commit narrow enough that its invariant is clear from the diff.
 
 ## Invariants that changes must preserve

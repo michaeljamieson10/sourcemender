@@ -1,10 +1,11 @@
 CARGO ?= cargo
 
-.PHONY: help check format lint test docs supply-chain
+.PHONY: help check format lint test release-test docs supply-chain
 
 help:
 	@printf '%s\n' \
 	  'make check         Run the complete offline review gate' \
+	  'make release-test  Run every test with release optimizations' \
 	  'make supply-chain  Check dependency policy and current advisories'
 
 check: format lint test docs
@@ -17,6 +18,9 @@ lint:
 
 test:
 	$(CARGO) test --locked --workspace --all-targets
+
+release-test:
+	$(CARGO) test --locked --workspace --all-targets --release
 
 docs:
 	RUSTDOCFLAGS='-D warnings' $(CARGO) doc --locked --workspace --no-deps
