@@ -86,9 +86,11 @@ are re-applied before downstream analysis can consume a document read from
 disk. Team ranges, announcement/deadline order, and hardware-prize descriptions
 must also remain internally consistent, and opportunity identities must remain
 unique. Persisted privacy-safe source origins are length-gated before replay
-constructs a temporary public URL for canonicality checking. Canonical URLs
-reuse the string buffer already owned by the JSON reader instead of copying
-every event, source, and citation URL during typed admission.
+constructs a temporary public URL for canonicality checking; validation then
+compares its borrowed authority and first path segment instead of allocating a
+URL object and a second projected label. Canonical URLs reuse the string buffer
+already owned by the JSON reader instead of copying every event, source, and
+citation URL during typed admission.
 Canonical collector identities follow the same owned-buffer path when durable
 evidence is replayed; the whitespace-tolerant public constructor keeps its
 established normalization behavior.

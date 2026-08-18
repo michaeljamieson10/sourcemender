@@ -497,6 +497,8 @@ mod tests {
         let admitted: StoredOrigin =
             serde_json::from_value(serde_json::json!({"value": "example.com/events"})).unwrap();
         assert_eq!(admitted.value, "example.com/events");
+        assert!(source_origin_is_canonical("example.com"));
+        assert!(source_origin_is_canonical("example.com:443/events"));
 
         for value in [
             "https://example.com/events",

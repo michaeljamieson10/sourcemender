@@ -160,16 +160,33 @@ impl SourceUrl {
 
     /// Borrow the two slices that make up the privacy-safe projection.
     fn display_origin_parts(&self) -> (&str, Option<&str>) {
-        let rest = self.0.split_once("://").map_or("", |(_, rest)| rest);
-        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        let path = rest
-            .get(authority.len()..)
-            .unwrap_or_default()
-            .split(['?', '#'])
-            .next()
-            .unwrap_or_default();
-        let first_segment = path.split('/').find(|segment| !segment.is_empty());
-        (authority, first_segment)
+        display_origin_parts(self.as_str())
+    }
+}
+
+/// Borrow the URL slices that form its privacy-safe display projection.
+fn display_origin_parts(value: &str) -> (&str, Option<&str>) {
+    let rest = value.split_once("://").map_or("", |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let path = rest
+        .get(authority.len()..)
+        .unwrap_or_default()
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default();
+    let first_segment = path.split('/').find(|segment| !segment.is_empty());
+    (authority, first_segment)
+}
+
+/// Compare a stored origin with the URL projection without building that label.
+fn display_origin_matches(value: &str, expected: &str) -> bool {
+    let (authority, first_segment) = display_origin_parts(value);
+    match first_segment {
+        Some(segment) => expected
+            .strip_prefix(authority)
+            .and_then(|suffix| suffix.strip_prefix('/'))
+            .is_some_and(|suffix| suffix == segment),
+        None => expected == authority,
     }
 }
 
@@ -202,7 +219,8 @@ pub(crate) fn source_origin_is_canonical(origin: &str) -> bool {
     let mut reconstructed = String::with_capacity(PREFIX.len() + origin.len());
     reconstructed.push_str(PREFIX);
     reconstructed.push_str(origin);
-    SourceUrl::parse(&reconstructed).is_ok_and(|url| url.display_origin() == origin)
+    SourceUrl::validate(&reconstructed)
+        .is_ok_and(|admitted| display_origin_matches(admitted, origin))
 }
 
 impl fmt::Display for SourceUrl {
