@@ -188,9 +188,11 @@ re-admits the query and ranking intent
 at the evidence boundary, so a report cannot persist request context that the
 operation adapter itself would have refused. Accepted query and intent buffers
 then move directly into the durable report, and candidate storage reserves no
-more than the 25-source review ceiling. ASCII-only run ids, scraper names,
-collector ids, and public URLs use their byte or character ceilings as scan
-limits rather than walking an arbitrarily long rejected value more than
+more than the 25-source review ceiling. Canonical query and intent replay is
+checked in place; malformed legacy text still takes the normalizing path so its
+established field-specific diagnostic stays intact. ASCII-only run ids, scraper
+names, collector ids, and public URLs use their byte or character ceilings as
+scan limits rather than walking an arbitrarily long rejected value more than
 necessary. Closed location aliases are compared in place instead of allocating
 a normalized copy proportional to rejected input.
 

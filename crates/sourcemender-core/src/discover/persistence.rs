@@ -156,6 +156,13 @@ where
     use serde::de::Error as _;
 
     let value = String::deserialize(deserializer)?;
+    if is_canonical_single_line(&value, MAX_DESCRIPTION_CHARS) && !value.starts_with('-') {
+        return Ok(value);
+    }
+
+    // Keep the established field-specific diagnostics for malformed legacy
+    // text. Only the overwhelmingly common canonical replay skips allocating
+    // a normalized duplicate.
     let admitted =
         BoundedPrompt::new(&value, field, MAX_DESCRIPTION_CHARS).map_err(D::Error::custom)?;
     if admitted.as_str() != value {
