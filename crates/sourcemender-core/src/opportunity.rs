@@ -674,16 +674,29 @@ mod tests {
         );
         assert!(serde_json::from_value::<ResearchDocument>(excess_evidence).is_err());
 
-        let mut excess = baseline;
-        let record = excess["records"][0].clone();
-
-        let mut duplicate = excess.clone();
+        let record = baseline["records"][0].clone();
+        let mut duplicate = baseline.clone();
         duplicate["records"] = serde_json::json!([record.clone(), record.clone()]);
         assert!(serde_json::from_value::<ResearchDocument>(duplicate).is_err());
 
+        let unique_record = |index: usize| {
+            let mut unique = record.clone();
+            unique["title"] = serde_json::json!(format!("Opportunity {index}"));
+            unique["event_url"] = serde_json::json!(format!("https://example.com/events/{index}"));
+            unique
+        };
+        let mut at_limit = baseline.clone();
+        at_limit["records"] = serde_json::Value::Array(
+            (0..crate::contract::MAX_CONTRACT_RECORDS)
+                .map(&unique_record)
+                .collect(),
+        );
+        assert!(serde_json::from_value::<ResearchDocument>(at_limit).is_ok());
+
+        let mut excess = baseline;
         excess["records"] = serde_json::Value::Array(
             (0..=crate::contract::MAX_CONTRACT_RECORDS)
-                .map(|_| record.clone())
+                .map(unique_record)
                 .collect(),
         );
         assert!(serde_json::from_value::<ResearchDocument>(excess).is_err());
