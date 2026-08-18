@@ -135,14 +135,10 @@ impl Visitor<'_> for CalendarDateVisitor {
 /// Parse an RFC 3339 UTC timestamp the way `sourcemender-core` expects.
 pub(crate) fn parse_timestamp(value: &str) -> Option<UtcTimestamp> {
     let trimmed = value.trim();
-    if let Ok(parsed) = UtcTimestamp::parse(trimmed) {
-        return Some(parsed);
-    }
-    // `UtcTimestamp::parse` accepts only a UTC spelling, but a collector may
-    // legitimately report a local offset such as `-04:00`. RFC 3339 with any
-    // offset still names one real instant, so convert it to the typed UTC value
-    // rather than rejecting a timestamp that is not ambiguous — persisted
-    // output stays canonical either way.
+    // A collector may legitimately report either UTC or a local offset such as
+    // `-04:00`. Parse the RFC 3339 spelling once, then normalize the named
+    // instant into the foundation's UTC-only type. Trying the UTC parser first
+    // would parse local-offset input twice and allocate its discarded error.
     let parsed = OffsetDateTime::parse(trimmed, &Rfc3339).ok()?;
     let utc = parsed.to_offset(time::UtcOffset::UTC);
     UtcTimestamp::try_from(utc).ok()
