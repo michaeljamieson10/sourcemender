@@ -4,7 +4,6 @@
 //! still treated as hostile: paths and labels are bounded before retention,
 //! and one physical artifact can appear only once.
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{self, Write};
 
@@ -205,14 +204,16 @@ where
 
             let capacity = sequence.size_hint().unwrap_or(0).min(MAX_RECEIPT_ARTIFACTS);
             let mut artifacts = Vec::with_capacity(capacity);
-            let mut paths = BTreeSet::new();
             while let Some(artifact) = sequence.next_element::<ArtifactRef>()? {
                 if artifacts.len() == MAX_RECEIPT_ARTIFACTS {
                     return Err(A::Error::custom(format_args!(
                         "receipt exceeds its {MAX_RECEIPT_ARTIFACTS}-artifact limit"
                     )));
                 }
-                if !paths.insert(artifact.path.clone()) {
+                if artifacts
+                    .iter()
+                    .any(|prior: &ArtifactRef| prior.path == artifact.path)
+                {
                     return Err(A::Error::custom(
                         "receipt repeats a project-relative artifact path",
                     ));

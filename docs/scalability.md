@@ -100,7 +100,8 @@ once. The run-id constructor follows the same single-allocation path.
 Durable run identities likewise reuse their JSON-owned allocation after their
 path-safe alphabet and length have been checked. Project-relative paths consume
 owned constructor and JSON buffers in the same way, so artifact replay does not
-copy already admitted text.
+copy already admitted text. Within the 64-artifact ceiling, uniqueness compares
+those retained paths in place rather than cloning each one into a second tree.
 Canonical document fields and persisted analysis prose are checked in place;
 replay no longer allocates a normalized duplicate of every title, organizer,
 summary, location, prize description, rationale, briefing, and narration only
