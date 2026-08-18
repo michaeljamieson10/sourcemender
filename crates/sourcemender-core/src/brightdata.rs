@@ -21,6 +21,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::opportunity::SourceUrl;
 
+mod redaction;
+
+pub(crate) use redaction::SECRET_TOKEN_PREFIXES;
+pub use redaction::{Redactor, REDACTION_PLACEHOLDER};
+
 /// The npm package that provides the official CLI.
 pub const CLI_PACKAGE: &str = "@brightdata/cli";
 /// The executable name the package installs.
@@ -509,120 +514,6 @@ pub const fn environment_allowlist() -> &'static [&'static str] {
         "LANG",
         "LC_ALL",
     ]
-}
-
-/// Removes credential-shaped text from anything that will be persisted or shown.
-///
-/// Two layers: exact known secret values (the API key, if we were given one),
-/// and generic prefixed-token shapes for anything we were not told about.
-#[derive(Clone, Debug, Default)]
-pub struct Redactor {
-    secrets: Vec<String>,
-}
-
-/// The replacement written in place of any redacted value.
-pub const REDACTION_PLACEHOLDER: &str = "[redacted]";
-
-impl Redactor {
-    /// Build a redactor from the process environment.
-    #[must_use]
-    pub fn from_env() -> Self {
-        let mut redactor = Self::default();
-        if let Ok(key) = std::env::var(API_KEY_ENV) {
-            redactor.add_secret(&key);
-        }
-        redactor
-    }
-
-    /// Register an exact value that must never appear in output.
-    ///
-    /// Very short values are ignored: redacting a two-character "secret" would
-    /// shred unrelated text without protecting anything.
-    pub fn add_secret(&mut self, value: &str) {
-        let trimmed = value.trim();
-        if trimmed.chars().count() >= 8 {
-            self.secrets.push(trimmed.to_owned());
-        }
-    }
-
-    #[must_use]
-    pub fn redact(&self, text: &str) -> String {
-        let mut output = text.to_owned();
-        for secret in &self.secrets {
-            if output.contains(secret.as_str()) {
-                output = output.replace(secret.as_str(), REDACTION_PLACEHOLDER);
-            }
-        }
-        redact_generic_secrets(&output)
-    }
-
-    #[must_use]
-    pub fn redact_bytes(&self, bytes: &[u8]) -> String {
-        self.redact(&String::from_utf8_lossy(bytes))
-    }
-}
-
-/// Credential shapes recognised without being told the value.
-///
-/// One list, three consumers: the redactor below, the payload leak scan in
-/// `validate`, and the receipt privacy gate in `receipt`. They used to keep
-/// three divergent copies, and the gate that refuses to emit a leaking receipt
-/// had the shortest one — so the last line of defence recognised the fewest
-/// shapes.
-pub const SECRET_TOKEN_PREFIXES: [&str; 8] = [
-    "sk-",
-    "ghp_",
-    "gho_",
-    "github_pat_",
-    "xoxb-",
-    "xoxp-",
-    "AKIA",
-    "-----BEGIN",
-];
-
-/// Mask prefixed tokens and `Bearer` headers wherever they appear.
-fn redact_generic_secrets(text: &str) -> String {
-    let mut output = String::with_capacity(text.len());
-    let mut rest = text;
-    'outer: while !rest.is_empty() {
-        for prefix in SECRET_TOKEN_PREFIXES {
-            if rest.starts_with(prefix) {
-                let token_len = prefix.len()
-                    + rest[prefix.len()..]
-                        .chars()
-                        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
-                        .map(char::len_utf8)
-                        .sum::<usize>();
-                // A bare prefix with nothing after it is not a token.
-                if token_len > prefix.len() + 8 {
-                    output.push_str(REDACTION_PLACEHOLDER);
-                    rest = &rest[token_len..];
-                    continue 'outer;
-                }
-            }
-        }
-        if let Some(after) = rest.strip_prefix("Bearer ") {
-            // Bounded by the token's own alphabet rather than by whitespace: a
-            // header quoted inside JSON is followed by `"` and `}`, and eating
-            // those would leave unparseable evidence behind. The dot is here
-            // because a JWT carries two.
-            let token_len = after
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
-                .map(char::len_utf8)
-                .sum::<usize>();
-            if token_len >= 8 {
-                output.push_str("Bearer ");
-                output.push_str(REDACTION_PLACEHOLDER);
-                rest = &after[token_len..];
-                continue;
-            }
-        }
-        let step = rest.chars().next().map_or(1, char::len_utf8);
-        output.push_str(&rest[..step]);
-        rest = &rest[step..];
-    }
-    output
 }
 
 /// The lifecycle state Bright Data reports for a heal job.
