@@ -50,12 +50,18 @@ impl SourceUrl {
     /// [`UrlProblem::TooLong`] when the bounded URL length is exceeded.
     pub fn parse(value: &str) -> Result<Self, UrlProblem> {
         let trimmed = value.trim();
-        if trimmed.chars().count() > MAX_URL_CHARS {
+        let mut character_count = 0_usize;
+        let mut contains_forbidden_character = false;
+        for character in trimmed.chars() {
+            character_count += 1;
+            contains_forbidden_character |= character.is_control()
+                || character.is_whitespace()
+                || matches!(character, '\\' | '"' | '\'' | '<' | '>');
+        }
+        if character_count > MAX_URL_CHARS {
             return Err(UrlProblem::TooLong);
         }
-        if trimmed.chars().any(|c| {
-            c.is_control() || c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>')
-        }) {
+        if contains_forbidden_character {
             return Err(UrlProblem::Malformed);
         }
         let Some((scheme, rest)) = trimmed.split_once("://") else {

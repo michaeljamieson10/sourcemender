@@ -397,6 +397,13 @@ mod tests {
     fn overlong_urls_are_bounded() {
         let long = format!("https://example.com/{}", "a".repeat(MAX_URL_CHARS));
         assert_eq!(SourceUrl::parse(&long).unwrap_err(), UrlProblem::TooLong);
+
+        let long_and_malformed =
+            format!("https://example.com/a path/{}", "a".repeat(MAX_URL_CHARS));
+        assert_eq!(
+            SourceUrl::parse(&long_and_malformed).unwrap_err(),
+            UrlProblem::TooLong
+        );
     }
 
     #[test]
