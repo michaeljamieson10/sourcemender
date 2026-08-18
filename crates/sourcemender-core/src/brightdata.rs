@@ -15,14 +15,17 @@
 //! transport (process group, finite deadline, output ceiling, no inherited
 //! stdin).
 
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
 use crate::opportunity::SourceUrl;
+#[cfg(test)]
+use std::time::Duration;
 
+mod operation;
 mod redaction;
 
+pub use operation::{ApprovalDecision, ScraperOperation, TimeoutClass};
 pub(crate) use redaction::SECRET_TOKEN_PREFIXES;
 pub use redaction::{Redactor, REDACTION_PLACEHOLDER};
 
@@ -194,222 +197,6 @@ impl ScraperName {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ApprovalDecision {
-    Approve,
-    Reject,
-}
-
-/// How long an operation may run before the process group is terminated.
-///
-/// These come from the CLI's documented behaviour: `create` and `heal` are
-/// multi-minute AI jobs, `run --sync` is capped server-side at 25-50s, and
-/// `--version` is immediate. The Rust deadline sits above the CLI's own polling
-/// timeout so the CLI gets the chance to exit cleanly first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TimeoutClass {
-    Immediate,
-    Collection,
-    AiJob,
-}
-
-impl TimeoutClass {
-    #[must_use]
-    pub const fn duration(self) -> Duration {
-        match self {
-            Self::Immediate => Duration::from_secs(60),
-            Self::Collection => Duration::from_secs(15 * 60),
-            Self::AiJob => Duration::from_secs(30 * 60),
-        }
-    }
-
-    /// The `--timeout` value handed to the Bright Data CLI itself, in seconds.
-    ///
-    /// Deliberately shorter than [`Self::duration`] so the CLI reports a clean
-    /// polling timeout before Rust reaches for SIGTERM.
-    #[must_use]
-    pub const fn cli_seconds(self) -> Option<u64> {
-        match self {
-            Self::Immediate => None,
-            Self::Collection => Some(10 * 60),
-            Self::AiJob => Some(20 * 60),
-        }
-    }
-}
-
-/// Every Bright Data operation SourceMender is allowed to perform.
-///
-/// This enum *is* the allowlist. There is deliberately no variant carrying
-/// arbitrary arguments, and no public constructor that takes a raw subcommand,
-/// so there is no generic "run any Bright Data command" escape hatch to audit.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ScraperOperation {
-    /// Report the CLI version. Used by `signal doctor`; touches no account data.
-    Version,
-    /// Build a new collector from a natural-language description.
-    Create {
-        url: SourceUrl,
-        description: BoundedPrompt,
-        name: ScraperName,
-    },
-    /// Run an existing collector against a URL.
-    Run {
-        collector_id: CollectorId,
-        url: SourceUrl,
-        /// Use the synchronous endpoint (server-capped at 25-50s).
-        sync: bool,
-    },
-    /// Ask Scraper Studio's AI to repair the collector in place.
-    Heal {
-        collector_id: CollectorId,
-        prompt: BoundedPrompt,
-        /// Woven into the CLI's next-step hint. Not sent to the heal call.
-        verify_url: SourceUrl,
-    },
-    /// Commit or discard a heal that is awaiting approval.
-    Approve {
-        collector_id: CollectorId,
-        decision: ApprovalDecision,
-        verify_url: SourceUrl,
-    },
-    /// Rank public pages by AI-evaluated intent, to find sources worth
-    /// building a collector against. A read: it creates nothing and bills no
-    /// collector run.
-    Discover {
-        query: BoundedPrompt,
-        intent: BoundedPrompt,
-        limit: u32,
-    },
-}
-
-impl ScraperOperation {
-    /// A stable label for receipts and progress output.
-    #[must_use]
-    pub const fn label(&self) -> &'static str {
-        match self {
-            Self::Version => "version",
-            Self::Create { .. } => "scraper.create",
-            Self::Run { .. } => "scraper.run",
-            Self::Heal { .. } => "scraper.heal",
-            Self::Approve { .. } => "scraper.approve",
-            Self::Discover { .. } => "discover",
-        }
-    }
-
-    #[must_use]
-    pub const fn timeout_class(&self) -> TimeoutClass {
-        match self {
-            Self::Version => TimeoutClass::Immediate,
-            Self::Run { .. } | Self::Discover { .. } => TimeoutClass::Collection,
-            Self::Create { .. } | Self::Heal { .. } | Self::Approve { .. } => TimeoutClass::AiJob,
-        }
-    }
-
-    /// Whether this operation changes state Bright Data will bill or keep.
-    #[must_use]
-    pub const fn mutates_remote_state(&self) -> bool {
-        matches!(
-            self,
-            Self::Create { .. } | Self::Heal { .. } | Self::Approve { .. }
-        )
-    }
-
-    /// The exact arguments to hand the Bright Data executable.
-    ///
-    /// Every element is a separate argv entry. Nothing is ever concatenated
-    /// into a command string, so quoting and shell metacharacters are not part
-    /// of the threat model.
-    #[must_use]
-    pub fn argv(&self) -> Vec<String> {
-        let mut args: Vec<String> = Vec::new();
-        match self {
-            Self::Version => {
-                args.push("--version".to_owned());
-                return args;
-            }
-            Self::Create {
-                url,
-                description,
-                name,
-            } => {
-                args.extend(["scraper".to_owned(), "create".to_owned()]);
-                args.push(url.as_str().to_owned());
-                args.push(description.as_str().to_owned());
-                args.extend(["--name".to_owned(), name.as_str().to_owned()]);
-            }
-            Self::Run {
-                collector_id,
-                url,
-                sync,
-            } => {
-                args.extend(["scraper".to_owned(), "run".to_owned()]);
-                args.push(collector_id.as_str().to_owned());
-                args.push(url.as_str().to_owned());
-                if *sync {
-                    args.push("--sync".to_owned());
-                }
-            }
-            Self::Heal {
-                collector_id,
-                prompt,
-                verify_url,
-            } => {
-                args.extend(["scraper".to_owned(), "heal".to_owned()]);
-                args.push(collector_id.as_str().to_owned());
-                args.push(prompt.as_str().to_owned());
-                args.extend(["--url".to_owned(), verify_url.as_str().to_owned()]);
-                // `--auto-approve` is deliberately never emitted here. The
-                // approval boundary is SourceMender's, and bypassing Bright Data's
-                // own `awaiting_approval` state would erase the reviewable step
-                // that makes the repair trustworthy.
-            }
-            Self::Discover {
-                query,
-                intent,
-                limit,
-            } => {
-                args.push("discover".to_owned());
-                args.push(query.as_str().to_owned());
-                args.extend(["--intent".to_owned(), intent.as_str().to_owned()]);
-                args.extend(["--num-results".to_owned(), limit.to_string()]);
-            }
-            Self::Approve {
-                collector_id,
-                decision,
-                verify_url,
-            } => {
-                args.extend(["scraper".to_owned(), "approve".to_owned()]);
-                args.push(collector_id.as_str().to_owned());
-                if matches!(decision, ApprovalDecision::Reject) {
-                    args.push("--reject".to_owned());
-                } else {
-                    // Approval alone completes Bright Data's heal *job*; it does
-                    // not write the repaired template back to the collector, so
-                    // without this every later `scraper run` — published or
-                    // `dev` — returns the pre-heal extraction. Observed live on
-                    // v0.3.4: `status: "done"`, `completed_steps` ending in
-                    // `user_approval`, and a byte-identical re-collection.
-                    //
-                    // This does not weaken the approval boundary. It saves only
-                    // what an explicit `signal approve` already authorized;
-                    // `--auto-approve`, which would skip the review, is still
-                    // never emitted anywhere in this module.
-                    args.push("--auto-save".to_owned());
-                }
-                args.extend(["--url".to_owned(), verify_url.as_str().to_owned()]);
-            }
-        }
-        if let Some(seconds) = self.timeout_class().cli_seconds() {
-            args.extend(["--timeout".to_owned(), seconds.to_string()]);
-        }
-        // Machine-readable output is mandatory: Rust parses this, a human does
-        // not read it.
-        args.push("--json".to_owned());
-        args
     }
 }
 
