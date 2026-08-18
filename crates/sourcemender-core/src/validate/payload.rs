@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use sourcemender_foundation::contains_private_path;
 
 use super::{has_issue_capacity, json_kind, MAX_PAYLOAD_BYTES};
-use crate::contract::FieldName;
+use crate::contract::{FieldName, MAX_CONTRACT_RECORDS};
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::text::char_prefix;
 
@@ -128,7 +128,12 @@ fn records_from_array(
         return None;
     }
 
-    let mut records = Vec::with_capacity(items.len());
+    // The parsed input already owns every item. Reserving another pointer slot
+    // for an attacker-sized root array would amplify peak memory before the
+    // contract can reject its count. Start at the compiled contract ceiling;
+    // nested envelopes can still grow the vector so record counts and
+    // diagnostics remain historically exact.
+    let mut records = Vec::with_capacity(items.len().min(MAX_CONTRACT_RECORDS));
     for (index, item) in items.into_iter().enumerate() {
         match item {
             Value::Object(map) => append_object_records(map, issues, &mut records),

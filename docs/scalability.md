@@ -124,6 +124,10 @@ also moves its already-parsed `records` subtree into admission. It retains one
 temporary serialized view only to preserve the established byte count and
 fingerprint; the complete original envelope is privacy-scanned before the move,
 and no second JSON tree is parsed.
+The normalized record view initially reserves no more than the compiled
+500-record contract ceiling, even when an oversized root array is already in
+memory. It may still grow to preserve exact record counts and diagnostics, but
+does not amplify hostile input with an eager second attacker-sized allocation.
 Typed survivors retain their original payload indices while duplicate checks
 run, and their storage reserves only the number of records this contract will
 examine. They are projected into a downstream document only after the complete
