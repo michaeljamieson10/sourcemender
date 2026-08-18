@@ -12,6 +12,34 @@ fn unknown_contract_ids_fail_closed() {
 }
 
 #[test]
+fn the_catalog_has_one_unique_row_per_stable_profile() {
+    let contracts = ExtractionContract::catalog();
+    assert_eq!(
+        contracts,
+        [
+            ExtractionContract::baseline(),
+            ExtractionContract::hardware_grade(),
+        ]
+    );
+    assert_eq!(
+        contracts
+            .iter()
+            .map(|contract| contract.contract_id.as_str())
+            .collect::<Vec<_>>(),
+        [BASELINE_SPEC.contract_id, HARDWARE_GRADE_SPEC.contract_id]
+    );
+    for (index, contract) in contracts.iter().enumerate() {
+        assert!(
+            contracts[..index]
+                .iter()
+                .all(|earlier| earlier.contract_id != contract.contract_id),
+            "duplicate contract id: {}",
+            contract.contract_id
+        );
+    }
+}
+
+#[test]
 fn persisted_contracts_use_the_shared_bounded_identity_rule() {
     let baseline = serde_json::to_value(ExtractionContract::baseline()).unwrap();
 

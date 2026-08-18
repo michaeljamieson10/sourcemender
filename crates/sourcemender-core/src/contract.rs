@@ -16,8 +16,55 @@ pub(crate) use persistence::{deserialize_contract_id, deserialize_field_names};
 
 const MIN_CONTRACT_RECORDS: usize = 1;
 pub(crate) const MAX_CONTRACT_RECORDS: usize = 500;
-const BASELINE_CONTRACT_ID: &str = "opportunity-baseline";
-const HARDWARE_GRADE_CONTRACT_ID: &str = "opportunity-hardware-grade";
+
+/// One authoritative row for each extraction profile shipped by this build.
+struct ContractSpec {
+    contract_id: &'static str,
+    label: &'static str,
+    required_fields: &'static [FieldName],
+    min_records: usize,
+    max_records: usize,
+    max_extraction_age_seconds: Option<u64>,
+    allow_unknown_fields: bool,
+}
+
+const BASELINE_SPEC: ContractSpec = ContractSpec {
+    contract_id: "opportunity-baseline",
+    label: "Baseline — identity and provenance",
+    required_fields: &[
+        FieldName::Title,
+        FieldName::Organizer,
+        FieldName::EventUrl,
+        FieldName::SourceUrl,
+        FieldName::ExtractedAt,
+    ],
+    min_records: MIN_CONTRACT_RECORDS,
+    max_records: MAX_CONTRACT_RECORDS,
+    max_extraction_age_seconds: None,
+    allow_unknown_fields: true,
+};
+
+const HARDWARE_GRADE_SPEC: ContractSpec = ContractSpec {
+    contract_id: "opportunity-hardware-grade",
+    label: "Hardware grade — prize, deadline, and source evidence required",
+    required_fields: &[
+        FieldName::Title,
+        FieldName::Organizer,
+        FieldName::EventUrl,
+        FieldName::SourceUrl,
+        FieldName::ExtractedAt,
+        FieldName::PrizeType,
+        FieldName::HardwarePrize,
+        FieldName::SubmissionDeadline,
+        FieldName::SourceEvidence,
+    ],
+    min_records: MIN_CONTRACT_RECORDS,
+    max_records: MAX_CONTRACT_RECORDS,
+    max_extraction_age_seconds: Some(30 * 24 * 60 * 60),
+    allow_unknown_fields: true,
+};
+
+const CONTRACT_SPECS: [&ContractSpec; 2] = [&BASELINE_SPEC, &HARDWARE_GRADE_SPEC];
 
 /// What a collector must deliver for a run to be accepted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -48,21 +95,7 @@ impl ExtractionContract {
     /// *where* it came from.
     #[must_use]
     pub fn baseline() -> Self {
-        Self {
-            contract_id: BASELINE_CONTRACT_ID.to_owned(),
-            label: "Baseline — identity and provenance".to_owned(),
-            required_fields: vec![
-                FieldName::Title,
-                FieldName::Organizer,
-                FieldName::EventUrl,
-                FieldName::SourceUrl,
-                FieldName::ExtractedAt,
-            ],
-            min_records: MIN_CONTRACT_RECORDS,
-            max_records: MAX_CONTRACT_RECORDS,
-            max_extraction_age_seconds: None,
-            allow_unknown_fields: true,
-        }
+        Self::from_spec(&BASELINE_SPEC)
     }
 
     /// The contract the product actually needs to publish a briefing.
@@ -73,41 +106,27 @@ impl ExtractionContract {
     /// heal.
     #[must_use]
     pub fn hardware_grade() -> Self {
-        Self {
-            contract_id: HARDWARE_GRADE_CONTRACT_ID.to_owned(),
-            label: "Hardware grade — prize, deadline, and source evidence required".to_owned(),
-            required_fields: vec![
-                FieldName::Title,
-                FieldName::Organizer,
-                FieldName::EventUrl,
-                FieldName::SourceUrl,
-                FieldName::ExtractedAt,
-                FieldName::PrizeType,
-                FieldName::HardwarePrize,
-                FieldName::SubmissionDeadline,
-                FieldName::SourceEvidence,
-            ],
-            min_records: MIN_CONTRACT_RECORDS,
-            max_records: MAX_CONTRACT_RECORDS,
-            max_extraction_age_seconds: Some(30 * 24 * 60 * 60),
-            allow_unknown_fields: true,
-        }
+        Self::from_spec(&HARDWARE_GRADE_SPEC)
     }
 
     /// Look up a contract by id. Unknown ids fail closed.
     #[must_use]
     pub fn by_id(contract_id: &str) -> Option<Self> {
-        match contract_id {
-            BASELINE_CONTRACT_ID => Some(Self::baseline()),
-            HARDWARE_GRADE_CONTRACT_ID => Some(Self::hardware_grade()),
-            _ => None,
-        }
+        CONTRACT_SPECS
+            .iter()
+            .copied()
+            .find(|spec| spec.contract_id == contract_id)
+            .map(Self::from_spec)
     }
 
     /// Every contract profile shipped by this build.
     #[must_use]
     pub fn catalog() -> Vec<Self> {
-        vec![Self::baseline(), Self::hardware_grade()]
+        CONTRACT_SPECS
+            .iter()
+            .copied()
+            .map(Self::from_spec)
+            .collect()
     }
 
     /// Whether this contract requires the named field.
@@ -153,6 +172,19 @@ impl ExtractionContract {
             .copied()
             .filter(|field| !previous.requires(*field))
             .collect()
+    }
+
+    /// Materialize the owned wire shape from one static profile row.
+    fn from_spec(spec: &ContractSpec) -> Self {
+        Self {
+            contract_id: spec.contract_id.to_owned(),
+            label: spec.label.to_owned(),
+            required_fields: spec.required_fields.to_vec(),
+            min_records: spec.min_records,
+            max_records: spec.max_records,
+            max_extraction_age_seconds: spec.max_extraction_age_seconds,
+            allow_unknown_fields: spec.allow_unknown_fields,
+        }
     }
 }
 

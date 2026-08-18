@@ -125,8 +125,9 @@ These are build failures, not reviewer conventions.
 The boundaries are deliberately narrow so growth does not require rewriting
 the trust model:
 
-- A new extraction profile extends `ExtractionContract`; every payload still
-  enters through the same validator.
+- A new extraction profile adds one `ContractSpec` registry row; lookup,
+  catalog order, owned wire materialization, and collector-brief generation
+  then share that row, while every payload still enters the same validator.
 - A new Bright Data action adds a `ScraperOperation` variant, forcing an
   explicit timeout class, mutation policy, argv shape, and security tests.
 - A new persisted proof adds a stable `CheckId` and one focused verifier; the
