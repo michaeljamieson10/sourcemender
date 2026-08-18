@@ -155,4 +155,35 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn issue_descriptions_name_every_available_context_shape() {
+        let code = IssueCode::ResearchFieldMissing;
+        let payload = ValidationIssue::new(code, "detail is not shown here");
+        let record = ValidationIssue::record(code, 7, "detail is not shown here");
+        let field = ValidationIssue {
+            code,
+            record_index: None,
+            field: Some("title".to_owned()),
+            detail: "detail is not shown here".to_owned(),
+        };
+        let record_field = ValidationIssue::field(code, 7, "title", "detail is not shown here");
+
+        assert_eq!(
+            payload.describe(),
+            "RESEARCH_FIELD_MISSING: a required field is missing"
+        );
+        assert_eq!(
+            record.describe(),
+            "RESEARCH_FIELD_MISSING: a required field is missing (record 7)"
+        );
+        assert_eq!(
+            field.describe(),
+            "RESEARCH_FIELD_MISSING: a required field is missing (field `title`)"
+        );
+        assert_eq!(
+            record_field.describe(),
+            "RESEARCH_FIELD_MISSING: a required field is missing (record 7, field `title`)"
+        );
+    }
 }
