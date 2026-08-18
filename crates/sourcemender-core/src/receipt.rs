@@ -334,9 +334,10 @@ impl RunReceipt {
     ///
     /// # Errors
     ///
-    /// Returns [`ReceiptError::Encoding`] if JSON encoding fails, or a privacy
-    /// error if the encoded receipt contains a secret-shaped token or private
-    /// filesystem path.
+    /// Returns [`ReceiptError::Encoding`] if JSON encoding fails,
+    /// [`ReceiptError::InvalidShape`] when the in-memory claims exceed their
+    /// bounds or would be refused on replay, or a privacy error if the encoded
+    /// receipt contains a secret-shaped token or private filesystem path.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
         let bytes = persistence::encode_pretty(self)?;
         serde_json::from_slice::<Self>(&bytes)
