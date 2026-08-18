@@ -1,5 +1,30 @@
 //! Shared deterministic text normalization.
 
+use serde::Deserialize;
+
+/// Maximum persisted schema-version label retained by any core envelope.
+pub(crate) const MAX_SCHEMA_VERSION_CHARS: usize = 128;
+
+/// Deserialize one bounded schema label without deciding whether it is current.
+///
+/// Format owners still compare the admitted value with their supported schema.
+/// Keeping those decisions separate lets a proof report describe a bounded
+/// future version while preventing any envelope from retaining hostile text.
+pub(crate) fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let schema = String::deserialize(deserializer)?;
+    if !is_canonical_single_line(&schema, MAX_SCHEMA_VERSION_CHARS) {
+        return Err(D::Error::custom(format_args!(
+            "schema version must be one nonempty printable line of at most {MAX_SCHEMA_VERSION_CHARS} characters"
+        )));
+    }
+    Ok(schema)
+}
+
 /// Collapse Unicode whitespace runs to one ASCII space and trim both ends.
 ///
 /// This is equivalent to `split_whitespace().collect::<Vec<_>>().join(" ")`

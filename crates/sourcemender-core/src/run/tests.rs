@@ -884,11 +884,11 @@ fn resume_rejects_independently_edited_journal_fields() {
 
     let mut oversized_schema = baseline.clone();
     oversized_schema["schema_version"] = serde_json::json!("x".repeat(129));
-    cases.push((oversized_schema, "journal schema"));
+    cases.push((oversized_schema, "schema version"));
 
     let mut unsafe_schema = baseline.clone();
     unsafe_schema["schema_version"] = serde_json::json!("run\u{1b}[2J.v1");
-    cases.push((unsafe_schema, "journal schema"));
+    cases.push((unsafe_schema, "schema version"));
 
     let mut over_budget = baseline.clone();
     over_budget["max_heal_rounds"] = serde_json::json!(0);

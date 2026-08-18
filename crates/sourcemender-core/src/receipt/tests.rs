@@ -466,7 +466,7 @@ fn persisted_receipt_metadata_is_bounded_and_canonical() {
     let cases = [
         (
             "schema_version",
-            json!("x".repeat(persistence::MAX_RECEIPT_SCHEMA_CHARS + 1)),
+            json!("x".repeat(crate::text::MAX_SCHEMA_VERSION_CHARS + 1)),
         ),
         (
             "source_commit",

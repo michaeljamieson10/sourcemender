@@ -373,6 +373,15 @@ fn persisted_documents_bound_their_versioned_record_envelope() {
     future_schema["schema_version"] = serde_json::json!("sourcemender.research-opportunity.v2");
     assert!(serde_json::from_value::<ResearchDocument>(future_schema).is_err());
 
+    for unsafe_schema in [
+        "x".repeat(crate::text::MAX_SCHEMA_VERSION_CHARS + 1),
+        "document\u{1b}[2J.v1".to_owned(),
+    ] {
+        let mut unsafe_document = baseline.clone();
+        unsafe_document["schema_version"] = serde_json::json!(unsafe_schema);
+        assert!(serde_json::from_value::<ResearchDocument>(unsafe_document).is_err());
+    }
+
     let mut long_title = baseline.clone();
     long_title["records"][0]["title"] = serde_json::json!("x".repeat(MAX_TITLE_CHARS + 1));
     assert!(serde_json::from_value::<ResearchDocument>(long_title).is_err());

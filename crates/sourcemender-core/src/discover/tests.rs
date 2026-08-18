@@ -66,6 +66,15 @@ fn persisted_reports_reapply_source_and_request_bounds() {
     future_schema["schema_version"] = json!("sourcemender.research-discovery.v2");
     assert!(serde_json::from_value::<DiscoveryReport>(future_schema).is_err());
 
+    for unsafe_schema in [
+        "x".repeat(crate::text::MAX_SCHEMA_VERSION_CHARS + 1),
+        "discovery\u{1b}[2J.v1".to_owned(),
+    ] {
+        let mut unsafe_report = baseline.clone();
+        unsafe_report["schema_version"] = json!(unsafe_schema);
+        assert!(serde_json::from_value::<DiscoveryReport>(unsafe_report).is_err());
+    }
+
     let mut oversized = baseline.clone();
     let source = baseline["sources"][0].clone();
     let mut sources = Vec::new();

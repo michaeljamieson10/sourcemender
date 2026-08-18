@@ -178,6 +178,7 @@ where
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct UncheckedResearchDocument {
+    #[serde(deserialize_with = "crate::text::deserialize_schema_version")]
     schema_version: String,
     #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     contract_id: String,

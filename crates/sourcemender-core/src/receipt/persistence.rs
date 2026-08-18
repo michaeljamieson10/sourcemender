@@ -17,7 +17,6 @@ use super::{ArtifactRef, ReceiptError, RunReceipt, MAX_RECEIPT_BYTES};
 
 /// Generous ceiling for the distinct products of one bounded run.
 pub(super) const MAX_RECEIPT_ARTIFACTS: usize = 64;
-pub(super) const MAX_RECEIPT_SCHEMA_CHARS: usize = 128;
 pub(super) const MAX_SOURCE_COMMIT_CHARS: usize = 64;
 pub(super) const MAX_CLI_VERSION_CHARS: usize = 128;
 pub(super) const MAX_SOURCE_ORIGIN_CHARS: usize = 2_048;
@@ -65,13 +64,6 @@ impl Write for BoundedReceiptWriter {
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
-}
-
-pub(super) fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    deserialize_receipt_line(deserializer, "schema_version", MAX_RECEIPT_SCHEMA_CHARS)
 }
 
 pub(super) fn deserialize_optional_source_commit<'de, D>(

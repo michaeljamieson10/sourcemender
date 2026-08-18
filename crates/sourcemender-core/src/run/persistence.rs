@@ -17,14 +17,11 @@ use super::{
     MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
 };
 
-/// Proof carriers may name a future schema, but never retain unbounded text.
-const MAX_JOURNAL_SCHEMA_CHARS: usize = 128;
-
 /// Raw serde shape kept private so resuming always crosses integrity checks.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct UncheckedRunJournal {
-    #[serde(deserialize_with = "deserialize_schema_version")]
+    #[serde(deserialize_with = "crate::text::deserialize_schema_version")]
     schema_version: String,
     run_id: RunId,
     #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
@@ -42,21 +39,6 @@ struct UncheckedRunJournal {
     events: Vec<RunEvent>,
     created_at: UtcTimestamp,
     updated_at: UtcTimestamp,
-}
-
-fn deserialize_schema_version<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use serde::de::Error as _;
-
-    let schema = String::deserialize(deserializer)?;
-    if !is_canonical_single_line(&schema, MAX_JOURNAL_SCHEMA_CHARS) {
-        return Err(D::Error::custom(
-            "journal schema must be one bounded printable line",
-        ));
-    }
-    Ok(schema)
 }
 
 impl<'de> Deserialize<'de> for RunJournal {

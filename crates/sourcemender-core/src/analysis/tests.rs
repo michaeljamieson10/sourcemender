@@ -186,6 +186,15 @@ fn persisted_analysis_has_closed_outer_and_ranked_shapes() {
     future_schema["schema_version"] = json!("sourcemender.research-analysis.v2");
     assert!(serde_json::from_value::<ResearchAnalysis>(future_schema).is_err());
 
+    for unsafe_schema in [
+        "x".repeat(crate::text::MAX_SCHEMA_VERSION_CHARS + 1),
+        "analysis\u{1b}[2J.v1".to_owned(),
+    ] {
+        let mut unsafe_analysis = serde_json::to_value(&analysis).unwrap();
+        unsafe_analysis["schema_version"] = json!(unsafe_schema);
+        assert!(serde_json::from_value::<ResearchAnalysis>(unsafe_analysis).is_err());
+    }
+
     let mut nested = serde_json::to_value(&analysis).unwrap();
     nested["ranked"][0]["unverified_extra"] = json!(true);
     assert!(serde_json::from_value::<ResearchAnalysis>(nested).is_err());

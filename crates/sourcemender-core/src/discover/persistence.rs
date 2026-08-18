@@ -17,6 +17,7 @@ use crate::text::is_canonical_single_line;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct UncheckedDiscoveryReport {
+    #[serde(deserialize_with = "crate::text::deserialize_schema_version")]
     schema_version: String,
     #[serde(deserialize_with = "deserialize_query")]
     query: String,

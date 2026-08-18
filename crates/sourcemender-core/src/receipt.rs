@@ -190,7 +190,7 @@ pub struct ArtifactRef {
 #[serde(deny_unknown_fields)]
 pub struct RunReceipt {
     /// Version of the persisted receipt shape.
-    #[serde(deserialize_with = "persistence::deserialize_schema_version")]
+    #[serde(deserialize_with = "crate::text::deserialize_schema_version")]
     pub schema_version: String,
     /// Path-safe identity of the run.
     pub run_id: RunId,

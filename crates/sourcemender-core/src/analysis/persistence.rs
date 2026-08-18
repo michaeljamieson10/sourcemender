@@ -15,6 +15,7 @@ use crate::text::{collapsed_char_count, is_canonical_single_line};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct UncheckedAnalysis {
+    #[serde(deserialize_with = "crate::text::deserialize_schema_version")]
     schema_version: String,
     #[serde(deserialize_with = "deserialize_model")]
     model: String,
