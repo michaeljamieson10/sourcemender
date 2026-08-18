@@ -114,7 +114,12 @@ mod tests {
     #[test]
     fn collector_ids_match_the_documented_shape() {
         assert!(CollectorId::parse("c_mp3tuab31lswoxvpws").is_ok());
-        assert!(CollectorId::parse("  c_mp3tuab31lswoxvpws  ").is_ok());
+        assert_eq!(
+            CollectorId::parse("  c_mp3tuab31lswoxvpws  ")
+                .unwrap()
+                .as_str(),
+            "c_mp3tuab31lswoxvpws"
+        );
         // Anything that could become another argument is refused.
         assert!(CollectorId::parse("c_abc; rm -rf /").is_err());
         assert!(CollectorId::parse("--reject").is_err());

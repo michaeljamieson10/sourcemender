@@ -93,7 +93,8 @@ already owned by the JSON reader instead of copying every event, source, and
 citation URL during typed admission.
 Canonical collector identities follow the same owned-buffer path when durable
 evidence is replayed; the whitespace-tolerant public constructor keeps its
-established normalization behavior.
+established normalization behavior while allocating the trimmed spelling only
+once. The run-id constructor follows the same single-allocation path.
 Durable run identities likewise reuse their JSON-owned allocation after their
 path-safe alphabet and length have been checked.
 Project-relative artifact paths consume their owned JSON or join buffer in the

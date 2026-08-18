@@ -69,7 +69,7 @@ impl CollectorId {
     /// Returns [`AdapterError::InvalidCollectorId`] unless `value` contains
     /// `c_` followed by 4–64 ASCII alphanumeric characters.
     pub fn parse(value: &str) -> Result<Self, AdapterError> {
-        Self::from_owned(value.to_owned())
+        Self::from_owned(value.trim().to_owned())
     }
 
     fn from_owned(value: String) -> Result<Self, AdapterError> {

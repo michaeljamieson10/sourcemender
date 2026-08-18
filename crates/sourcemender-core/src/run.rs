@@ -1247,6 +1247,10 @@ mod tests {
     #[test]
     fn run_ids_reject_path_shaped_text() {
         assert!(RunId::parse("run-20260817-0001").is_ok());
+        assert_eq!(
+            RunId::parse("  run-20260817-0001  ").unwrap().as_str(),
+            "run-20260817-0001"
+        );
         assert!(RunId::parse("../escape").is_err());
         assert!(RunId::parse("run/nested").is_err());
         assert!(RunId::parse("short").is_err());

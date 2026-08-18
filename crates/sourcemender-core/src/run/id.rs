@@ -19,7 +19,7 @@ impl RunId {
     /// Returns [`RunError::InvalidRunId`] when `value` is not 8–64 characters
     /// from the lowercase, digit, and dash allowlist.
     pub fn parse(value: &str) -> Result<Self, RunError> {
-        Self::from_owned(value.to_owned())
+        Self::from_owned(value.trim().to_owned())
     }
 
     fn from_owned(value: String) -> Result<Self, RunError> {
