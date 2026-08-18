@@ -1,7 +1,5 @@
 //! Human-readable rendering of the receipt's evidence sequence.
 
-use std::borrow::Cow;
-
 use crate::brightdata::ApprovalDecision;
 
 use super::RunReceipt;
@@ -45,17 +43,23 @@ fn add_initial_verdict(lines: &mut Vec<String>, receipt: &RunReceipt) {
         return;
     }
 
-    let reason = if initial.failing_fields.is_empty() {
-        Cow::Borrowed(
-            initial
-                .issue_codes
-                .first()
-                .map_or("unusable output", |code| code.summary()),
-        )
-    } else {
-        Cow::Owned(format!("missing {}", initial.failing_fields.join(", ")))
-    };
-    lines.push(format!("First run REJECTED: {reason}"));
+    if initial.failing_fields.is_empty() {
+        let reason = initial
+            .issue_codes
+            .first()
+            .map_or("unusable output", |code| code.summary());
+        lines.push(format!("First run REJECTED: {reason}"));
+        return;
+    }
+
+    let mut line = "First run REJECTED: missing ".to_owned();
+    for (index, field) in initial.failing_fields.iter().enumerate() {
+        if index != 0 {
+            line.push_str(", ");
+        }
+        line.push_str(field);
+    }
+    lines.push(line);
 }
 
 fn add_repair(lines: &mut Vec<String>, receipt: &RunReceipt) {
