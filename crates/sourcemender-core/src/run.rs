@@ -205,8 +205,10 @@ impl RunJournal {
     ///
     /// # Errors
     ///
-    /// Returns [`RunError::HealRoundsExhausted`] when no repair remains, or a
-    /// transition error if the journal cannot enter the requested state.
+    /// Returns [`RunError::HealRequestMismatch`] when the request names another
+    /// contract, source, collector, or run-time window,
+    /// [`RunError::HealRoundsExhausted`] when no repair remains, or a transition
+    /// error if the journal cannot enter the requested state.
     pub fn request_heal(
         &mut self,
         request: &HealRequest,
