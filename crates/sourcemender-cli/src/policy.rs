@@ -1,5 +1,7 @@
 use std::env;
 
+const REMOTE_EFFECTS_ENV: &str = "SOURCEMENDER_REMOTE_EFFECTS";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RemoteEffect {
     ExplicitRemoteRead,
@@ -15,18 +17,61 @@ pub struct ExternalCliError {
 
 /// Enforce the operator's process-wide remote-effects policy before a live call.
 pub fn enforce_remote_policy(effect: RemoteEffect) -> Result<(), ExternalCliError> {
-    let policy = env::var("SOURCEMENDER_REMOTE_EFFECTS").unwrap_or_else(|_| "allow".to_owned());
+    let policy = env::var(REMOTE_EFFECTS_ENV).unwrap_or_else(|_| "allow".to_owned());
+    evaluate_remote_policy(&policy, effect)
+}
+
+/// Interpret the already-read policy without coupling its decision to process state.
+fn evaluate_remote_policy(policy: &str, effect: RemoteEffect) -> Result<(), ExternalCliError> {
     match policy.trim() {
         "" | "allow" => Ok(()),
         "deny" => Err(ExternalCliError {
             code: "REMOTE_EFFECT_DENIED",
-            message: format!("command classified as {effect:?}; SOURCEMENDER_REMOTE_EFFECTS=deny"),
+            message: format!("command classified as {effect:?}; {REMOTE_EFFECTS_ENV}=deny"),
             exit_code: 3,
         }),
         other => Err(ExternalCliError {
             code: "REMOTE_EFFECT_POLICY",
-            message: format!("SOURCEMENDER_REMOTE_EFFECTS must be allow or deny, got {other:?}"),
+            message: format!("{REMOTE_EFFECTS_ENV} must be allow or deny, got {other:?}"),
             exit_code: 2,
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allow_and_blank_are_the_only_permissive_policy_spellings() {
+        for policy in ["allow", " allow ", "", "  \n"] {
+            assert!(evaluate_remote_policy(policy, RemoteEffect::ExplicitRemoteRead).is_ok());
+        }
+    }
+
+    #[test]
+    fn denial_names_the_effect_and_uses_the_policy_exit_code() {
+        let error =
+            evaluate_remote_policy(" deny ", RemoteEffect::ExplicitRemoteMutation).unwrap_err();
+
+        assert_eq!(error.code, "REMOTE_EFFECT_DENIED");
+        assert_eq!(
+            error.message,
+            "command classified as ExplicitRemoteMutation; SOURCEMENDER_REMOTE_EFFECTS=deny"
+        );
+        assert_eq!(error.exit_code, 3);
+    }
+
+    #[test]
+    fn unknown_policy_values_fail_closed_with_a_usage_error() {
+        let error =
+            evaluate_remote_policy(" freeze ", RemoteEffect::ExplicitRemoteRead).unwrap_err();
+
+        assert_eq!(error.code, "REMOTE_EFFECT_POLICY");
+        assert_eq!(
+            error.message,
+            "SOURCEMENDER_REMOTE_EFFECTS must be allow or deny, got \"freeze\""
+        );
+        assert_eq!(error.exit_code, 2);
     }
 }
