@@ -1,6 +1,7 @@
 //! Fingerprint and deterministic-validation replay for collector payloads.
 
-use sourcemender_foundation::Fingerprint;
+use serde::Serialize;
+use sourcemender_foundation::{Fingerprint, FingerprintWriter};
 
 use super::{missing_bytes, CheckId, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
 use crate::contract::ExtractionContract;
@@ -283,29 +284,53 @@ impl ReplayMismatch {
 /// into a verification mismatch.
 fn issue_identity(report: &ValidationReport) -> String {
     let count = report.issues.len();
-    serde_json::to_vec(&report.issues).map_or_else(
+    json_fingerprint(&report.issues).map_or_else(
         |_| format!("{count} issue(s), not serializable"),
-        |bytes| {
-            format!(
-                "{count} issue(s), sha256 {}",
-                Fingerprint::sha256(bytes).short(16)
-            )
-        },
+        |fingerprint| format!("{count} issue(s), sha256 {}", fingerprint.short(16)),
     )
 }
 
 /// Compact identity for the complete deterministic report.
 fn report_identity(report: &ValidationReport) -> String {
-    serde_json::to_vec(report).map_or_else(
+    json_fingerprint(report).map_or_else(
         |_| "not serializable".to_owned(),
-        |bytes| format!("sha256 {}", Fingerprint::sha256(bytes).short(16)),
+        |fingerprint| format!("sha256 {}", fingerprint.short(16)),
     )
 }
 
 /// Compact identity for the receipt-sized projection of a verdict.
 fn summary_identity(summary: &ValidationSummary) -> String {
-    serde_json::to_vec(summary).map_or_else(
+    json_fingerprint(summary).map_or_else(
         |_| "not serializable".to_owned(),
-        |bytes| format!("sha256 {}", Fingerprint::sha256(bytes).short(16)),
+        |fingerprint| format!("sha256 {}", fingerprint.short(16)),
     )
+}
+
+/// Hash the exact compact JSON protocol without retaining its serialized form.
+fn json_fingerprint<T: Serialize + ?Sized>(value: &T) -> Result<Fingerprint, serde_json::Error> {
+    let mut writer = FingerprintWriter::new();
+    serde_json::to_writer(&mut writer, value)?;
+    Ok(writer.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn streamed_verification_identities_preserve_the_json_byte_protocol() {
+        let value = json!({
+            "status": "failed",
+            "ordered_issues": ["missing_title", "stale_extraction"],
+            "record_count": 3
+        });
+        let encoded = serde_json::to_vec(&value).unwrap();
+
+        assert_eq!(
+            json_fingerprint(&value).unwrap(),
+            Fingerprint::sha256(encoded)
+        );
+    }
 }
