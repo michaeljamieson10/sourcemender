@@ -200,6 +200,17 @@ fn determinism_check(
             issue_identity(&replayed),
         );
     }
+    // The comparisons above make today's mismatches useful to an operator.
+    // This whole-report guard makes a field added tomorrow fail closed until
+    // its specific diagnostic is added here as well.
+    if replayed != recorded {
+        return VerificationCheck::failed(
+            id,
+            "re-validating the same bytes produced a different complete report",
+            report_identity(&recorded),
+            report_identity(&replayed),
+        );
+    }
     let recorded_codes = recorded.codes();
     VerificationCheck::passed(
         id,
@@ -231,5 +242,13 @@ fn issue_identity(report: &ValidationReport) -> String {
                 Fingerprint::sha256(bytes).short(16)
             )
         },
+    )
+}
+
+/// Compact identity for the complete deterministic report.
+fn report_identity(report: &ValidationReport) -> String {
+    serde_json::to_vec(report).map_or_else(
+        |_| "not serializable".to_owned(),
+        |bytes| format!("sha256 {}", Fingerprint::sha256(bytes).short(16)),
     )
 }
