@@ -11,6 +11,7 @@
     )
 )]
 #![deny(missing_docs)]
+#![deny(clippy::missing_errors_doc)]
 #![deny(unreachable_pub)]
 //!
 //! This crate is deliberately pure: no subprocess, no network, no ambient

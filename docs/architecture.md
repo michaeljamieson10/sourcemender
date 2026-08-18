@@ -69,6 +69,12 @@ Model output may rank already validated records or draft a briefing. It cannot
 approve a repair, manufacture a collected record, or turn a failed contract
 into a passing one.
 
+The two deterministic crates enforce this reviewability at compile time: every
+public item must be documented, every public `Result` must state its error
+contract, unreachable exports are rejected, unsafe code is forbidden across
+the workspace, and non-test deterministic code may not use panic-style escape
+hatches. These are build failures, not reviewer conventions.
+
 ## Designed extension points
 
 The boundaries are deliberately narrow so growth does not require rewriting
