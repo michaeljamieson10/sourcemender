@@ -81,20 +81,30 @@ impl Fingerprint {
     /// Encode the complete digest as lowercase hexadecimal.
     #[must_use]
     pub fn to_hex(self) -> String {
-        const HEX: &[u8; 16] = b"0123456789abcdef";
-        let mut output = String::with_capacity(Self::HEX_LEN);
-        for byte in self.0 {
-            output.push(char::from(HEX[usize::from(byte >> 4)]));
-            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
-        }
-        output
+        self.hex_prefix(Self::HEX_LEN)
     }
 
     /// Return at most `characters` leading characters of the canonical digest.
     #[must_use]
     pub fn short(self, characters: usize) -> String {
-        let hex = self.to_hex();
-        hex[..characters.min(Self::HEX_LEN)].to_owned()
+        self.hex_prefix(characters.min(Self::HEX_LEN))
+    }
+
+    /// Encode only the requested leading hexadecimal characters.
+    fn hex_prefix(self, characters: usize) -> String {
+        const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(characters);
+        for byte in self.0 {
+            if output.len() == characters {
+                break;
+            }
+            output.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+            if output.len() == characters {
+                break;
+            }
+            output.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
+        }
+        output
     }
 }
 
@@ -226,6 +236,8 @@ mod tests {
         let fingerprint = Fingerprint::from_digest(digest);
 
         assert_eq!(fingerprint.as_bytes(), &digest);
+        assert_eq!(fingerprint.short(0), "");
+        assert_eq!(fingerprint.short(1), "a");
         assert_eq!(fingerprint.short(8), "abababab");
         assert_eq!(fingerprint.short(usize::MAX), "ab".repeat(32));
     }
