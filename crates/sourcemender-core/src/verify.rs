@@ -78,13 +78,25 @@ pub struct VerificationReport {
 }
 
 impl VerificationReport {
-    /// True when nothing failed. Skipped checks never mask a failure.
+    /// True when the complete current registry is present and nothing failed.
+    ///
+    /// A persisted report can be truncated or edited independently of the
+    /// evidence it summarizes. Requiring the schema and every registered check
+    /// in canonical order prevents an empty or partial report from succeeding
+    /// vacuously. Skipped checks remain honest non-failures only when their
+    /// proof obligations are present in that complete registry.
     #[must_use]
     pub fn passed(&self) -> bool {
-        !self
-            .checks
-            .iter()
-            .any(|check| matches!(check.status, CheckStatus::Failed))
+        self.schema_version == VERIFICATION_SCHEMA_VERSION
+            && self
+                .checks
+                .iter()
+                .map(|check| check.id)
+                .eq(CheckId::all().iter().copied())
+            && !self
+                .checks
+                .iter()
+                .any(|check| matches!(check.status, CheckStatus::Failed))
     }
 
     /// `(passed, failed, skipped)`
@@ -676,6 +688,30 @@ mod tests {
         let (passed, failed, _) = report.counts();
         assert_eq!(failed, 0);
         assert!(passed >= 10, "only {passed} checks ran");
+    }
+
+    #[test]
+    fn a_partial_or_reordered_verification_report_never_passes() {
+        let fixture = fixture();
+        let mut report = verify_run(&evidence(&fixture), &contract(), now());
+        assert!(report.passed());
+
+        let last = report.checks.pop().unwrap();
+        assert!(!report.passed(), "a truncated registry passed vacuously");
+
+        report.checks.push(last);
+        report.checks.swap(0, 1);
+        assert!(
+            !report.passed(),
+            "a reordered registry was treated as current"
+        );
+
+        report.checks.swap(0, 1);
+        report.schema_version = "sourcemender.research-verification.v0".to_owned();
+        assert!(
+            !report.passed(),
+            "an obsolete report schema was treated as current"
+        );
     }
 
     #[test]

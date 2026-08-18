@@ -117,6 +117,9 @@ collection following a rejection, and the round-budget check requires the count
 to agree with the artifacts as well as stay under its ceiling. If the receipt
 claims an artifact but that artifact is missing or unreadable, verification
 fails rather than quietly skipping it.
+The report's own pass predicate also requires the current schema and the full
+14-check registry in canonical order, so an empty, truncated, or reordered
+persisted report cannot become a vacuous success.
 
 ## How to extend it without weakening it
 

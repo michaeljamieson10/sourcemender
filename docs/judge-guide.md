@@ -80,8 +80,11 @@ checks over the stored artifacts:
 - persisted evidence passes privacy checks.
 
 Missing, unreadable, changed, or inconsistent claimed evidence fails the
-verification. Start at [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs)
-for the complete check registry.
+verification. A report itself only passes when it retains the current schema
+and all 14 registered checks in canonical order, so truncating the summary does
+not erase an obligation. Start at
+[`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs) for the
+complete check registry.
 
 ## What role does AI play?
 
