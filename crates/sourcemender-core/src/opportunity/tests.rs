@@ -326,6 +326,19 @@ fn identity_retains_the_established_fingerprint_protocol() {
 }
 
 #[test]
+fn streamed_ascii_case_folding_preserves_utf8_at_batch_boundaries() {
+    let value = format!("{}🛠B", "A".repeat(255));
+    let mut streamed = FingerprintWriter::new();
+
+    update_ascii_lowercase(&mut streamed, &value);
+
+    assert_eq!(
+        streamed.finish(),
+        Fingerprint::sha256(value.to_ascii_lowercase())
+    );
+}
+
+#[test]
 fn documents_fingerprint_deterministically() {
     let document = ResearchDocument::new(
         "opportunity.v1",
