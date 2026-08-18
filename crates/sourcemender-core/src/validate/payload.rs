@@ -1,7 +1,7 @@
 //! Admission of untrusted collector bytes into a list of record objects.
 
 use serde_json::{Map, Value};
-use sourcemender_foundation::{contains_private_path, secret_prefix_is_inside_url};
+use sourcemender_foundation::contains_private_path;
 
 use super::{has_issue_capacity, json_kind, MAX_PAYLOAD_BYTES};
 use crate::contract::FieldName;
@@ -230,33 +230,11 @@ const fn non_structured_detail(code: IssueCode) -> &'static str {
 
 /// Refuse to persist a payload that carries credential-shaped or private text.
 fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
-    for prefix in crate::brightdata::SECRET_TOKEN_PREFIXES
-        .iter()
-        .copied()
-        .chain(std::iter::once("Bearer "))
-    {
-        let mut from = 0;
-        while let Some(offset) = text[from..].find(prefix) {
-            let start = from + offset;
-            let after_prefix = start + prefix.len();
-            if prefix == "Bearer "
-                && crate::brightdata::bearer_credential_len(&text[after_prefix..]) < 8
-            {
-                from = after_prefix;
-                continue;
-            }
-            // A news slug like `.../sk-group-and-nvidia/` is a dictionary word,
-            // not a credential. `sourcemender-core` owns that exemption so every
-            // privacy scanner in the repository agrees on it.
-            if !secret_prefix_is_inside_url(text, start) {
-                issues.push(ValidationIssue::new(
-                    IssueCode::ResearchSecretLeak,
-                    format!("payload contains a `{prefix}` credential-shaped token"),
-                ));
-                return;
-            }
-            from = after_prefix;
-        }
+    if let Some(prefix) = crate::brightdata::secret_prefix_outside_url(text) {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchSecretLeak,
+            format!("payload contains a `{prefix}` credential-shaped token"),
+        ));
     }
     if contains_private_path(text) {
         issues.push(ValidationIssue::new(

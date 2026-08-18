@@ -123,3 +123,30 @@ pub(crate) fn bearer_credential_len(after_header: &str) -> usize {
         .map(char::len_utf8)
         .sum()
 }
+
+/// First credential prefix found outside an exempt public URL path.
+///
+/// Payload and receipt admission both use this exact scan so a value cannot be
+/// safe at one persistence boundary and unsafe at the other.
+pub(crate) fn secret_prefix_outside_url(text: &str) -> Option<&'static str> {
+    for prefix in SECRET_TOKEN_PREFIXES
+        .iter()
+        .copied()
+        .chain(std::iter::once("Bearer "))
+    {
+        let mut from = 0;
+        while let Some(offset) = text[from..].find(prefix) {
+            let start = from + offset;
+            let after_prefix = start + prefix.len();
+            if prefix == "Bearer " && bearer_credential_len(&text[after_prefix..]) < 8 {
+                from = after_prefix;
+                continue;
+            }
+            if !secret_prefix_is_inside_url(text, start) {
+                return Some(prefix);
+            }
+            from = after_prefix;
+        }
+    }
+    None
+}
