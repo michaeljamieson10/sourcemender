@@ -1,5 +1,7 @@
 use super::*;
 
+// --- Timestamp identity ---------------------------------------------------
+
 #[test]
 fn a_local_offset_names_the_same_instant_as_its_utc_spelling() {
     assert_eq!(
@@ -7,6 +9,8 @@ fn a_local_offset_names_the_same_instant_as_its_utc_spelling() {
         UtcTimestamp::parse("2026-08-23T23:59:59Z").unwrap()
     );
 }
+
+// --- Public URL admission and privacy projections ------------------------
 
 #[test]
 fn urls_require_an_allowlisted_scheme_and_a_real_host() {
@@ -198,6 +202,8 @@ fn persisted_origins_are_exact_privacy_safe_url_projections() {
     assert!(!source_origin_is_canonical(&"x".repeat(MAX_URL_CHARS)));
 }
 
+// --- Calendar values and normalized vocabularies -------------------------
+
 #[test]
 fn calendar_dates_round_trip() {
     let date: CalendarDate = "2026-08-17".parse().unwrap();
@@ -292,6 +298,8 @@ fn location_type_normalizes_every_supported_source_spelling() {
     }
 }
 
+// --- Opportunity and document identity -----------------------------------
+
 #[test]
 fn identity_ignores_cosmetic_drift_but_not_a_different_event() {
     let base = sample();
@@ -355,6 +363,8 @@ fn documents_fingerprint_deterministically() {
         serde_json::from_slice(&document.to_canonical_json().unwrap()).unwrap();
     assert_eq!(round_tripped.fingerprint().unwrap(), first);
 }
+
+// --- Persisted document admission ----------------------------------------
 
 #[test]
 fn persisted_documents_bound_their_versioned_record_envelope() {
@@ -472,6 +482,8 @@ fn persisted_documents_bound_their_versioned_record_envelope() {
     );
     assert!(serde_json::from_value::<ResearchDocument>(excess).is_err());
 }
+
+// --- Timestamp wire compatibility ----------------------------------------
 
 #[test]
 fn timestamps_accept_both_utc_spellings() {

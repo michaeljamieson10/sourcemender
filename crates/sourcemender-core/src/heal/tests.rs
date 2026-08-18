@@ -32,6 +32,8 @@ fn failed_report() -> (ValidationReport, ExtractionContract) {
     (report, contract)
 }
 
+// --- Repair eligibility and diagnosis lineage ----------------------------
+
 #[test]
 fn a_passing_report_can_never_request_a_repair() {
     let contract = ExtractionContract::baseline();
@@ -73,6 +75,8 @@ fn a_repair_requires_a_current_matching_named_diagnosis() {
         Err(AdapterError::InvalidRepairDiagnosis { .. })
     ));
 }
+
+// --- Deterministic bounded repair prompt ----------------------------------
 
 #[test]
 fn the_prompt_names_exactly_the_fields_the_validator_rejected() {
@@ -123,6 +127,8 @@ fn a_structural_failure_asks_for_structure_rather_than_a_field() {
     assert!(prompt.contains("Do not return HTML"));
     assert!(request.failing_fields.is_empty());
 }
+
+// --- Repair request identity protocol ------------------------------------
 
 #[test]
 fn the_same_failure_always_fingerprints_the_same_way() {
@@ -206,6 +212,8 @@ fn a_different_failure_fingerprints_differently() {
     assert_ne!(request.fingerprint(), other.fingerprint());
 }
 
+// --- Proposal identity protocol ------------------------------------------
+
 #[test]
 fn a_proposal_fingerprint_binds_both_the_request_and_the_response() {
     let base = HealProposal {
@@ -252,6 +260,8 @@ fn proposal_fingerprints_retain_the_established_wire_protocol() {
         Fingerprint::sha256_namespaced("research-heal-proposal", reference_payload)
     );
 }
+
+// --- Persisted request and proposal admission ----------------------------
 
 #[test]
 fn persisted_proposal_text_must_be_bounded_and_terminal_safe() {

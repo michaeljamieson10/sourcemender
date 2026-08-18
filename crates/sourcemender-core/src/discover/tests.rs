@@ -17,6 +17,8 @@ fn parse(value: &Value) -> Result<DiscoveryReport, DiscoveryError> {
     )
 }
 
+// --- Ranking and persisted report admission ------------------------------
+
 #[test]
 fn candidates_are_ranked_by_relevance() {
     let report = parse(&json!([
@@ -115,6 +117,8 @@ fn persisted_reports_reapply_source_and_request_bounds() {
     assert!(serde_json::from_value::<DiscoveryReport>(unordered).is_err());
 }
 
+// --- Candidate admission, fallback, and deduplication --------------------
+
 #[test]
 fn an_unusable_url_is_rejected_rather_than_passed_through() {
     let report = parse(&json!([
@@ -178,6 +182,8 @@ fn ten_pages_of_one_site_count_as_one_source() {
     assert_eq!(report.rejected, 1);
 }
 
+// --- Supported remote envelope and field aliases -------------------------
+
 #[test]
 fn envelope_spellings_are_unwrapped() {
     for key in ["results", "data", "items", "sources", "rows"] {
@@ -202,6 +208,8 @@ fn alias_field_names_are_accepted() {
     assert_eq!(report.sources[0].snippet.as_deref(), Some("text"));
     assert_eq!(report.sources[0].relevance, Some(70));
 }
+
+// --- Remote text normalization and terminal safety -----------------------
 
 #[test]
 fn terminal_escapes_in_third_party_text_are_stripped() {
@@ -252,6 +260,8 @@ fn control_only_tokens_cannot_make_a_live_report_fail_replay() {
     assert_eq!(report.sources[0].snippet.as_deref(), Some("useful excerpt"));
 }
 
+// --- Response failure and resource ceilings ------------------------------
+
 #[test]
 fn a_response_with_nothing_usable_fails_loudly() {
     assert_eq!(
@@ -290,6 +300,8 @@ fn an_oversized_response_is_refused_before_json_parsing() {
         DiscoveryError::NotJson(_)
     ));
 }
+
+// --- Request context and exact-response identity -------------------------
 
 #[test]
 fn the_report_revalidates_and_normalizes_its_request_context() {
