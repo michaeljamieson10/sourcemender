@@ -20,6 +20,7 @@ not claim distributed production throughput.
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |
 | Journal event detail | 4,096 characters | `run::MAX_JOURNAL_EVENT_DETAIL_CHARS` | Refuse the transition or persisted event |
+| Receipt artifact references | 64 unique paths | `receipt::persistence` | Refuse excess or duplicate paths during replay |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
 | Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |

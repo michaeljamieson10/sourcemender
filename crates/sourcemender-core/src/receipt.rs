@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, ProjectRelativePath, UtcTimestamp};
 
 mod narrative;
+mod persistence;
 mod privacy;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
@@ -144,8 +145,10 @@ pub struct AnalysisIdentity {
 #[serde(deny_unknown_fields)]
 pub struct ArtifactRef {
     /// `narration`, `render`, `document`, ...
+    #[serde(deserialize_with = "persistence::deserialize_artifact_kind")]
     pub kind: String,
     /// Portable locator relative to the project root.
+    #[serde(deserialize_with = "persistence::deserialize_artifact_path")]
     pub path: ProjectRelativePath,
     /// Content identity when the producer recorded one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -304,6 +307,7 @@ pub struct RunReceipt {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analysis: Option<AnalysisIdentity>,
     /// Portable references to additional products of the run.
+    #[serde(deserialize_with = "persistence::deserialize_artifacts")]
     pub artifacts: Vec<ArtifactRef>,
 
     /// Measured wall-clock costs by lifecycle phase.
@@ -770,6 +774,45 @@ mod tests {
         let decoded: RunReceipt = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(decoded, receipt);
         assert_eq!(decoded.schema_version, RECEIPT_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn persisted_artifact_references_are_bounded_and_unique() {
+        let receipt = serde_json::to_value(healed_receipt()).unwrap();
+
+        let mut duplicate = receipt.clone();
+        duplicate["artifacts"] = json!([
+            {"kind": "document", "path": "outputs/result.json"},
+            {"kind": "render", "path": "outputs/result.json"}
+        ]);
+        assert!(serde_json::from_value::<RunReceipt>(duplicate).is_err());
+
+        let mut excess = receipt.clone();
+        excess["artifacts"] = serde_json::Value::Array(
+            (0..=persistence::MAX_RECEIPT_ARTIFACTS)
+                .map(|index| {
+                    json!({
+                        "kind": "document",
+                        "path": format!("outputs/result-{index}.json")
+                    })
+                })
+                .collect(),
+        );
+        assert!(serde_json::from_value::<RunReceipt>(excess).is_err());
+
+        let mut long_kind = receipt.clone();
+        long_kind["artifacts"] = json!([{
+            "kind": "x".repeat(65),
+            "path": "outputs/result.json"
+        }]);
+        assert!(serde_json::from_value::<RunReceipt>(long_kind).is_err());
+
+        let mut long_path = receipt;
+        long_path["artifacts"] = json!([{
+            "kind": "document",
+            "path": format!("outputs/{}", "x".repeat(505))
+        }]);
+        assert!(serde_json::from_value::<RunReceipt>(long_path).is_err());
     }
 
     #[test]
