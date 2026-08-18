@@ -137,8 +137,9 @@ fn assert_grouped_std_imports_are_effect_free(path: &Path, compact_source: &str)
                 .split("as")
                 .next()
                 .unwrap_or_default();
+            let is_forbidden = matches!(namespace, "env" | "fs" | "net" | "process");
             assert!(
-                !matches!(namespace, "fs" | "net" | "process"),
+                !is_forbidden,
                 "{} reaches an effect through grouped std import {member:?}",
                 path.display()
             );
@@ -225,6 +226,7 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
         ("std::fs", "filesystem access"),
         ("std::net", "network access"),
         ("std::process", "process execution"),
+        ("std::env", "ambient environment access"),
         // Match the constructor spelling rather than a particular type name:
         // aliasing `SystemTime`, `Instant`, or `UtcTimestamp` must not create a
         // path around the deterministic clock boundary.
@@ -235,11 +237,26 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
     for path in rust_sources_under(&core_dir.join("src")) {
         let source = fs::read_to_string(&path).expect("core source must be readable");
         let compact_source = compact_rust_source(&source);
+        let is_redaction_boundary = path.ends_with("src/brightdata/redaction.rs");
         for (token, effect) in forbidden {
+            if token == "std::env" && is_redaction_boundary {
+                continue;
+            }
             assert!(
                 !compact_source.contains(token),
                 "{} reaches {effect} through forbidden token {token:?}",
                 path.display()
+            );
+        }
+        if is_redaction_boundary {
+            assert_eq!(
+                compact_source.matches("std::env::").count(),
+                1,
+                "redaction may perform exactly one direct environment operation"
+            );
+            assert!(
+                compact_source.contains("std::env::var(API_KEY_ENV)"),
+                "redaction may read only the documented Bright Data credential"
             );
         }
         assert_grouped_std_imports_are_effect_free(&path, &compact_source);

@@ -57,7 +57,9 @@ One ambient read is deliberately narrower than a product decision:
 it can mask that exact value in output. The value cannot authorize an operation
 inside the core, change a validation verdict, move the run state, or make a
 verification check pass. Remote-effect authorization and process environment
-construction remain CLI responsibilities.
+construction remain CLI responsibilities. The layering regression rejects
+environment access from every other core module, including grouped or direct
+`std` imports.
 
 ## The safety properties are code, not conventions
 
