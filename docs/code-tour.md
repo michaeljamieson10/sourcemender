@@ -283,7 +283,10 @@ repair claim is checked in request → proposal → decision → result order,
 including its budget, proposal identity, decision time, and approval outcome.
 Receipt-shape and lifecycle-frontier checks derive those stages from one
 `RepairClaims` projection, so expanding the receipt cannot make the two gates
-disagree about which repair evidence exists.
+disagree about which repair evidence exists. Independent replay returns those
+five repair obligations as named `RepairChecks` fields before the top-level
+14-row report is assembled; response, proposal, lineage, and approval checks
+cannot be interchanged merely because they share one result type.
 Product identities retain their dependency chain even after a later failure:
 an `exhausted` receipt may preserve work completed before that failure, but an
 accepted document cannot survive without its passing validation frontier, and
