@@ -50,11 +50,21 @@ fn checked_in_evidence_retains_one_complete_live_self_heal_claim() {
             })
         })
         .filter(RunReceipt::proves_live_self_heal)
-        .count();
+        .collect::<Vec<_>>();
 
     assert_eq!(
-        complete_claims, 1,
+        complete_claims.len(),
+        1,
         "the immutable evidence should contain one complete live recovery"
+    );
+    assert!(
+        complete_claims.iter().all(|receipt| {
+            receipt
+                .approval
+                .as_ref()
+                .is_some_and(|approval| !approval.auto_approved)
+        }),
+        "the submitted live recovery must retain its reviewed decision"
     );
 }
 

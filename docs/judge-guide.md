@@ -68,6 +68,12 @@ another run cannot become reviewable by accident. The full transition registry
 is in
 [`run/state.rs`](../crates/sourcemender-core/src/run/state.rs).
 
+The normal command stops there for review; the checked-in live repair evidence
+records `auto_approved: false`. An explicitly named
+`--auto-approve-heal` rehearsal mode can exercise the same state transitions
+unattended, but it is labeled in `approval.json`, the receipt, and the human
+narrative. It cannot masquerade as a reviewed decision.
+
 ## How is the success claim proven?
 
 The receipt is only a claim. `verify_run` independently replays 14 registered
