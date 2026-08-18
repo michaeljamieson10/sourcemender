@@ -201,7 +201,11 @@ impl RunJournal {
         Ok(())
     }
 
-    /// Record a bounded repair request, consuming one round of the budget.
+    /// Durably reserve one repair round before the remote request can run.
+    ///
+    /// Spending at journal admission makes crash-and-resume fail closed: once
+    /// intent to call Bright Data is recorded, a restart cannot unknowingly
+    /// issue the same repair again under the same round.
     ///
     /// # Errors
     ///
@@ -229,9 +233,10 @@ impl RunJournal {
             ),
             Some(request.fingerprint()),
         )?;
-        // The budget is spent at request time, not at approval time: a heal
-        // that Bright Data accepted has already consumed work and credit even
-        // if we later reject the proposal.
+        // The round is reserved when intent becomes durable, before the effect
+        // layer runs. A transport failure therefore also remains spent; an
+        // operator must make any recovery deliberate instead of a resume
+        // silently duplicating paid remote work.
         self.heal_rounds += 1;
         self.collector_id = Some(request.collector_id.clone());
         Ok(())
