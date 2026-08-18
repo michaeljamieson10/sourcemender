@@ -217,6 +217,9 @@ proposal bindings before returning mutable state to the CLI.
 failure it derives the field list and issue codes from the report, bounds the
 prompt, and tells Scraper Studio to preserve the working schema. The model is
 allowed to repair extraction logic; it is not allowed to redefine acceptance.
+The fixed structural-repair clauses and field-scoped prefix/suffix are named
+separately from diagnosis assembly, and protocol tests pin the resulting
+request fingerprint so a wording change cannot be mistaken for a refactor.
 The report must use the current validation schema, match the selected contract,
 carry a named diagnosis, and predate the request before any Bright Data repair
 request is built.
