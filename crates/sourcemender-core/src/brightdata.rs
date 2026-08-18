@@ -11,9 +11,8 @@
 //! shell is ever involved, that a credential never reaches argv, and that a
 //! hostile collector id cannot smuggle in extra arguments.
 //!
-//! Spawning lives in `sourcemender-cli`, which reuses the existing bounded worker
-//! transport (process group, finite deadline, output ceiling, no inherited
-//! stdin).
+//! Spawning lives in `sourcemender-cli`; its bounded worker transport owns the
+//! process group, finite deadline, output ceiling, and closed stdin.
 
 use serde::{Deserialize, Serialize};
 

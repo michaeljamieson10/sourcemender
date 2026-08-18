@@ -109,7 +109,7 @@ impl HealRequest {
     /// one identity across a resume. `issue_codes` restate the diagnosis carried
     /// by `failing_fields`. `verify_url` travels separately as `--url` context
     /// rather than inside the AI repair prompt. Widening the definition would
-    /// invalidate existing receipts, so independent verification binds the
+    /// invalidate v1 receipts, so independent verification binds the
     /// codes and URL back to the recorded rejection and source and confines the
     /// timestamp to the run's recorded lifetime.
     #[must_use]

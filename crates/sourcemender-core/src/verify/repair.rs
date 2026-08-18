@@ -236,7 +236,7 @@ fn verify_heal_response(
 /// readable, a missing or non-string status becomes `"unknown"`, and a missing
 /// or non-string next step becomes `None`. This leniency grants no authority—the
 /// proposal must reproduce that projection and the response bytes must already
-/// match its fingerprint—but keeping it stable lets old evidence replay.
+/// match its fingerprint—but keeping it stable lets v1 evidence replay.
 fn verify_response_metadata(
     response: &[u8],
     proposal: &HealProposal,

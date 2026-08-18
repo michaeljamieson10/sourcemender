@@ -59,8 +59,8 @@ on the competition page at the audit time.
 - The full Rust workspace passed 238 tests with zero failures.
 - Formatting and clippy checks passed with warnings denied.
 - Offline fixture reproduction and clean-archive evidence recomputation passed.
-- The tracked repository and full Git history passed secret-shape and original-
-  vendor trace scans. No GitHub Actions workflow is present.
+- The tracked repository and full Git history passed secret-shape and repository-
+  identity scans. No GitHub Actions workflow is present.
 - The repository is private by explicit owner instruction. It was not made public
   during this audit.
 - The unlisted demo is 3840 by 2160, 6 minutes 32 seconds, and YouTube reports a

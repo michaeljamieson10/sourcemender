@@ -21,8 +21,9 @@
 //! clock. It owns the versioned record schema, the extraction contract, and the
 //! deterministic validator that decides whether a collector run is acceptable.
 //!
-//! Execution lives in `sourcemender-cli`, which reuses the existing bounded worker
-//! transport. Keeping the decision logic here means the whole gate — including
+//! Execution lives in `sourcemender-cli`, whose bounded worker transport owns
+//! the process group, deadline, and output ceiling. Keeping decision logic here
+//! means the whole gate — including
 //! the exact arguments that would be handed to Bright Data — is testable
 //! without spawning a process or spending a credit.
 //!

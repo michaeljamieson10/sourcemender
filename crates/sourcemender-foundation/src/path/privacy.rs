@@ -155,7 +155,7 @@ fn contains_encoded_path_syntax(value: &str) -> bool {
 /// Detect private filesystem references even when embedded in bounded domain
 /// text. Public HTTP(S) URLs are intentionally not treated as local paths.
 ///
-/// This is shared by project-relative paths and compatibility domain IDs so
+/// This is shared by project-relative paths and persisted domain identifiers so
 /// privacy policy is not reimplemented by every authoritative crate.
 #[must_use]
 pub fn contains_private_path(value: &str) -> bool {

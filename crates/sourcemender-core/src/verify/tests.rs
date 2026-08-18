@@ -1114,9 +1114,8 @@ fn coordinated_receipt_and_request_edits_cannot_rewrite_the_rejection() {
 #[test]
 fn a_run_that_never_healed_skips_the_repair_checks_without_failing() {
     let fixture = fixture();
-    // A receipt that vouches for nothing, which is what "never healed"
-    // actually means — the previous version of this test used a *healed*
-    // receipt and simply withheld its evidence, which is tampering.
+    // A genuine "never healed" receipt vouches for no repair. Withholding the
+    // evidence from a healed receipt would instead be tampering.
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
     receipt.heal_request_fingerprint = None;
     receipt.heal_proposal_fingerprint = None;

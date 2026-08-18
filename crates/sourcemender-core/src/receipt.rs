@@ -197,8 +197,8 @@ pub struct RunReceipt {
     /// The budget `heal_rounds` was allowed to spend.
     ///
     /// Recorded rather than assumed: a verifier that re-derives the budget from
-    /// the value it is checking cannot fail, which is no check at all. Older
-    /// receipts predate the field and fall back to the default.
+    /// the value it is checking cannot fail, which is no check at all. V1
+    /// receipts that omit the field fall back to the default.
     #[serde(default = "default_max_heal_rounds")]
     pub max_heal_rounds: u32,
 

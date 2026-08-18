@@ -77,7 +77,7 @@ pub struct ResearchAnalysis {
     pub ranked: Vec<RankedOpportunity>,
     /// Bounded action-oriented prose for a reader.
     pub briefing: String,
-    /// Narration-ready prose for the existing Fish S2 path.
+    /// Narration-ready prose for the optional Fish S2 voiceover.
     pub narration: String,
     /// SHA-256 identity of the exact prompt pair.
     pub request_fingerprint: Fingerprint,
