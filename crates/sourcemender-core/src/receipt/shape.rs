@@ -75,9 +75,6 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
     if receipt.heal_rounds > 0 && !has_request {
         return Some("receipt records a repair round without its request identity");
     }
-    if has_proposal && !has_request {
-        return Some("receipt records a proposal without its repair request");
-    }
     if has_approval && !has_proposal {
         return Some("receipt records a decision without its proposal identity");
     }

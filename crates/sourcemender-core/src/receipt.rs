@@ -881,6 +881,177 @@ mod tests {
     }
 
     #[test]
+    fn receipt_shape_admission_names_every_cross_field_contradiction() {
+        fn assert_problem(receipt: &RunReceipt, expected: &str) {
+            assert_eq!(receipt.shape_problem(), Some(expected));
+        }
+
+        let baseline = healed_receipt();
+        assert_eq!(baseline.shape_problem(), None);
+
+        let mut wrong_schema = baseline.clone();
+        wrong_schema.schema_version = "future".to_owned();
+        assert_problem(
+            &wrong_schema,
+            "schema version is not the one this build reads",
+        );
+
+        let mut unknown_mode = baseline.clone();
+        unknown_mode.mode = RunMode::Unknown;
+        assert_problem(
+            &unknown_mode,
+            "persisted receipts must name live or fixture execution",
+        );
+
+        let mut reversed_time = baseline.clone();
+        reversed_time.started_at = at("2026-08-17T12:21:00Z");
+        assert_problem(
+            &reversed_time,
+            "receipt completion time predates the start of the run",
+        );
+
+        let mut private_origin = baseline.clone();
+        private_origin.source_origin = "https://example.com/private?q=secret".to_owned();
+        assert_problem(
+            &private_origin,
+            "receipt source origin is not the canonical public projection",
+        );
+
+        let mut empty_pass = baseline.clone();
+        empty_pass.final_validation.as_mut().unwrap().record_count = 0;
+        assert_problem(
+            &empty_pass,
+            "passing validation summary records no admitted data",
+        );
+
+        let mut pass_with_issue = baseline.clone();
+        pass_with_issue
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .push(IssueCode::ResearchNotJson);
+        assert_problem(
+            &pass_with_issue,
+            "passing validation summary retains failure residue",
+        );
+
+        let mut unnamed_failure = baseline.clone();
+        unnamed_failure
+            .initial_validation
+            .as_mut()
+            .unwrap()
+            .issue_codes
+            .clear();
+        assert_problem(
+            &unnamed_failure,
+            "failed validation summary carries no named diagnosis",
+        );
+
+        let mut over_budget = baseline.clone();
+        over_budget.max_heal_rounds = 0;
+        assert_problem(
+            &over_budget,
+            "receipt repair count exceeds its recorded budget",
+        );
+
+        let mut zero_rounds = baseline.clone();
+        zero_rounds.heal_rounds = 0;
+        assert_problem(
+            &zero_rounds,
+            "receipt claims repair evidence but records zero repair rounds",
+        );
+
+        let mut missing_request = baseline.clone();
+        missing_request.heal_request_fingerprint = None;
+        assert_problem(
+            &missing_request,
+            "receipt records a repair round without its request identity",
+        );
+
+        let mut missing_proposal = baseline.clone();
+        missing_proposal.heal_proposal_fingerprint = None;
+        assert_problem(
+            &missing_proposal,
+            "receipt records a decision without its proposal identity",
+        );
+
+        let mut request_after_pass = baseline.clone();
+        request_after_pass.initial_validation = Some(passed_summary());
+        assert_problem(
+            &request_after_pass,
+            "receipt records a repair request without a failed initial verdict",
+        );
+
+        let mut wrong_proposal = baseline.clone();
+        wrong_proposal
+            .approval
+            .as_mut()
+            .unwrap()
+            .proposal_fingerprint = Fingerprint::sha256(b"other proposal");
+        assert_problem(
+            &wrong_proposal,
+            "receipt decision names a different repair proposal",
+        );
+
+        let mut late_decision = baseline.clone();
+        late_decision.approval.as_mut().unwrap().decided_at = at("2026-08-17T12:21:00Z");
+        assert_problem(
+            &late_decision,
+            "receipt decision time falls outside the run",
+        );
+
+        let mut rejected_result = baseline.clone();
+        rejected_result.approval.as_mut().unwrap().decision = ApprovalDecision::Reject;
+        assert_problem(
+            &rejected_result,
+            "receipt records a repaired result after rejecting the proposal",
+        );
+
+        let mut result_without_approval = baseline.clone();
+        result_without_approval.approval = None;
+        assert_problem(
+            &result_without_approval,
+            "receipt records a repaired result without an approval",
+        );
+
+        let mut premature_document = baseline.clone();
+        premature_document.final_state = RunState::ValidationFailed;
+        assert_problem(
+            &premature_document,
+            "receipt records a document before the lifecycle could accept one",
+        );
+
+        let mut missing_document = baseline.clone();
+        missing_document.document_fingerprint = None;
+        assert_problem(
+            &missing_document,
+            "accepted-or-later receipt is missing its document identity",
+        );
+
+        let mut premature_analysis = baseline.clone();
+        premature_analysis.analysis = Some(AnalysisIdentity {
+            model: "open-model/briefing".to_owned(),
+            model_revision: None,
+            request_fingerprint: Fingerprint::sha256(b"request"),
+            response_fingerprint: Fingerprint::sha256(b"response"),
+            queue_ms: None,
+            execute_ms: None,
+        });
+        assert_problem(
+            &premature_analysis,
+            "receipt records analysis before the lifecycle could produce it",
+        );
+
+        let mut missing_analysis = baseline;
+        missing_analysis.final_state = RunState::Analyzed;
+        assert_problem(
+            &missing_analysis,
+            "analyzed-or-later receipt is missing its analysis identity",
+        );
+    }
+
+    #[test]
     fn canonical_encoding_has_an_outer_byte_ceiling() {
         let mut receipt = healed_receipt();
         receipt.source_origin = "x".repeat(MAX_RECEIPT_BYTES + 1);
