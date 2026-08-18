@@ -6,7 +6,7 @@ use serde::Serialize;
 use sourcemender_foundation::Fingerprint;
 
 use crate::opportunity::ResearchDocument;
-use crate::text::collapse_whitespace;
+use crate::text::collapse_whitespace_bounded;
 
 /// The instruction handed to the local model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -108,9 +108,5 @@ impl AnalysisRequest {
 }
 
 fn truncate(value: &str, max: usize) -> String {
-    let normalized = collapse_whitespace(value);
-    if normalized.chars().count() <= max {
-        return normalized;
-    }
-    normalized.chars().take(max).collect()
+    collapse_whitespace_bounded(value, max).value
 }

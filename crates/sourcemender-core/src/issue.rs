@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::collapse_whitespace;
+use crate::text::collapse_whitespace_bounded;
 
 mod code;
 
@@ -92,15 +92,13 @@ const MAX_DETAIL_CHARS: usize = 240;
 
 /// Bound the detail text so a hostile payload cannot inflate a receipt.
 fn bounded_detail(detail: String) -> String {
-    let collapsed = collapse_whitespace(&detail);
-    if collapsed.chars().count() <= MAX_DETAIL_CHARS {
-        return collapsed;
+    let mut collapsed = collapse_whitespace_bounded(&detail, MAX_DETAIL_CHARS);
+    if !collapsed.was_truncated {
+        return collapsed.value;
     }
-    collapsed
-        .chars()
-        .take(MAX_DETAIL_CHARS.saturating_sub(1))
-        .chain(std::iter::once('…'))
-        .collect()
+    collapsed.value.pop();
+    collapsed.value.push('…');
+    collapsed.value
 }
 
 #[cfg(test)]
@@ -126,6 +124,15 @@ mod tests {
     fn detail_text_is_bounded_against_hostile_payloads() {
         let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "x".repeat(10_000));
         assert!(issue.detail.chars().count() <= MAX_DETAIL_CHARS);
+        assert!(issue.detail.ends_with('…'));
+    }
+
+    #[test]
+    fn detail_at_the_exact_limit_is_not_marked_as_truncated() {
+        let issue = ValidationIssue::new(IssueCode::ResearchNotJson, "x".repeat(MAX_DETAIL_CHARS));
+
+        assert_eq!(issue.detail, "x".repeat(MAX_DETAIL_CHARS));
+        assert!(!issue.detail.ends_with('…'));
     }
 
     #[test]

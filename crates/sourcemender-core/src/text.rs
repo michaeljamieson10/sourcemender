@@ -19,6 +19,50 @@ pub(crate) fn collapse_whitespace(value: &str) -> String {
     collapsed
 }
 
+/// A whitespace-normalized prefix and whether normalized text was omitted.
+pub(crate) struct CollapsedText {
+    pub(crate) value: String,
+    pub(crate) was_truncated: bool,
+}
+
+/// Collapse whitespace while retaining at most `max_chars` scalar values.
+///
+/// Unlike normalizing and then calling `take`, this never allocates in
+/// proportion to an untrusted input when the caller only needs a short prefix.
+pub(crate) fn collapse_whitespace_bounded(value: &str, max_chars: usize) -> CollapsedText {
+    let mut collapsed = String::with_capacity(value.len().min(max_chars.saturating_mul(4)));
+    let mut written = 0_usize;
+
+    for (word_index, word) in value.split_whitespace().enumerate() {
+        if word_index != 0 {
+            if written == max_chars {
+                return CollapsedText {
+                    value: collapsed,
+                    was_truncated: true,
+                };
+            }
+            collapsed.push(' ');
+            written += 1;
+        }
+
+        for character in word.chars() {
+            if written == max_chars {
+                return CollapsedText {
+                    value: collapsed,
+                    was_truncated: true,
+                };
+            }
+            collapsed.push(character);
+            written += 1;
+        }
+    }
+
+    CollapsedText {
+        value: collapsed,
+        was_truncated: false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +80,24 @@ mod tests {
         ] {
             assert_eq!(collapse_whitespace(input), expected);
         }
+    }
+
+    #[test]
+    fn bounded_collapse_reports_only_actual_truncation() {
+        let exact = collapse_whitespace_bounded(" alpha\tbeta ", 10);
+        assert_eq!(exact.value, "alpha beta");
+        assert!(!exact.was_truncated);
+
+        let shortened = collapse_whitespace_bounded(" alpha\tbeta gamma ", 10);
+        assert_eq!(shortened.value, "alpha beta");
+        assert!(shortened.was_truncated);
+
+        let unicode = collapse_whitespace_bounded("éé\u{2003}éé", 4);
+        assert_eq!(unicode.value, "éé é");
+        assert!(unicode.was_truncated);
+
+        let empty = collapse_whitespace_bounded("word", 0);
+        assert_eq!(empty.value, "");
+        assert!(empty.was_truncated);
     }
 }
