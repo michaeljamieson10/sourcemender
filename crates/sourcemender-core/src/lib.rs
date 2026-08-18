@@ -101,15 +101,15 @@ mod heal;
 mod issue;
 mod opportunity;
 mod receipt;
+mod run;
+mod validate;
+mod verify;
 // The presentation-only surface has one focused documentation exemption. Keep
 // it narrow so every decision-bearing public API remains enforced at the crate
 // boundary.
 #[allow(missing_docs)]
 mod report;
-mod run;
 mod text;
-mod validate;
-mod verify;
 
 pub use sourcemender_foundation::{
     contains_private_path, secret_prefix_is_inside_url, Fingerprint, ProjectRelativePath,
