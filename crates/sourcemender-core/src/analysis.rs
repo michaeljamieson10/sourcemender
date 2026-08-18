@@ -22,9 +22,6 @@ use crate::text::{
     is_canonical_single_line,
 };
 
-#[cfg(test)]
-use crate::opportunity::ResearchDocument;
-
 mod error;
 mod persistence;
 mod request;

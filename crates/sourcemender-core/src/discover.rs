@@ -15,8 +15,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-#[cfg(test)]
-use crate::brightdata::AdapterError;
 use crate::brightdata::{BoundedPrompt, MAX_CAPTURED_OUTPUT_BYTES, MAX_DESCRIPTION_CHARS};
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 

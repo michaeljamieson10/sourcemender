@@ -1,4 +1,7 @@
+use std::time::Duration;
+
 use super::*;
+use crate::opportunity::SourceUrl;
 
 fn url() -> SourceUrl {
     SourceUrl::parse("https://www.wemakedevs.org/hackathons/scrape-verse").unwrap()

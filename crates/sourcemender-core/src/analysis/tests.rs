@@ -1,5 +1,6 @@
 use super::*;
 use crate::contract::ExtractionContract;
+use crate::opportunity::ResearchDocument;
 use crate::validate::validate_payload;
 use serde_json::json;
 

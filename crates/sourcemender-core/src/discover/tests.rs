@@ -1,4 +1,5 @@
 use super::*;
+use crate::brightdata::AdapterError;
 use serde_json::json;
 
 fn at() -> UtcTimestamp {

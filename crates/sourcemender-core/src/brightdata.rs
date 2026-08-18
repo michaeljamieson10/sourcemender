@@ -18,11 +18,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::text::equals_any_ascii_case;
 
-#[cfg(test)]
-use crate::opportunity::SourceUrl;
-#[cfg(test)]
-use std::time::Duration;
-
 mod binary;
 mod input;
 mod operation;
