@@ -77,11 +77,12 @@ impl UtcTimestamp {
         formatter.write_str("Z")
     }
 
-    /// Emit the UTC offset spelling used by the existing Python-v1 learning
-    /// records. Parsing treats `Z` and `+00:00` as the same instant, while
-    /// canonical learning output retains this compatibility spelling.
+    /// Format UTC with the explicit `+00:00` offset accepted by RFC 3339.
+    ///
+    /// This is the same instant as the canonical `Z` form, for consumers that
+    /// require a numeric offset.
     #[must_use]
-    pub fn to_python_v1(self) -> String {
+    pub fn to_rfc3339_with_numeric_offset(self) -> String {
         let mut canonical = self.to_rfc3339();
         if canonical.ends_with('Z') {
             canonical.pop();
@@ -159,10 +160,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepts_python_and_zulu_utc_forms() {
-        let python = UtcTimestamp::parse("2026-07-25T12:30:00+00:00").unwrap();
+    fn accepts_numeric_and_zulu_utc_forms() {
+        let numeric = UtcTimestamp::parse("2026-07-25T12:30:00+00:00").unwrap();
         let zulu = UtcTimestamp::parse("2026-07-25T12:30:00Z").unwrap();
-        assert_eq!(python, zulu);
+        assert_eq!(numeric, zulu);
     }
 
     #[test]
@@ -187,9 +188,12 @@ mod tests {
     }
 
     #[test]
-    fn emits_python_v1_utc_offset_spelling() {
+    fn emits_numeric_utc_offset_spelling() {
         let timestamp = UtcTimestamp::parse("2026-07-25T12:30:00Z").unwrap();
-        assert_eq!(timestamp.to_python_v1(), "2026-07-25T12:30:00+00:00");
+        assert_eq!(
+            timestamp.to_rfc3339_with_numeric_offset(),
+            "2026-07-25T12:30:00+00:00"
+        );
     }
 
     #[test]
