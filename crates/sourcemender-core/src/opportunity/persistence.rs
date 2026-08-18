@@ -241,6 +241,11 @@ where
                         "research document exceeds its {MAX_CONTRACT_RECORDS}-record limit"
                     )));
                 }
+                if !record_has_consistent_domain_shape(&record) {
+                    return Err(A::Error::custom(
+                        "research record contradicts its own normalized fields",
+                    ));
+                }
                 records.push(record);
             }
             if records.is_empty() {
@@ -253,4 +258,19 @@ where
     }
 
     deserializer.deserialize_seq(BoundedRecords)
+}
+
+fn record_has_consistent_domain_shape(record: &ResearchOpportunity) -> bool {
+    let team_is_ordered = match (record.team_minimum, record.team_maximum) {
+        (Some(minimum), Some(maximum)) => minimum <= maximum,
+        _ => true,
+    };
+    let dates_are_ordered = match (record.announcement_date, record.submission_deadline) {
+        (Some(announced), Some(deadline)) => announced.at_utc_midnight() <= deadline.as_datetime(),
+        _ => true,
+    };
+    let hardware_is_named =
+        !record.prize_type.requires_hardware_description() || !record.hardware_prize.is_empty();
+
+    team_is_ordered && dates_are_ordered && hardware_is_named
 }

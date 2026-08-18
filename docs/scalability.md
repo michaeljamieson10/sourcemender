@@ -69,7 +69,8 @@ Accepted research documents stream at most 500 records and, within each one,
 at most 32 citations. Their canonical text ceilings, registered citation field,
 public citation URL, excerpt ceiling, team-size range, and prize-value ceiling
 are re-applied before downstream analysis can consume a document read from
-disk.
+disk. Team ranges, announcement/deadline order, and hardware-prize descriptions
+must also remain internally consistent.
 
 ## Peak-memory behavior
 

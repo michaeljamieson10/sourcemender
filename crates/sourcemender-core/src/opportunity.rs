@@ -637,10 +637,23 @@ mod tests {
         invalid_team["records"][0]["team_maximum"] = serde_json::json!(MAX_TEAM_SIZE + 1);
         assert!(serde_json::from_value::<ResearchDocument>(invalid_team).is_err());
 
+        let mut inverted_team = baseline.clone();
+        inverted_team["records"][0]["team_minimum"] = serde_json::json!(5);
+        inverted_team["records"][0]["team_maximum"] = serde_json::json!(4);
+        assert!(serde_json::from_value::<ResearchDocument>(inverted_team).is_err());
+
         let mut invalid_prize = baseline.clone();
         invalid_prize["records"][0]["estimated_prize_value_usd"] =
             serde_json::json!(MAX_PRIZE_VALUE_USD + 1);
         assert!(serde_json::from_value::<ResearchDocument>(invalid_prize).is_err());
+
+        let mut unnamed_hardware = baseline.clone();
+        unnamed_hardware["records"][0]["hardware_prize"] = serde_json::json!("");
+        assert!(serde_json::from_value::<ResearchDocument>(unnamed_hardware).is_err());
+
+        let mut impossible_dates = baseline.clone();
+        impossible_dates["records"][0]["announcement_date"] = serde_json::json!("2026-08-24");
+        assert!(serde_json::from_value::<ResearchDocument>(impossible_dates).is_err());
 
         let mut unknown_evidence_field = baseline.clone();
         unknown_evidence_field["records"][0]["source_evidence"][0]["field"] =
