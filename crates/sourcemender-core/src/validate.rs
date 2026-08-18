@@ -142,19 +142,6 @@ pub fn validate_document_bytes(
 ) -> ValidationOutcome {
     let fingerprint = Fingerprint::sha256(raw);
     let mut issues = Vec::new();
-    let failed = |issues: Vec<ValidationIssue>| ValidationOutcome {
-        report: ValidationReport {
-            schema_version: REPORT_SCHEMA_VERSION.to_owned(),
-            contract_id: contract.contract_id.clone(),
-            status: ValidationStatus::Failed,
-            record_count: 0,
-            payload_bytes: raw.len(),
-            payload_fingerprint: fingerprint,
-            issues,
-            validated_at: now,
-        },
-        document: None,
-    };
 
     if raw.len() > MAX_PAYLOAD_BYTES {
         issues.push(ValidationIssue::new(
@@ -164,7 +151,7 @@ pub fn validate_document_bytes(
                 raw.len()
             ),
         ));
-        return failed(issues);
+        return rejected_document(raw.len(), fingerprint, issues, contract, now);
     }
 
     let Ok(text) = std::str::from_utf8(raw) else {
@@ -172,103 +159,30 @@ pub fn validate_document_bytes(
             IssueCode::ResearchNotJson,
             "persisted document is not valid UTF-8",
         ));
-        return failed(issues);
+        return rejected_document(raw.len(), fingerprint, issues, contract, now);
     };
     let Ok(mut value) = serde_json::from_str::<Value>(text) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchNotJson,
             "persisted document is not valid JSON",
         ));
-        return failed(issues);
+        return rejected_document(raw.len(), fingerprint, issues, contract, now);
     };
     // Scan the complete envelope, not only `records`: provenance metadata or
     // an unknown top-level member must not become a place to hide private data.
     payload::scan_for_leaks(text, &mut issues);
-    let Some(object) = value.as_object_mut() else {
-        issues.push(ValidationIssue::new(
-            IssueCode::ResearchUnexpectedShape,
-            "persisted document must be a JSON object",
-        ));
-        return failed(issues);
+    let Some((records_value, collected_at)) =
+        admit_document_envelope(&mut value, contract, &mut issues)
+    else {
+        return rejected_document(raw.len(), fingerprint, issues, contract, now);
     };
-    if object.keys().any(|key| {
-        !matches!(
-            key.as_str(),
-            "schema_version" | "contract_id" | "collected_at" | "records"
-        )
-    }) {
-        issues.push(ValidationIssue::new(
-            IssueCode::ResearchUnexpectedShape,
-            "document has unknown top-level members",
-        ));
-        return failed(issues);
-    }
-    match object.get("schema_version").and_then(Value::as_str) {
-        None => {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchSchemaVersionMissing,
-                "document has no schema_version",
-            ));
-            return failed(issues);
-        }
-        Some(version) if version != crate::opportunity::SCHEMA_VERSION => {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchSchemaVersionInvalid,
-                format!(
-                    "expected {} but found {version}",
-                    crate::opportunity::SCHEMA_VERSION
-                ),
-            ));
-            return failed(issues);
-        }
-        Some(_) => {}
-    }
-    match object.get("contract_id").and_then(Value::as_str) {
-        Some(contract_id) if contract_id == contract.contract_id => {}
-        Some(contract_id) => {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchUnexpectedShape,
-                format!(
-                    "document declares contract `{contract_id}` but `{}` was requested",
-                    contract.contract_id
-                ),
-            ));
-            return failed(issues);
-        }
-        None => {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchUnexpectedShape,
-                "document has no contract_id",
-            ));
-            return failed(issues);
-        }
-    }
-    let collected_at = match object.get("collected_at").and_then(Value::as_str) {
-        Some(value) => match UtcTimestamp::parse(value) {
-            Ok(timestamp) => timestamp,
-            Err(_) => {
-                issues.push(ValidationIssue::new(
-                    IssueCode::ResearchUnexpectedShape,
-                    "document collected_at is not an RFC 3339 UTC timestamp",
-                ));
-                return failed(issues);
-            }
-        },
-        None => {
-            issues.push(ValidationIssue::new(
-                IssueCode::ResearchUnexpectedShape,
-                "document has no collected_at timestamp",
-            ));
-            return failed(issues);
-        }
-    };
-    let records_value = object.remove("records").unwrap_or(Value::Null);
+
     let Ok(payload) = serde_json::to_string(&records_value) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "persisted records could not be normalized as JSON",
         ));
-        return failed(issues);
+        return rejected_document(raw.len(), fingerprint, issues, contract, now);
     };
     let payload_fingerprint = Fingerprint::sha256(payload.as_bytes());
     let payload_bytes = payload.len();
@@ -287,6 +201,118 @@ pub fn validate_document_bytes(
         document.collected_at = collected_at;
     }
     outcome
+}
+
+/// Admit the versioned envelope and move out only its records subtree.
+fn admit_document_envelope(
+    value: &mut Value,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<(Value, UtcTimestamp)> {
+    let Some(object) = value.as_object_mut() else {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            "persisted document must be a JSON object",
+        ));
+        return None;
+    };
+    if object.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "schema_version" | "contract_id" | "collected_at" | "records"
+        )
+    }) {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            "document has unknown top-level members",
+        ));
+        return None;
+    }
+    match object.get("schema_version").and_then(Value::as_str) {
+        None => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchSchemaVersionMissing,
+                "document has no schema_version",
+            ));
+            return None;
+        }
+        Some(version) if version != crate::opportunity::SCHEMA_VERSION => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchSchemaVersionInvalid,
+                format!(
+                    "expected {} but found {version}",
+                    crate::opportunity::SCHEMA_VERSION
+                ),
+            ));
+            return None;
+        }
+        Some(_) => {}
+    }
+    match object.get("contract_id").and_then(Value::as_str) {
+        Some(contract_id) if contract_id == contract.contract_id => {}
+        Some(contract_id) => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchUnexpectedShape,
+                format!(
+                    "document declares contract `{contract_id}` but `{}` was requested",
+                    contract.contract_id
+                ),
+            ));
+            return None;
+        }
+        None => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchUnexpectedShape,
+                "document has no contract_id",
+            ));
+            return None;
+        }
+    }
+    let collected_at = match object.get("collected_at").and_then(Value::as_str) {
+        Some(value) => match UtcTimestamp::parse(value) {
+            Ok(timestamp) => timestamp,
+            Err(_) => {
+                issues.push(ValidationIssue::new(
+                    IssueCode::ResearchUnexpectedShape,
+                    "document collected_at is not an RFC 3339 UTC timestamp",
+                ));
+                return None;
+            }
+        },
+        None => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchUnexpectedShape,
+                "document has no collected_at timestamp",
+            ));
+            return None;
+        }
+    };
+    Some((
+        object.remove("records").unwrap_or(Value::Null),
+        collected_at,
+    ))
+}
+
+fn rejected_document(
+    payload_bytes: usize,
+    payload_fingerprint: Fingerprint,
+    issues: Vec<ValidationIssue>,
+    contract: &ExtractionContract,
+    validated_at: UtcTimestamp,
+) -> ValidationOutcome {
+    ValidationOutcome {
+        report: ValidationReport {
+            schema_version: REPORT_SCHEMA_VERSION.to_owned(),
+            contract_id: contract.contract_id.clone(),
+            status: ValidationStatus::Failed,
+            record_count: 0,
+            payload_bytes,
+            payload_fingerprint,
+            issues,
+            validated_at,
+        },
+        document: None,
+    }
 }
 
 fn check_record_count(
