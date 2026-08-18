@@ -16,6 +16,7 @@ impl Fingerprint {
     pub const HEX_LEN: usize = 64;
 
     /// Wrap an already computed 32-byte SHA-256 digest.
+    #[must_use]
     pub const fn from_digest(digest: [u8; Self::BYTE_LEN]) -> Self {
         Self(digest)
     }
@@ -36,9 +37,16 @@ impl Fingerprint {
     }
 
     /// Hash all bytes from a reader without loading the whole input at once.
+    ///
+    /// The fixed-size streaming buffer lives on the heap so concurrent hashing
+    /// does not consume 64 KiB of stack space per worker.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reader's I/O error if any input chunk cannot be read.
     pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<Self> {
         let mut hasher = Sha256::new();
-        let mut buffer = [0_u8; 64 * 1024];
+        let mut buffer = vec![0_u8; 64 * 1024].into_boxed_slice();
         loop {
             let read = reader.read(&mut buffer)?;
             if read == 0 {
@@ -50,11 +58,13 @@ impl Fingerprint {
     }
 
     /// Borrow the raw 32-byte digest.
+    #[must_use]
     pub const fn as_bytes(&self) -> &[u8; Self::BYTE_LEN] {
         &self.0
     }
 
     /// Encode the complete digest as lowercase hexadecimal.
+    #[must_use]
     pub fn to_hex(self) -> String {
         const HEX: &[u8; 16] = b"0123456789abcdef";
         let mut output = String::with_capacity(Self::HEX_LEN);
@@ -66,6 +76,7 @@ impl Fingerprint {
     }
 
     /// Return at most `characters` leading characters of the canonical digest.
+    #[must_use]
     pub fn short(self, characters: usize) -> String {
         let hex = self.to_hex();
         hex[..characters.min(Self::HEX_LEN)].to_owned()
@@ -125,6 +136,8 @@ const fn decode_nibble(value: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Cursor;
+
     use super::*;
 
     #[test]
@@ -141,6 +154,16 @@ mod tests {
         assert_eq!(
             Fingerprint::sha256_namespaced("observation", b"{\"domain\":\"audio\"}"),
             expected
+        );
+    }
+
+    #[test]
+    fn reader_hash_matches_in_memory_hash_across_buffer_boundaries() {
+        let bytes = vec![0x5a; 64 * 1024 + 17];
+
+        assert_eq!(
+            Fingerprint::sha256_reader(Cursor::new(&bytes)).unwrap(),
+            Fingerprint::sha256(&bytes)
         );
     }
 

@@ -11,6 +11,11 @@ pub struct UtcTimestamp(OffsetDateTime);
 
 impl UtcTimestamp {
     /// Parse an RFC 3339 timestamp whose offset is exactly UTC.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FoundationError::InvalidTimestamp`] if `value` is not RFC
+    /// 3339 or identifies a non-UTC offset.
     pub fn parse(value: &str) -> Result<Self, FoundationError> {
         let parsed = OffsetDateTime::parse(value, &Rfc3339).map_err(|_| {
             FoundationError::InvalidTimestamp {
@@ -26,17 +31,20 @@ impl UtcTimestamp {
     }
 
     /// Read the current UTC time, normally truncated to whole seconds.
+    #[must_use]
     pub fn now() -> Self {
         let now = OffsetDateTime::now_utc();
         Self(now.replace_nanosecond(0).unwrap_or(now))
     }
 
     /// Expose the validated timestamp to callers using the `time` crate.
+    #[must_use]
     pub const fn as_datetime(self) -> OffsetDateTime {
         self.0
     }
 
     /// Format the timestamp in canonical RFC 3339 UTC form.
+    #[must_use]
     pub fn to_rfc3339(self) -> String {
         let mut value = format!(
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
@@ -60,6 +68,7 @@ impl UtcTimestamp {
     /// Emit the UTC offset spelling used by the existing Python-v1 learning
     /// records. Parsing treats `Z` and `+00:00` as the same instant, while
     /// canonical learning output retains this compatibility spelling.
+    #[must_use]
     pub fn to_python_v1(self) -> String {
         let mut canonical = self.to_rfc3339();
         if canonical.ends_with('Z') {

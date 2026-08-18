@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-/// Validation failures for SourceMender's portable value types.
+/// Validation failures for `SourceMender`'s portable value types.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum FoundationError {
     /// A SHA-256 fingerprint was not exactly 64 hexadecimal characters.

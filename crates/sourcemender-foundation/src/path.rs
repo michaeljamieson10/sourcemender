@@ -14,6 +14,12 @@ pub struct ProjectRelativePath(String);
 
 impl ProjectRelativePath {
     /// Admit a canonical, traversal-free path relative to a project root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FoundationError::AbsolutePath`] for private or absolute paths,
+    /// and [`FoundationError::UnsafePath`] for empty, traversing, or
+    /// non-canonical relative paths.
     pub fn new(value: impl AsRef<str>) -> Result<Self, FoundationError> {
         let value = value.as_ref();
         if contains_private_path(value) {
@@ -36,16 +42,23 @@ impl ProjectRelativePath {
     }
 
     /// Borrow the canonical `/`-separated spelling.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Convert the portable spelling to the host's path type.
+    #[must_use]
     pub fn to_path_buf(&self) -> PathBuf {
         PathBuf::from(&self.0)
     }
 
     /// Append one relative child path and validate the combined result.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same validation errors as [`Self::new`] when `child` would
+    /// make the combined path private, absolute, traversing, or non-canonical.
     pub fn join(&self, child: impl AsRef<str>) -> Result<Self, FoundationError> {
         Self::new(format!("{}/{}", self.as_str(), child.as_ref()))
     }

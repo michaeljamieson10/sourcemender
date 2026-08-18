@@ -1,11 +1,13 @@
 //! Shared detection of credentials and private filesystem references.
 
-/// True when a secret-shaped prefix match at byte `start` sits inside a URL:
-/// the enclosing whitespace/quote-bounded token contains `://` before the
+/// True when a secret-shaped prefix match at byte `start` sits inside a URL.
+///
+/// The enclosing whitespace/quote-bounded token must contain `://` before the
 /// match. News-citation slugs like `https://…/news/sk-group-and-nvidia-…`
 /// are dictionary words, not credentials; every privacy scanner that hunts
-/// prefixed keys (sk-, ghp_, …) applies this same exemption so a legitimate
+/// prefixed keys (`sk-`, `ghp_`, …) applies this same exemption so a legitimate
 /// source URL never rejects an artifact while bare keys are still caught.
+#[must_use]
 pub fn secret_prefix_is_inside_url(value: &str, start: usize) -> bool {
     let token_start = value[..start]
         .char_indices()

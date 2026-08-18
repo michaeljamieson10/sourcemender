@@ -1,4 +1,4 @@
-//! Small validated primitives shared by SourceMender's deterministic core.
+//! Small validated primitives shared by `SourceMender`'s deterministic core.
 
 #![cfg_attr(
     not(test),
