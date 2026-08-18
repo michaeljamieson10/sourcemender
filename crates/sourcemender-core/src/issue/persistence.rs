@@ -1,6 +1,6 @@
 //! Shared bounded admission for persisted issue-code sets.
 
-use std::{collections::BTreeSet, fmt};
+use std::fmt;
 
 use super::IssueCode;
 
@@ -55,12 +55,11 @@ where
 
             let limit = IssueCode::all().len();
             let mut codes = Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(limit));
-            let mut seen = BTreeSet::new();
             while let Some(code) = sequence.next_element()? {
                 if codes.len() == limit {
                     return Err(A::Error::custom("issue-code list exceeds its registry"));
                 }
-                if !seen.insert(code) {
+                if codes.contains(&code) {
                     return Err(A::Error::custom("issue-code list repeats a code"));
                 }
                 codes.push(code);

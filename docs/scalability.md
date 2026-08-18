@@ -81,6 +81,8 @@ directly rather than retaining a second tree of allocated origin labels.
 Persisted heal requests stream no more than the 18 registered fields and 26
 registered issue codes, reject duplicates, and require at least one named
 diagnosis while still allowing an empty field list for structural failures.
+Those closed, ordered vectors are also their own uniqueness sets; replay does
+not allocate a second search tree for a vocabulary it already retains.
 Accepted research documents stream at most 500 records and, within each one,
 at most 32 citations. Their canonical text ceilings, registered citation field,
 public citation URL, excerpt ceiling, team-size range, and prize-value ceiling

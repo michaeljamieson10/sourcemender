@@ -1,6 +1,5 @@
 //! Bounded admission for persisted extraction contracts.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::Deserialize;
@@ -135,12 +134,11 @@ where
 
             let limit = FieldName::all().len();
             let mut fields = Vec::with_capacity(sequence.size_hint().unwrap_or(0).min(limit));
-            let mut seen = BTreeSet::new();
             while let Some(field) = sequence.next_element()? {
                 if fields.len() == limit {
                     return Err(A::Error::custom("contract has too many required fields"));
                 }
-                if !seen.insert(field) {
+                if fields.contains(&field) {
                     return Err(A::Error::custom("contract repeats a required field"));
                 }
                 fields.push(field);
