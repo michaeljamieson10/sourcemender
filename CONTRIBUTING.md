@@ -15,9 +15,9 @@ Rust dependencies, the gate makes no project-service or model calls.
 2. Extend a typed registry or state machine instead of adding a parallel string
    convention. The primary registries are `FieldName`, `IssueCode`,
    `ScraperOperation`, `RunState`, and `CheckId`. Their compile-time checks make
-   row order, stable-identity uniqueness, and nonempty reviewer text part of
-   the build; contract profiles also prove their basic bounds and field
-   uniqueness there.
+   row order, canonical ASCII identity syntax, stable-identity uniqueness, and
+   nonempty reviewer text part of the build; contract profiles also prove
+   their basic bounds and field uniqueness there.
 3. Add a regression test at the boundary the change affects. Failure tests
    should assert the stable issue or verification code, not incidental prose.
    Keep substantial unit suites in the feature's adjacent `tests.rs` so the
@@ -27,6 +27,8 @@ Rust dependencies, the gate makes no project-service or model calls.
    version, dependency policy, and advisory checks. The MSRV gate uses the
    declared Rust 1.88 toolchain; install it once with
    `rustup toolchain install 1.88.0 --profile minimal`.
+   `deny.toml` documents the two unavoidable transitive major-version splits;
+   any new duplicate dependency is a gate failure rather than an ignored warning.
 5. Keep each commit narrow enough that its invariant is clear from the diff.
 
 ## Invariants that changes must preserve
