@@ -13,6 +13,8 @@
 //!    for, so a stale decision cannot be replayed against different collector
 //!    state.
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -155,6 +157,28 @@ impl RunJournal {
         detail: impl AsRef<str>,
         fingerprint: Option<Fingerprint>,
     ) -> Result<(), RunError> {
+        self.transition_detail(next, at, Cow::Borrowed(detail.as_ref()), fingerprint)
+    }
+
+    /// Record an internally assembled explanation without copying it again.
+    fn transition_owned(
+        &mut self,
+        next: RunState,
+        at: UtcTimestamp,
+        detail: String,
+        fingerprint: Option<Fingerprint>,
+    ) -> Result<(), RunError> {
+        self.transition_detail(next, at, Cow::Owned(detail), fingerprint)
+    }
+
+    /// One admission-and-mutation path for borrowed and already owned detail.
+    fn transition_detail(
+        &mut self,
+        next: RunState,
+        at: UtcTimestamp,
+        detail: Cow<'_, str>,
+        fingerprint: Option<Fingerprint>,
+    ) -> Result<(), RunError> {
         self.ensure_transition(next)?;
         self.ensure_event_capacity(1)?;
         if at < self.updated_at {
@@ -163,14 +187,13 @@ impl RunJournal {
                 next: at,
             });
         }
-        let detail = detail.as_ref();
-        persistence::validate_event_detail(detail)?;
+        persistence::validate_event_detail(&detail)?;
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
             state: next,
             at,
-            detail: detail.to_owned(),
+            detail: detail.into_owned(),
             fingerprint,
         });
         self.state = next;
@@ -195,7 +218,7 @@ impl RunJournal {
                 max: self.max_heal_rounds,
             });
         }
-        self.transition(
+        self.transition_owned(
             RunState::HealRequested,
             at,
             format!(
@@ -262,7 +285,7 @@ impl RunJournal {
             return Err(RunError::InvalidProposalText { field, max });
         }
         self.check_proposal_lineage(proposal, at)?;
-        self.transition(
+        self.transition_owned(
             RunState::HealProposed,
             at,
             format!("Bright Data reported status {}", proposal.status),

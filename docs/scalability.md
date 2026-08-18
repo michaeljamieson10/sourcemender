@@ -171,6 +171,11 @@ registered secret actually matches. Clean output therefore enters the generic
 shape redactor without an otherwise redundant response-sized copy, and
 registering the same secret twice cannot multiply later scans.
 
+Run transitions share one admission-and-mutation path for operator detail.
+Borrowed explanations allocate only after every state, capacity, time, privacy,
+and size check passes; internally formatted explanations transfer their owned
+buffer into the bounded journal event instead of being copied again.
+
 Text that is kept only as a bounded prefix—record fields, discovery titles,
 validation issue details, AI request excerpts, and model-authored prose—is
 whitespace-normalized directly into that bounded destination. Rejected record
