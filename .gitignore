@@ -27,5 +27,23 @@ evidence/live-bright-data/2026-08-17-breadth-campaign-01/search/
 # not submission evidence. Keep them locally without publishing them.
 evidence/live-bright-data/report.html.tmp-*.verification-failure.png
 
+# Showcase candidates commit their scripts, receipts, provenance, review
+# frames, and a small narration preview. The heavy media — 4K masters, WAV
+# takes, the browser plate, and per-frame previews — stays local beside them,
+# never deleted, with every byte identified by hash in the provenance files.
+showcase/*/media/
+showcase/*/work/plate.png
+showcase/*/work/preview/
+showcase/*/narration/*.wav
+showcase/*/narration/private-tooling/
+showcase/*/thumbnail/*.local.png
+
 __pycache__/
 *.py[cod]
+
+# React evidence-experience build and browser-test outputs are reproducible
+# from checked-in source. Keep dependencies and transient test artifacts local.
+apps/evidence-experience/node_modules/
+apps/evidence-experience/dist/
+apps/evidence-experience/test-results/
+apps/evidence-experience/playwright-report/

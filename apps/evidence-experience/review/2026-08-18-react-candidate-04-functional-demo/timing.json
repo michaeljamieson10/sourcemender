@@ -1,0 +1,48 @@
+{
+  "narration_lead_ms": 1800,
+  "tail_ms": 72500,
+  "record_to_sync_ms": 2918,
+  "total_wall_ms": 75422,
+  "beats": [
+    {
+      "narrationMs": 9700,
+      "label": "click-run",
+      "wallMs": 10494
+    },
+    {
+      "narrationMs": 20500,
+      "label": "glance-request",
+      "wallMs": 20830
+    },
+    {
+      "narrationMs": 31100,
+      "label": "click-approve",
+      "wallMs": 31874
+    },
+    {
+      "narrationMs": 35500,
+      "label": "settle-record",
+      "wallMs": 35763
+    },
+    {
+      "narrationMs": 50300,
+      "label": "open-excerpt",
+      "wallMs": 51094
+    },
+    {
+      "narrationMs": 54400,
+      "label": "close-excerpt",
+      "wallMs": 54415
+    },
+    {
+      "narrationMs": 55600,
+      "label": "click-verify",
+      "wallMs": 56390
+    },
+    {
+      "narrationMs": 60600,
+      "label": "payoff",
+      "wallMs": 60896
+    }
+  ]
+}

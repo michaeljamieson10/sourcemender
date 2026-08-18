@@ -1,0 +1,22 @@
+{
+  "schema_version": "sourcemender.public-media-provenance.v1",
+  "created_at": "2026-08-18T21:05:00Z",
+  "purpose": "Serve the 64-second functional walkthrough locally from the production build, with no remote dependency. The long-form 4K presentation film is a separate artifact and is deliberately not part of this repository.",
+  "files": {
+    "sourcemender-functional-walkthrough-64s.mp4": {
+      "sha256": "566b3ea71cdc2f27f9f68430d0b08a18011acbc9f3d5bf81abe6c91620ae010f",
+      "byte_identical_copy_of": "review/2026-08-18-react-candidate-04-functional-demo/narrated-demo-1440x900.trim1.5s-1.15x.mp4",
+      "streams": "H.264 1440x900 @ 25 fps + AAC 48 kHz stereo",
+      "duration_seconds": 64.12,
+      "derivation": "the candidate-04 narrated demo recording with the first 1.5 s trimmed and a pitch-preserving 1.15x speed treatment"
+    },
+    "sourcemender-functional-walkthrough-poster.png": {
+      "sha256": "0284c3799f0b77b24cc07ed8905d598f9333da4631dd91cae3ed0c9da9f65449",
+      "byte_identical_copy_of": "review/2026-08-18-react-candidate-04-functional-demo/05-desktop-verified.png"
+    },
+    "sourcemender-functional-walkthrough-64s.en.vtt": {
+      "sha256": "396933b7570b2204eafb2a2167dddb498d2dfcf99c5a69bcf913b957affdcc9b",
+      "derivation": "sentence captions of the exact narration script, timed from the ASR word timestamps of the selected take mapped through the trim and speed treatment"
+    }
+  }
+}

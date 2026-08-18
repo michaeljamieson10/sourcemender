@@ -1,0 +1,39 @@
+{
+  "schema_version": "sourcemender.ui-candidate-provenance.v1",
+  "candidate": "react-evidence-experience-02-fable-polish",
+  "created_at": "2026-08-18T04:08:00Z",
+  "reason": "Win-quality polish pass over the preserved Codex baseline: receipt-scale chronology, tablist stage machine with keyboard and deep links, auto-play progress, excerpt paging with a mobile bottom sheet, verification expand-all, an imported-bytes proof trail, section nav with scroll progress, a bundled variable font, and a derived (not hardcoded) recovery figure. Verified claims, role boundaries, and the deterministic run data are unchanged.",
+  "parent_candidate": "react-evidence-experience-01",
+  "parent_commit": "9981d84fa5211766e7c1857a042cb0fd02bf84aa",
+  "parent_review_set": "review/2026-08-18-react-candidate-01 (preserved unmodified)",
+  "review_set": "review/2026-08-18-react-candidate-02-fable-polish",
+  "source_branch": "agent/sourcemender-uiux-fable",
+  "source_commit": "32dd7b600ac51b5b57616458887efdc8671d2f99",
+  "candidate_branch": "agent/sourcemender-react-fable-polish",
+  "source_run": "run-20260817-182340",
+  "framework": {
+    "runtime": "React 19.2.8",
+    "language": "TypeScript 7.0.2",
+    "build": "Vite 8.2.1",
+    "browser_qa": "Playwright 1.62.1"
+  },
+  "sources": [
+    { "path": "receipt.json", "sha256": "abda95e7b77cb9d00d68d7dd876549421f5f3fceb6491e31c07d1a92906e4a9b" },
+    { "path": "validation-1.json", "sha256": "5d82fbba4bb145fdd13b2ea28842ad931855c0afa4dd1c9ca7bfdc86d414548e" },
+    { "path": "heal-request.json", "sha256": "a0082857b5ccf2ef28b316f47dcc3fde05adbf38808da7e6a03115ba8aefdd33" },
+    { "path": "heal-proposal.json", "sha256": "f09d78dcbdcef962c753a6337a8b45bbf7e635c7f03b717dca6176cdb797e547" },
+    { "path": "approval.json", "sha256": "2c1ce0bae7461c206c5873e91a435e229adbea2c156affd43c4a8754010086b7" },
+    { "path": "collect-1.json", "sha256": "9b424f9f91a3e8fedba95bece19406be4471f870325e58a6562cfeb83fc5ae93" },
+    { "path": "collect-2.json", "sha256": "be84370c99c4f30fdf55e734f7ccf5825cea3a95b611e9adb9250d8364639f5c" },
+    { "path": "validation-2.json", "sha256": "fb768a9ecbde9e7a80f0bffd04c1b0aa46e4e6b004621c1c30c0feb2302339d0" },
+    { "path": "document.json", "sha256": "0e4614f8953270b2b9a5212a08e5d78e5b8166683f2d5390c2039248fdc10827" },
+    { "path": "verification.json", "sha256": "e22d3e0abc753bef94ded3658087fdf45d4c67fbb163bb05f6bed0a27ef2f836" }
+  ],
+  "preservation": {
+    "replaced_existing_asset": false,
+    "regenerated_existing_media": false,
+    "modified_minimax_h3_asset": false,
+    "published": false,
+    "pushed": false
+  }
+}

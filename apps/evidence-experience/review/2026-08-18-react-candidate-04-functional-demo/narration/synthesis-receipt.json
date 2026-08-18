@@ -1,0 +1,63 @@
+{
+  "schema_version": "sourcemender.narration-synthesis-receipt.v2",
+  "created_at": "2026-08-18T18:16:05Z",
+  "reason": "Voiceover for review candidate 04: narrate the functional live-run replay demo \u2014 the actor operates Run, Approve, source excerpt, and Verify while the machine repairs the record.",
+  "engine": {
+    "service": "Fish Audio S2.1 Pro hosted API via the established typed adapter",
+    "logical_provider": "fish_s21_hosted",
+    "model": "s2.1-pro-free",
+    "decode_profile": {
+      "top_p": 0.45,
+      "temperature": 0.24,
+      "repetition_penalty": 1.04,
+      "top_k": 30
+    },
+    "narrator_reference": {
+      "source": "operator's existing hosted reference voice, resolved from the local secret mechanism",
+      "reference_id_sha256": "1c7d0e72f3ce32cc6c3a7e8c518863c61a0a083defa020cdde4049607f45fb2b",
+      "matches_established_narrator_prefix": true
+    }
+  },
+  "source_relationship": {
+    "narration_script": "narration/script.txt",
+    "script_sha256": "2b24a4134c7c9cd166ee696392e735d26f2c8a4280f4a0104b32c3b0b410edab",
+    "narrates": "the interactive replay of run-20260817-182340, driven from the checked-in run files listed in provenance.json",
+    "claims_basis": "every spoken figure (5/9, 9/9, 14/14, ~180 s recovery, ~3-minute heal) restates receipt-derived on-screen content; roles stated as SourceMender decides / Bright Data retrieves and repairs / a person approves"
+  },
+  "takes": [
+    {
+      "take": 1,
+      "seed": 42,
+      "preserved_as": "take1.flac",
+      "flac_sha256": "294d5eee6c3b1f418561702b3d744ef960fde5ea5d5a35b48550aa4d6994625e",
+      "source_wav_sha256": "7778b30a014654a6d41040dca78084da8212aa0a894005593f48c39bef77932e",
+      "pcm_lossless_roundtrip_verified": true,
+      "duration_seconds": 71.163
+    },
+    {
+      "take": 2,
+      "seed": 143,
+      "preserved_as": "take2.flac",
+      "flac_sha256": "0e36f61011c816f139a237c8edf23284d45233f3f1cc751900ba8a192e8b0d2e",
+      "source_wav_sha256": "1c46a88a211dc571fdfba0b340cf5e318ae58b787790377d5523f0643651ea27",
+      "pcm_lossless_roundtrip_verified": true,
+      "duration_seconds": 71.403
+    },
+    {
+      "take": 3,
+      "seed": 244,
+      "preserved_as": "take3.flac",
+      "flac_sha256": "47679f85b6fb25068e47e4148173d5fb2b7d3e89f585b78144e795d742a0b69a",
+      "source_wav_sha256": "40c5fbfcc7c5d259b384832fb68784568540a3f9cb8660e61d3cfa6a553d51e3",
+      "pcm_lossless_roundtrip_verified": true,
+      "duration_seconds": 72.217
+    }
+  ],
+  "selection": {
+    "selected_take": "take1.flac",
+    "rule": "verbatim takes only, fewest inserted tokens first, then highest coverage",
+    "verbatim_and_clean": true,
+    "asr_receipt": "narration/asr/verification-report.json"
+  },
+  "no_secret_values_present": true
+}

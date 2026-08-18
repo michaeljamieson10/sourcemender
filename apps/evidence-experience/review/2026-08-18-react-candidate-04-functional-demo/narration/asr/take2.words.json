@@ -1,0 +1,711 @@
+{
+  "take": "take2.wav",
+  "model": "large-v3-turbo",
+  "duration": 71.403,
+  "coverage": 1.0,
+  "missing_tokens": [],
+  "inserted_tokens": [],
+  "transcript": "this is source mender one verified live run preserved as evidence ready to replay nine required fields let's run it bright data's collector answers and the gate rejects it five of nine the four missing fields are named exactly source mender writes the repair request itself only those four fields one round and it stops nothing ships until a person decides approving now bright data rebuilds and reruns the collector nearly three minutes live compressed here nine of nine the four gaps fill with real values and the five good fields haven't moved each recovery is evidence -backed the deadline arrives with the exact words of the public page now prove it 14 deterministic checks replay the stored bytes 14 of 14 5 of 9 to 9 of 9 1 approved repair 180 seconds of live recovery that's source mender",
+  "words": [
+    {
+      "word": "this",
+      "start": 0.0,
+      "end": 0.38
+    },
+    {
+      "word": "is",
+      "start": 0.38,
+      "end": 0.7
+    },
+    {
+      "word": "source",
+      "start": 0.7,
+      "end": 1.06
+    },
+    {
+      "word": "mender",
+      "start": 1.06,
+      "end": 1.48
+    },
+    {
+      "word": "one",
+      "start": 1.48,
+      "end": 2.32
+    },
+    {
+      "word": "verified",
+      "start": 2.32,
+      "end": 2.88
+    },
+    {
+      "word": "live",
+      "start": 2.88,
+      "end": 3.56
+    },
+    {
+      "word": "run",
+      "start": 3.56,
+      "end": 3.98
+    },
+    {
+      "word": "preserved",
+      "start": 3.98,
+      "end": 4.9
+    },
+    {
+      "word": "as",
+      "start": 4.9,
+      "end": 5.18
+    },
+    {
+      "word": "evidence",
+      "start": 5.18,
+      "end": 5.66
+    },
+    {
+      "word": "ready",
+      "start": 5.66,
+      "end": 6.44
+    },
+    {
+      "word": "to",
+      "start": 6.44,
+      "end": 6.68
+    },
+    {
+      "word": "replay",
+      "start": 6.68,
+      "end": 7.22
+    },
+    {
+      "word": "nine",
+      "start": 7.81,
+      "end": 8.24
+    },
+    {
+      "word": "required",
+      "start": 8.24,
+      "end": 8.98
+    },
+    {
+      "word": "fields",
+      "start": 8.98,
+      "end": 9.54
+    },
+    {
+      "word": "let's",
+      "start": 9.54,
+      "end": 10.64
+    },
+    {
+      "word": "run",
+      "start": 10.64,
+      "end": 11.02
+    },
+    {
+      "word": "it",
+      "start": 11.02,
+      "end": 11.36
+    },
+    {
+      "word": "bright",
+      "start": 11.36,
+      "end": 11.92
+    },
+    {
+      "word": "data's",
+      "start": 11.92,
+      "end": 12.36
+    },
+    {
+      "word": "collector",
+      "start": 12.36,
+      "end": 12.72
+    },
+    {
+      "word": "answers",
+      "start": 12.72,
+      "end": 13.5
+    },
+    {
+      "word": "and",
+      "start": 13.5,
+      "end": 14.0
+    },
+    {
+      "word": "the",
+      "start": 14.0,
+      "end": 14.14
+    },
+    {
+      "word": "gate",
+      "start": 14.14,
+      "end": 14.44
+    },
+    {
+      "word": "rejects",
+      "start": 14.44,
+      "end": 15.18
+    },
+    {
+      "word": "it",
+      "start": 15.18,
+      "end": 15.38
+    },
+    {
+      "word": "five",
+      "start": 15.38,
+      "end": 16.4
+    },
+    {
+      "word": "of",
+      "start": 16.4,
+      "end": 16.68
+    },
+    {
+      "word": "nine",
+      "start": 16.68,
+      "end": 17.02
+    },
+    {
+      "word": "the",
+      "start": 17.02,
+      "end": 17.8
+    },
+    {
+      "word": "four",
+      "start": 17.8,
+      "end": 18.06
+    },
+    {
+      "word": "missing",
+      "start": 18.06,
+      "end": 18.36
+    },
+    {
+      "word": "fields",
+      "start": 18.36,
+      "end": 18.82
+    },
+    {
+      "word": "are",
+      "start": 18.82,
+      "end": 19.14
+    },
+    {
+      "word": "named",
+      "start": 19.14,
+      "end": 19.5
+    },
+    {
+      "word": "exactly",
+      "start": 19.5,
+      "end": 20.32
+    },
+    {
+      "word": "source",
+      "start": 20.32,
+      "end": 21.48
+    },
+    {
+      "word": "mender",
+      "start": 21.48,
+      "end": 21.82
+    },
+    {
+      "word": "writes",
+      "start": 21.82,
+      "end": 22.18
+    },
+    {
+      "word": "the",
+      "start": 22.18,
+      "end": 22.42
+    },
+    {
+      "word": "repair",
+      "start": 22.42,
+      "end": 22.76
+    },
+    {
+      "word": "request",
+      "start": 22.76,
+      "end": 23.38
+    },
+    {
+      "word": "itself",
+      "start": 23.38,
+      "end": 24.06
+    },
+    {
+      "word": "only",
+      "start": 24.06,
+      "end": 24.86
+    },
+    {
+      "word": "those",
+      "start": 24.86,
+      "end": 25.14
+    },
+    {
+      "word": "four",
+      "start": 25.14,
+      "end": 25.38
+    },
+    {
+      "word": "fields",
+      "start": 25.38,
+      "end": 25.88
+    },
+    {
+      "word": "one",
+      "start": 25.88,
+      "end": 26.54
+    },
+    {
+      "word": "round",
+      "start": 26.54,
+      "end": 27.06
+    },
+    {
+      "word": "and",
+      "start": 27.06,
+      "end": 27.56
+    },
+    {
+      "word": "it",
+      "start": 27.56,
+      "end": 27.78
+    },
+    {
+      "word": "stops",
+      "start": 27.78,
+      "end": 28.32
+    },
+    {
+      "word": "nothing",
+      "start": 28.32,
+      "end": 29.3
+    },
+    {
+      "word": "ships",
+      "start": 29.3,
+      "end": 29.74
+    },
+    {
+      "word": "until",
+      "start": 29.74,
+      "end": 30.2
+    },
+    {
+      "word": "a",
+      "start": 30.2,
+      "end": 30.4
+    },
+    {
+      "word": "person",
+      "start": 30.4,
+      "end": 30.76
+    },
+    {
+      "word": "decides",
+      "start": 30.76,
+      "end": 31.46
+    },
+    {
+      "word": "approving",
+      "start": 31.46,
+      "end": 32.52
+    },
+    {
+      "word": "now",
+      "start": 32.52,
+      "end": 32.88
+    },
+    {
+      "word": "bright",
+      "start": 33.28,
+      "end": 33.74
+    },
+    {
+      "word": "data",
+      "start": 33.74,
+      "end": 34.38
+    },
+    {
+      "word": "rebuilds",
+      "start": 34.38,
+      "end": 35.22
+    },
+    {
+      "word": "and",
+      "start": 35.22,
+      "end": 35.5
+    },
+    {
+      "word": "reruns",
+      "start": 35.5,
+      "end": 36.1
+    },
+    {
+      "word": "the",
+      "start": 36.1,
+      "end": 36.3
+    },
+    {
+      "word": "collector",
+      "start": 36.3,
+      "end": 36.78
+    },
+    {
+      "word": "nearly",
+      "start": 36.78,
+      "end": 38.02
+    },
+    {
+      "word": "three",
+      "start": 38.02,
+      "end": 38.46
+    },
+    {
+      "word": "minutes",
+      "start": 38.46,
+      "end": 38.84
+    },
+    {
+      "word": "live",
+      "start": 38.84,
+      "end": 39.24
+    },
+    {
+      "word": "compressed",
+      "start": 39.24,
+      "end": 40.0
+    },
+    {
+      "word": "here",
+      "start": 40.0,
+      "end": 40.38
+    },
+    {
+      "word": "nine",
+      "start": 40.38,
+      "end": 41.2
+    },
+    {
+      "word": "of",
+      "start": 41.2,
+      "end": 41.46
+    },
+    {
+      "word": "nine",
+      "start": 41.46,
+      "end": 41.76
+    },
+    {
+      "word": "the",
+      "start": 41.76,
+      "end": 42.12
+    },
+    {
+      "word": "four",
+      "start": 42.12,
+      "end": 42.36
+    },
+    {
+      "word": "gaps",
+      "start": 42.36,
+      "end": 42.76
+    },
+    {
+      "word": "fill",
+      "start": 42.76,
+      "end": 43.3
+    },
+    {
+      "word": "with",
+      "start": 43.3,
+      "end": 43.5
+    },
+    {
+      "word": "real",
+      "start": 43.5,
+      "end": 43.78
+    },
+    {
+      "word": "values",
+      "start": 43.78,
+      "end": 44.38
+    },
+    {
+      "word": "and",
+      "start": 44.38,
+      "end": 44.96
+    },
+    {
+      "word": "the",
+      "start": 44.96,
+      "end": 45.08
+    },
+    {
+      "word": "five",
+      "start": 45.08,
+      "end": 45.34
+    },
+    {
+      "word": "good",
+      "start": 45.34,
+      "end": 45.58
+    },
+    {
+      "word": "fields",
+      "start": 45.58,
+      "end": 46.04
+    },
+    {
+      "word": "haven't",
+      "start": 46.04,
+      "end": 46.64
+    },
+    {
+      "word": "moved",
+      "start": 46.64,
+      "end": 47.08
+    },
+    {
+      "word": "each",
+      "start": 47.08,
+      "end": 48.06
+    },
+    {
+      "word": "recovery",
+      "start": 48.06,
+      "end": 48.54
+    },
+    {
+      "word": "is",
+      "start": 48.54,
+      "end": 49.06
+    },
+    {
+      "word": "evidence",
+      "start": 49.06,
+      "end": 49.58
+    },
+    {
+      "word": "-backed",
+      "start": 49.58,
+      "end": 50.16
+    },
+    {
+      "word": "the",
+      "start": 50.16,
+      "end": 50.74
+    },
+    {
+      "word": "deadline",
+      "start": 50.74,
+      "end": 51.08
+    },
+    {
+      "word": "arrives",
+      "start": 51.08,
+      "end": 51.64
+    },
+    {
+      "word": "with",
+      "start": 51.64,
+      "end": 52.0
+    },
+    {
+      "word": "the",
+      "start": 52.0,
+      "end": 52.14
+    },
+    {
+      "word": "exact",
+      "start": 52.14,
+      "end": 52.48
+    },
+    {
+      "word": "words",
+      "start": 52.48,
+      "end": 52.88
+    },
+    {
+      "word": "of",
+      "start": 52.88,
+      "end": 53.14
+    },
+    {
+      "word": "the",
+      "start": 53.14,
+      "end": 53.26
+    },
+    {
+      "word": "public",
+      "start": 53.26,
+      "end": 53.62
+    },
+    {
+      "word": "page",
+      "start": 53.62,
+      "end": 54.08
+    },
+    {
+      "word": "now",
+      "start": 54.08,
+      "end": 54.86
+    },
+    {
+      "word": "prove",
+      "start": 54.86,
+      "end": 55.24
+    },
+    {
+      "word": "it",
+      "start": 55.24,
+      "end": 55.5
+    },
+    {
+      "word": "14",
+      "start": 55.5,
+      "end": 56.04
+    },
+    {
+      "word": "deterministic",
+      "start": 56.04,
+      "end": 57.0
+    },
+    {
+      "word": "checks",
+      "start": 57.0,
+      "end": 57.4
+    },
+    {
+      "word": "replay",
+      "start": 57.4,
+      "end": 58.04
+    },
+    {
+      "word": "the",
+      "start": 58.04,
+      "end": 58.3
+    },
+    {
+      "word": "stored",
+      "start": 58.3,
+      "end": 58.56
+    },
+    {
+      "word": "bytes",
+      "start": 58.56,
+      "end": 59.06
+    },
+    {
+      "word": "14",
+      "start": 59.06,
+      "end": 60.26
+    },
+    {
+      "word": "of",
+      "start": 60.26,
+      "end": 60.8
+    },
+    {
+      "word": "14",
+      "start": 60.8,
+      "end": 61.28
+    },
+    {
+      "word": "5",
+      "start": 61.28,
+      "end": 62.44
+    },
+    {
+      "word": "of",
+      "start": 62.44,
+      "end": 62.8
+    },
+    {
+      "word": "9",
+      "start": 62.8,
+      "end": 63.2
+    },
+    {
+      "word": "to",
+      "start": 63.2,
+      "end": 63.74
+    },
+    {
+      "word": "9",
+      "start": 63.74,
+      "end": 63.94
+    },
+    {
+      "word": "of",
+      "start": 63.94,
+      "end": 64.14
+    },
+    {
+      "word": "9",
+      "start": 64.14,
+      "end": 64.4
+    },
+    {
+      "word": "1",
+      "start": 64.4,
+      "end": 65.16
+    },
+    {
+      "word": "approved",
+      "start": 65.16,
+      "end": 65.7
+    },
+    {
+      "word": "repair",
+      "start": 65.7,
+      "end": 66.18
+    },
+    {
+      "word": "180",
+      "start": 66.18,
+      "end": 67.34
+    },
+    {
+      "word": "seconds",
+      "start": 67.34,
+      "end": 67.88
+    },
+    {
+      "word": "of",
+      "start": 67.88,
+      "end": 68.2
+    },
+    {
+      "word": "live",
+      "start": 68.2,
+      "end": 68.52
+    },
+    {
+      "word": "recovery",
+      "start": 68.52,
+      "end": 69.02
+    },
+    {
+      "word": "that's",
+      "start": 69.02,
+      "end": 70.2
+    },
+    {
+      "word": "source",
+      "start": 70.2,
+      "end": 70.68
+    },
+    {
+      "word": "mender",
+      "start": 70.68,
+      "end": 71.06
+    }
+  ]
+}

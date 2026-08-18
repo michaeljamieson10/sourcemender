@@ -18,7 +18,30 @@ The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
 
-![SourceMender live Bright Data repair report showing four fields repaired and fourteen checks verified](docs/assets/2026-08-18-live-report-v2-hero.png)
+A self-contained alternative lives in this repository: the interactive React
+evidence experience replays the verified live run (Run → Approve → Verify),
+and embeds a narrated, captioned
+[64-second functional walkthrough](apps/evidence-experience/public/media/sourcemender-functional-walkthrough-64s.mp4)
+served locally from
+[apps/evidence-experience/public/media/](apps/evidence-experience/public/media/),
+with provenance and receipts in
+[the candidate-04 review set](apps/evidence-experience/review/2026-08-18-react-candidate-04-functional-demo/README.md).
+The long presentation stays on YouTube; the short functional demo needs no
+network at all.
+
+![SourceMender live Bright Data repair report showing the six-stage run journey, four fields repaired, and fourteen checks verified](docs/assets/2026-08-18-live-report-v3-hero.png)
+
+A narrated 4K report showcase — the same live evidence walked in 74 seconds
+with the browser-proof intercut treatment — is documented in
+[showcase/2026-08-18-report-story-showcase-01](showcase/2026-08-18-report-story-showcase-01/README.md),
+with its narration receipts, ASR verification, review frames, and provenance.
+
+The additive [interactive evidence experience](apps/evidence-experience/README.md)
+rebuilds that same verified run as a React interface: a playable five-stage
+repair story, filterable field diff, source-excerpt drawers, explicit product
+responsibility map, and expandable verification ledger. It imports the
+checked-in run evidence directly and leaves every static report and media
+candidate untouched.
 
 ## Verified live evidence
 
@@ -61,7 +84,12 @@ are checked in.
 The approved live re-collection produced the complete
 [accepted document](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json).
 The same run also produced a self-contained
-[HTML evidence report](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.fixed-envelope.v2.html).
+[HTML evidence report](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.evidence-story.v3.html)
+that walks the six-stage story — collect, gate, bounded repair, explicit
+approval, re-run, verify — and states its own
+[claim limits](evidence/live-bright-data/claims.json). Earlier report variants
+are preserved unmodified beside it with their
+[provenance](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.evidence-story.v3.provenance.json).
 One exact excerpt is:
 
 ```json

@@ -1,0 +1,48 @@
+{
+  "schema_version": "sourcemender.report-variant-provenance.v1",
+  "created_at": "2026-08-18T02:53:00Z",
+  "reason": "Additive UI/UX candidate: render the same verified repair evidence as a complete standards-mode document with the run story as a numbered journey strip, the exact bounded Scraper Studio heal prompt, an explicit approval-boundary marker, a required-field completeness readout (5 of 9 to 9 of 9), the accepted record's per-field source excerpts, and a derived claim-limits section stating what this one run does and does not prove.",
+  "relationship": {
+    "original_report": "report.html",
+    "original_report_sha256": "abec2e42468c0436bc3f3f06ffe57edd7dcf8061b081b3c3914669b73f69ba25",
+    "prior_candidate_report": "report.fixed-envelope.v2.html",
+    "prior_candidate_report_sha256": "c9f275b626e665d0b3aff0f448791044ee24b3f6a60d3f12ad60bd3db0981d9d",
+    "candidate_report": "report.evidence-story.v3.html",
+    "candidate_report_sha256": "97d5bcf2b5ece657fb37a2fd8566c2149871bfb434aafd1cfb60533dcdc78b5c",
+    "original_preserved": true,
+    "prior_candidate_preserved": true
+  },
+  "source_evidence": {
+    "collect_1_sha256": "9b424f9f91a3e8fedba95bece19406be4471f870325e58a6562cfeb83fc5ae93",
+    "collect_2_sha256": "be84370c99c4f30fdf55e734f7ccf5825cea3a95b611e9adb9250d8364639f5c",
+    "receipt_sha256": "abda95e7b77cb9d00d68d7dd876549421f5f3fceb6491e31c07d1a92906e4a9b",
+    "verification_sha256": "e22d3e0abc753bef94ded3658087fdf45d4c67fbb163bb05f6bed0a27ef2f836",
+    "heal_request_sha256": "a0082857b5ccf2ef28b316f47dcc3fde05adbf38808da7e6a03115ba8aefdd33",
+    "document_sha256": "0e4614f8953270b2b9a5212a08e5d78e5b8166683f2d5390c2039248fdc10827"
+  },
+  "render": {
+    "renderer": "sourcemender signal report",
+    "renderer_source": "crates/sourcemender-core/src/report/ on branch agent/sourcemender-uiux-fable (parent commit 4a1854f5c1429e595db88d8796fabd62846f45e5)",
+    "render_input": "byte-identical read-only copy of this run's stored evidence",
+    "source_run": "run-20260817-182340",
+    "records_accepted": 1,
+    "fields_repaired": 4,
+    "required_field_completeness": "5/9 (55.6%) before, 9/9 (100%) after, this record",
+    "checks_verified": "14/14",
+    "source_evidence_modified": false
+  },
+  "new_page_elements": [
+    "standards-mode document shell with charset, viewport, and a titled browser tab",
+    "journey strip: collect, gate, repair, approval, re-run, verify, derived from the receipt",
+    "exact bounded heal prompt quoted verbatim from heal-request.json",
+    "explicit approval boundary badge with the human/auto distinction preserved",
+    "required-field completeness meter derived from the record diff",
+    "per-field source excerpts from document.json with schemes and query strings stripped",
+    "claim-limits section derived from the run's own facts"
+  ],
+  "preview": {
+    "path": "docs/assets/2026-08-18-live-report-v3-hero.png",
+    "sha256": "0de688196e9e772b2dc7d63626e2ca73b6e4b25a37b1e8538f11525769890ff3",
+    "viewport": "1440x1040"
+  }
+}
