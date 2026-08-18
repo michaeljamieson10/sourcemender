@@ -33,7 +33,7 @@ pub(super) struct CaptureBudget {
 }
 
 impl CaptureBudget {
-    pub(super) fn new(limit: usize) -> Self {
+    pub(super) const fn new(limit: usize) -> Self {
         Self {
             bytes_seen: AtomicUsize::new(0),
             exceeded: AtomicBool::new(false),
@@ -167,12 +167,9 @@ pub(super) fn spawn_collector(
             if !budget.admit(read) {
                 return Ok(());
             }
-            let mut output = match output.lock() {
-                Ok(output) => output,
-                Err(_) => {
-                    capture_failed.store(true, Ordering::Release);
-                    return Err(std::io::Error::other("output collector lock poisoned"));
-                }
+            let Ok(mut output) = output.lock() else {
+                capture_failed.store(true, Ordering::Release);
+                return Err(std::io::Error::other("output collector lock poisoned"));
             };
             output.extend_from_slice(&buffer[..read]);
         }

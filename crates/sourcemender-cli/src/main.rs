@@ -1,4 +1,4 @@
-//! Minimal process entry point for SourceMender's effect-owning CLI.
+//! Minimal process entry point for `SourceMender`'s effect-owning CLI.
 //!
 //! Domain decisions remain in the deterministic core; this binary admits
 //! operating-system arguments and delegates the selected workflow.

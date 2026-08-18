@@ -21,8 +21,8 @@ pub(super) fn prepare_signal_forwarding() -> Result<(), WorkerProcessError> {
     SIGNAL_HANDLER
         .get_or_init(|| ctrlc::set_handler(request_termination).map_err(|error| error.to_string()))
         .as_ref()
-        .map(|_| ())
-        .map_err(|error| WorkerProcessError::SignalHandler(error.clone()))
+        .map_err(|error| WorkerProcessError::SignalHandler(error.clone()))?;
+    Ok(())
 }
 
 /// Wait for exactly one terminal condition: exit, overflow, timeout, or signal.
