@@ -53,14 +53,19 @@ fn proposal(request: &HealRequest, response: &[u8]) -> HealProposal {
 fn awaiting_proposal() -> (RunJournal, HealRequest) {
     let mut journal = journal();
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(Fingerprint::sha256(b"collection")),
+        )
         .unwrap();
     journal
         .transition(
             RunState::ValidationFailed,
             at("2026-08-17T12:00:31Z"),
             "hardware_prize missing",
-            None,
+            Some(Fingerprint::sha256(b"collection")),
         )
         .unwrap();
     let request = heal_request();
@@ -86,14 +91,19 @@ fn full_journal() -> RunJournal {
     let mut journal = journal();
     journal.max_heal_rounds = 85;
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(Fingerprint::sha256(b"collection")),
+        )
         .unwrap();
     journal
         .transition(
             RunState::ValidationFailed,
             at("2026-08-17T12:00:31Z"),
             "failed",
-            None,
+            Some(Fingerprint::sha256(b"collection")),
         )
         .unwrap();
     let request = heal_request();
@@ -113,7 +123,7 @@ fn full_journal() -> RunJournal {
                 RunState::Recollected,
                 at("2026-08-17T12:10:00Z"),
                 "reran",
-                None,
+                Some(Fingerprint::sha256(b"recollection")),
             )
             .unwrap();
         journal
@@ -121,7 +131,7 @@ fn full_journal() -> RunJournal {
                 RunState::ValidationFailed,
                 at("2026-08-17T12:10:00Z"),
                 "still failed",
-                None,
+                Some(Fingerprint::sha256(b"recollection")),
             )
             .unwrap();
     }
@@ -144,7 +154,12 @@ fn a_repair_can_never_be_applied_without_passing_through_approval() {
 fn generic_transitions_cannot_impersonate_content_bound_repair_operations() {
     let mut journal = journal();
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(Fingerprint::sha256(b"collection")),
+        )
         .unwrap();
     journal
         .transition(
@@ -687,7 +702,12 @@ fn the_journal_survives_a_round_trip_so_a_run_can_resume() {
 fn resume_requires_a_collector_identity_after_the_first_collection() {
     let mut journal = journal();
     journal
-        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .transition(
+            RunState::Collected,
+            at("2026-08-17T12:00:30Z"),
+            "ran",
+            Some(Fingerprint::sha256(b"collection")),
+        )
         .unwrap();
 
     let encoded = serde_json::to_vec(&journal).unwrap();
@@ -696,6 +716,22 @@ fn resume_requires_a_collector_identity_after_the_first_collection() {
     assert!(error
         .to_string()
         .contains("collector activity has no collector identity"));
+}
+
+#[test]
+fn resume_requires_the_first_collection_payload_identity() {
+    let mut journal = journal();
+    journal.collector_id = Some(collector());
+    journal
+        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .unwrap();
+
+    let encoded = serde_json::to_vec(&journal).unwrap();
+    let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+
+    assert!(error
+        .to_string()
+        .contains("content-bearing event is missing its content identity"));
 }
 
 #[test]
@@ -876,7 +912,7 @@ fn an_oversized_persisted_event_detail_is_refused_on_resume() {
             RunState::Collected,
             at("2026-08-17T12:00:30Z"),
             "x".repeat(MAX_JOURNAL_EVENT_DETAIL_CHARS),
-            None,
+            Some(Fingerprint::sha256(b"collection")),
         )
         .unwrap();
     journal.events[0].detail.push('x');
@@ -982,6 +1018,23 @@ fn every_state_has_stable_wire_text_and_human_text() {
 fn state_rows_own_human_pause_and_content_identity_policy() {
     for state in RunState::all() {
         assert_eq!(state.is_paused(), *state == RunState::AwaitingApproval);
+        assert_eq!(
+            state.requires_event_identity(),
+            matches!(
+                state,
+                RunState::Collected
+                    | RunState::ValidationFailed
+                    | RunState::HealRequested
+                    | RunState::HealProposed
+                    | RunState::AwaitingApproval
+                    | RunState::HealApproved
+                    | RunState::HealRejected
+                    | RunState::Recollected
+                    | RunState::Validated
+                    | RunState::Accepted
+                    | RunState::Analyzed
+            )
+        );
         assert_eq!(
             state.requires_content_identity(),
             matches!(

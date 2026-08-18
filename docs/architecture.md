@@ -107,10 +107,12 @@ environment access from every other core module, including grouped or direct
    Event explanations are length-bounded and privacy-admitted on both append
    and resume. The same state registry declares the human-decision pause, which
    phases require request/proposal identity, and when a receipt may or must
-   retain accepted-document and model-analysis identities, so lifecycle growth
-   cannot drift away from journal or receipt admission. Its compile-time graph
-   checks also reject self-transitions, duplicate successor edges, unreachable
-   phases, and subgraphs with no path to a terminal outcome.
+   retain event, accepted-document, and model-analysis identities, so lifecycle
+   growth cannot drift away from journal or receipt admission. Resume therefore
+   refuses a collection, verdict, repair, decision, accepted document, or model
+   result whose event lost its content fingerprint. The registry's compile-time
+   graph checks also reject self-transitions, duplicate successor edges,
+   unreachable phases, and subgraphs with no path to a terminal outcome.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal
    whose request fingerprint or collector differs from the repair it recorded.
    It also requires request, proposal, admission, and decision times to remain

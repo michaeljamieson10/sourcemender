@@ -132,10 +132,11 @@ owns generic journal transitions. [`repair.rs`](../crates/sourcemender-core/src/
 owns the content-bound request, proposal, and decision transitions. The
 `RUN_STATE_SPECS` registry keeps each state's wire name, plain-language
 explanation, `allowed_next` transition row, human-decision pause, repair-content
-identity requirement, and document/analysis identity obligations together. The
-registry cannot compile with a self-transition or duplicate edge. The repair
-graph must also keep every phase reachable from `Prepared` and give every phase
-a path to a terminal outcome. The repair path is:
+identity requirement, durable event-fingerprint requirement, and
+document/analysis identity obligations together. The registry cannot compile
+with a self-transition or duplicate edge. The repair graph must also keep every
+phase reachable from `Prepared` and give every phase a path to a terminal
+outcome. The repair path is:
 
 ```text
 validation_failed
@@ -159,8 +160,8 @@ Persisted journals do not bypass those rules on resume. The focused
 [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs) boundary
 replays the event sequence through the same transition graph and checks the
 schema, timestamps, repair count, final state, custom Collector ID after the
-first collection, and pending proposal bindings before returning mutable state
-to the CLI.
+first collection, fingerprints for every content-bearing event, and pending
+proposal bindings before returning mutable state to the CLI.
 
 ### 3. The repair is narrower than the system
 
