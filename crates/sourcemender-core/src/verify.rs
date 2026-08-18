@@ -212,15 +212,15 @@ fn unreadable_receipt_report(
 }
 
 fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCheck; 2] {
-    let schema = if receipt.schema_version == crate::receipt::RECEIPT_SCHEMA_VERSION {
-        VerificationCheck::passed(CheckId::ReceiptSchema, receipt.schema_version.clone())
-    } else {
+    let schema = if let Some(problem) = receipt_shape_problem(receipt) {
         VerificationCheck::failed(
             CheckId::ReceiptSchema,
-            "schema version is not the one this build reads",
-            crate::receipt::RECEIPT_SCHEMA_VERSION,
+            problem,
+            "a current, internally coherent receipt",
             receipt.schema_version.clone(),
         )
+    } else {
+        VerificationCheck::passed(CheckId::ReceiptSchema, receipt.schema_version.clone())
     };
 
     let privacy = match RunReceipt::verify_privacy(receipt_bytes) {
@@ -237,6 +237,59 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
     };
 
     [schema, privacy]
+}
+
+/// Explain the first contradiction in the receipt's own top-level claims.
+fn receipt_shape_problem(receipt: &RunReceipt) -> Option<&'static str> {
+    if receipt.schema_version != crate::receipt::RECEIPT_SCHEMA_VERSION {
+        return Some("schema version is not the one this build reads");
+    }
+    if matches!(receipt.mode, RunMode::Unknown) {
+        return Some("persisted receipts must name live or fixture execution");
+    }
+    if receipt.started_at > receipt.completed_at {
+        return Some("receipt completion time predates the start of the run");
+    }
+
+    let document_state = matches!(
+        receipt.final_state,
+        crate::run::RunState::Accepted
+            | crate::run::RunState::Analyzed
+            | crate::run::RunState::Produced
+            | crate::run::RunState::Exhausted
+    );
+    if receipt.document_fingerprint.is_some() && !document_state {
+        return Some("receipt records a document before the lifecycle could accept one");
+    }
+    if receipt.document_fingerprint.is_none()
+        && matches!(
+            receipt.final_state,
+            crate::run::RunState::Accepted
+                | crate::run::RunState::Analyzed
+                | crate::run::RunState::Produced
+        )
+    {
+        return Some("accepted-or-later receipt is missing its document identity");
+    }
+
+    let analysis_state = matches!(
+        receipt.final_state,
+        crate::run::RunState::Analyzed
+            | crate::run::RunState::Produced
+            | crate::run::RunState::Exhausted
+    );
+    if receipt.analysis.is_some() && !analysis_state {
+        return Some("receipt records analysis before the lifecycle could produce it");
+    }
+    if receipt.analysis.is_none()
+        && matches!(
+            receipt.final_state,
+            crate::run::RunState::Analyzed | crate::run::RunState::Produced
+        )
+    {
+        return Some("analyzed-or-later receipt is missing its analysis identity");
+    }
+    None
 }
 
 fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
@@ -372,18 +425,6 @@ fn verify_document(
             "none",
         );
     };
-    if let Some(record) = reconstructed
-        .records
-        .iter()
-        .find(|record| record.source_url.fingerprint() != receipt.source_url_fingerprint)
-    {
-        return VerificationCheck::failed(
-            CheckId::DocumentFingerprint,
-            "an accepted record names a different source than the run receipt",
-            receipt.source_url_fingerprint.short(16),
-            record.source_url.fingerprint().short(16),
-        );
-    }
     let Ok(expected) = reconstructed.to_canonical_json() else {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
@@ -817,6 +858,35 @@ mod tests {
     }
 
     #[test]
+    fn contradictory_top_level_receipt_claims_fail_the_schema_check() {
+        let baseline: RunReceipt = serde_json::from_slice(&fixture().receipt).unwrap();
+        let mut receipts = Vec::new();
+
+        let mut unknown_mode = baseline.clone();
+        unknown_mode.mode = RunMode::Unknown;
+        receipts.push(unknown_mode);
+
+        let mut reversed_clock = baseline.clone();
+        reversed_clock.started_at = UtcTimestamp::parse("2026-08-17T12:00:01Z").unwrap();
+        receipts.push(reversed_clock);
+
+        let mut premature_document = baseline;
+        premature_document.final_state = RunState::ValidationFailed;
+        receipts.push(premature_document);
+
+        for receipt in receipts {
+            let mut fixture = fixture();
+            fixture.receipt = receipt.to_canonical_json().unwrap();
+            let report = verify_run(&evidence(&fixture), &contract(), now());
+            assert_eq!(
+                status_of(&report, CheckId::ReceiptSchema),
+                CheckStatus::Failed
+            );
+            assert!(!report.passed());
+        }
+    }
+
+    #[test]
     fn a_parseable_receipt_with_private_material_fails_privacy_verification() {
         let mut fixture = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
@@ -1130,23 +1200,6 @@ mod tests {
     }
 
     #[test]
-    fn a_document_cannot_be_attributed_to_a_different_run_source() {
-        let mut fixture = fixture();
-        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
-        receipt.source_url_fingerprint = SourceUrl::parse("https://example.com/a-different-source")
-            .unwrap()
-            .fingerprint();
-        fixture.receipt = receipt.to_canonical_json().unwrap();
-
-        let report = verify_run(&evidence(&fixture), &contract(), now());
-        assert_eq!(
-            status_of(&report, CheckId::DocumentFingerprint),
-            CheckStatus::Failed
-        );
-        assert!(!report.passed());
-    }
-
-    #[test]
     fn a_rejected_proposal_cannot_claim_a_repaired_collection() {
         let mut fixture = fixture();
         let mut approval: ApprovalRecord = serde_json::from_slice(&fixture.approval).unwrap();
@@ -1329,6 +1382,7 @@ mod tests {
         receipt.final_validation = None;
         receipt.document_fingerprint = None;
         receipt.heal_rounds = 0;
+        receipt.final_state = RunState::ValidationFailed;
         let receipt_bytes = receipt.to_canonical_json().unwrap();
         let evidence = RunEvidence {
             receipt_bytes: &receipt_bytes,

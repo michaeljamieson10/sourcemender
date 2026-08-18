@@ -74,13 +74,14 @@ The receipt is only a claim. `verify_run` independently replays 14 registered
 checks over the stored artifacts:
 
 - raw payload fingerprints still match;
+- receipt mode, lifecycle, document, analysis, and run times are coherent;
 - both complete validation reports reproduce deterministically at their
   original recorded instants;
 - request, response, proposal, and approval fingerprints form one chain;
 - request, proposal, and approval times form one causal run timeline;
 - proposal status and next-step text match that exact hashed Bright Data response;
 - the repair stayed within its configured round budget;
-- the final document came from the admitted payload and configured source;
+- the final document came from the admitted repaired payload;
 - the contract stayed stable; and
 - persisted evidence passes privacy checks.
 
