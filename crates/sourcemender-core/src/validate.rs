@@ -177,8 +177,10 @@ pub fn validate_document_bytes(
     // Scan the complete envelope, not only `records`: provenance metadata or
     // an unknown top-level member must not become a place to hide private data.
     payload::scan_for_leaks(text, &mut issues);
-    let Some((records_value, collected_at)) =
-        admit_document_envelope(&mut value, contract, &mut issues)
+    let Some(AdmittedDocumentEnvelope {
+        records: records_value,
+        collected_at,
+    }) = admit_document_envelope(&mut value, contract, &mut issues)
     else {
         return rejected_document(raw.len(), fingerprint, issues, contract, now);
     };
@@ -209,12 +211,18 @@ pub fn validate_document_bytes(
     outcome
 }
 
+/// Versioned document members retained after outer-envelope admission.
+struct AdmittedDocumentEnvelope {
+    records: Value,
+    collected_at: UtcTimestamp,
+}
+
 /// Admit the versioned envelope and move out only its records subtree.
 fn admit_document_envelope(
     value: &mut Value,
     contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
-) -> Option<(Value, UtcTimestamp)> {
+) -> Option<AdmittedDocumentEnvelope> {
     let Some(object) = value.as_object_mut() else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
@@ -293,10 +301,10 @@ fn admit_document_envelope(
             return None;
         }
     };
-    Some((
-        object.remove("records").unwrap_or(Value::Null),
+    Some(AdmittedDocumentEnvelope {
+        records: object.remove("records").unwrap_or(Value::Null),
         collected_at,
-    ))
+    })
 }
 
 fn rejected_document(
