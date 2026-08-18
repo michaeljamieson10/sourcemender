@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{BoundedPrompt, CollectorId, ScraperName};
 use crate::opportunity::SourceUrl;
-use crate::text::strings_equal;
+use crate::text::{is_lowercase_registry_key, strings_equal};
 
 /// Operator decision for a pending Scraper Studio repair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,7 +215,7 @@ const _: () = {
     let mut index = 0;
     while index < OPERATION_SPECS.len() {
         assert!(OPERATION_SPECS[index].kind as usize == index);
-        assert!(!OPERATION_SPECS[index].label.is_empty());
+        assert!(is_lowercase_registry_key(OPERATION_SPECS[index].label));
         let mut prior = 0;
         while prior < index {
             assert!(!strings_equal(

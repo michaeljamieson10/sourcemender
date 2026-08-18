@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::strings_equal;
+use crate::text::{is_lowercase_registry_key, strings_equal};
 
 /// Every field the `sourcemender.research-opportunity.v1` schema can carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -184,7 +184,7 @@ const _: () = {
     let mut index = 0;
     while index < FIELD_SPECS.len() {
         assert!(FIELD_SPECS[index].field as usize == index);
-        assert!(!FIELD_SPECS[index].wire_name.is_empty());
+        assert!(is_lowercase_registry_key(FIELD_SPECS[index].wire_name));
         assert!(!FIELD_SPECS[index].description.is_empty());
         if let Some(hint) = FIELD_SPECS[index].brief_hint {
             assert!(!hint.is_empty());

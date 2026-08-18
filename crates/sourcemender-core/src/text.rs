@@ -88,6 +88,53 @@ pub(crate) const fn strings_equal(left: &str, right: &str) -> bool {
     true
 }
 
+/// Whether a stable registry key uses lowercase ASCII words and separators.
+///
+/// Keys must start and end with a letter or digit. Dots, hyphens, and
+/// underscores are admitted only between those ends, covering the project's
+/// persisted ids, JSON field names, and diagnostic labels without accepting
+/// whitespace or Unicode lookalikes.
+// See [`strings_equal`]: anonymous const assertions do not count as uses for
+// rustc's dead-code analysis.
+#[allow(dead_code)]
+pub(crate) const fn is_lowercase_registry_key(value: &str) -> bool {
+    is_ascii_registry_key(value, b'a', b'z')
+}
+
+/// Uppercase counterpart used by the append-only validation-code registry.
+#[allow(dead_code)]
+pub(crate) const fn is_uppercase_registry_key(value: &str) -> bool {
+    is_ascii_registry_key(value, b'A', b'Z')
+}
+
+const fn is_ascii_registry_key(value: &str, first_letter: u8, last_letter: u8) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty()
+        || !is_registry_alphanumeric(bytes[0], first_letter, last_letter)
+        || !is_registry_alphanumeric(bytes[bytes.len() - 1], first_letter, last_letter)
+    {
+        return false;
+    }
+
+    let mut index = 1;
+    while index + 1 < bytes.len() {
+        let byte = bytes[index];
+        if !is_registry_alphanumeric(byte, first_letter, last_letter)
+            && byte != b'_'
+            && byte != b'-'
+            && byte != b'.'
+        {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+const fn is_registry_alphanumeric(byte: u8, first_letter: u8, last_letter: u8) -> bool {
+    (byte >= first_letter && byte <= last_letter) || (byte >= b'0' && byte <= b'9')
+}
+
 /// Join borrowed labels with the operator-facing `", "` separator.
 pub(crate) fn comma_separated<'a, I>(values: I) -> String
 where

@@ -4,8 +4,9 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::strings_equal;
-use crate::text::{bounded_single_line, is_canonical_single_line};
+use crate::text::{
+    bounded_single_line, is_canonical_single_line, is_lowercase_registry_key, strings_equal,
+};
 
 mod persistence;
 
@@ -139,7 +140,7 @@ const _: () = {
     let mut index = 0;
     while index < CHECK_SPECS.len() {
         assert!(CHECK_SPECS[index].id as usize == index);
-        assert!(!CHECK_SPECS[index].proof_label.is_empty());
+        assert!(is_lowercase_registry_key(CHECK_SPECS[index].proof_label));
         assert!(!CHECK_SPECS[index].title.is_empty());
         let mut prior = 0;
         while prior < index {

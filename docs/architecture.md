@@ -79,8 +79,8 @@ construction remain CLI responsibilities.
    rules before downstream analysis can consume it.
    The field and diagnosis registries are indexed for constant-time lookup,
    with compile-time proofs that each metadata row still matches its enum
-   declaration, has a unique stable identity, and still has machine- and
-   human-readable meaning. Shipped contract profiles likewise cannot compile
+   declaration, has a unique canonical ASCII identity, and still has machine-
+   and human-readable meaning. Shipped contract profiles likewise cannot compile
    with duplicate ids, empty fields, duplicate requirements, inverted record
    bounds, or a zero freshness window. The 14-check verification registry
    carries the same identity, row, and explanation proofs, so an omitted,

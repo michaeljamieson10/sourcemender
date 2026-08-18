@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::strings_equal;
+use crate::text::{is_uppercase_registry_key, strings_equal};
 
 /// A deterministic reason an extraction result was rejected.
 ///
@@ -221,7 +221,7 @@ const _: () = {
     let mut index = 0;
     while index < ISSUE_SPECS.len() {
         assert!(ISSUE_SPECS[index].code as usize == index);
-        assert!(!ISSUE_SPECS[index].wire_name.is_empty());
+        assert!(is_uppercase_registry_key(ISSUE_SPECS[index].wire_name));
         assert!(!ISSUE_SPECS[index].summary.is_empty());
         let mut prior = 0;
         while prior < index {

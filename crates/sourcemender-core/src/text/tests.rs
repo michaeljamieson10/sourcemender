@@ -90,6 +90,22 @@ fn ascii_alias_matching_is_case_insensitive_and_exact() {
 }
 
 #[test]
+fn registry_keys_are_ascii_bounded_and_case_explicit() {
+    for key in ["live", "collect-1.fingerprint", "source_url", "v2"] {
+        assert!(is_lowercase_registry_key(key), "rejected {key:?}");
+    }
+    for key in ["RESEARCH_NOT_JSON", "V2"] {
+        assert!(is_uppercase_registry_key(key), "rejected {key:?}");
+    }
+    for key in ["", ".hidden", "trailing-", "Two", "two words", "café"] {
+        assert!(!is_lowercase_registry_key(key), "admitted {key:?}");
+    }
+    for key in ["research_not_json", "_HIDDEN", "TRAILING_"] {
+        assert!(!is_uppercase_registry_key(key), "admitted {key:?}");
+    }
+}
+
+#[test]
 fn ascii_marker_matching_borrows_mixed_case_utf8_text() {
     let text = "Éclair <BoDy> CAPTCHA";
     assert!(starts_with_ascii_case_insensitive(

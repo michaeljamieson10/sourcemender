@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::strings_equal;
+use crate::text::{is_lowercase_registry_key, strings_equal};
 
 /// Where a run currently sits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -162,7 +162,7 @@ const _: () = {
     let mut index = 0;
     while index < RUN_STATE_SPECS.len() {
         assert!(RUN_STATE_SPECS[index].state as usize == index);
-        assert!(!RUN_STATE_SPECS[index].wire_name.is_empty());
+        assert!(is_lowercase_registry_key(RUN_STATE_SPECS[index].wire_name));
         assert!(!RUN_STATE_SPECS[index].summary.is_empty());
         assert!(
             !RUN_STATE_SPECS[index].paused_for_decision

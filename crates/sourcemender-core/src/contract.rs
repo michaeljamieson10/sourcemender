@@ -8,7 +8,7 @@
 
 use serde::Serialize;
 
-use crate::text::strings_equal;
+use crate::text::{is_lowercase_registry_key, strings_equal};
 
 mod field;
 mod persistence;
@@ -75,7 +75,7 @@ const _: () = {
     let mut spec_index = 0;
     while spec_index < CONTRACT_SPECS.len() {
         let spec = CONTRACT_SPECS[spec_index];
-        assert!(!spec.contract_id.is_empty());
+        assert!(is_lowercase_registry_key(spec.contract_id));
         assert!(!spec.label.is_empty());
         assert!(spec.min_records >= MIN_CONTRACT_RECORDS);
         assert!(spec.min_records <= spec.max_records);
