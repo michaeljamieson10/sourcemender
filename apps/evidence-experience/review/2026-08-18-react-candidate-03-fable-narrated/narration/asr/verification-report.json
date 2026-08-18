@@ -1,0 +1,36 @@
+{
+  "schema_version": "sourcemender.showcase-narration-asr.v1",
+  "created_at": "2026-08-18T15:57:58Z",
+  "method": "faster-whisper large-v3-turbo, word timestamps, LCS token coverage vs the authored statement",
+  "authored_tokens": 203,
+  "takes": [
+    {
+      "take": "take1.wav",
+      "duration": 98.966,
+      "coverage": 1.0,
+      "missing_tokens": [],
+      "inserted_tokens": []
+    },
+    {
+      "take": "take2.wav",
+      "duration": 99.279,
+      "coverage": 0.9951,
+      "missing_tokens": [
+        "rebuilt"
+      ],
+      "inserted_tokens": [
+        "rebuild"
+      ]
+    },
+    {
+      "take": "take3.wav",
+      "duration": 98.667,
+      "coverage": 1.0,
+      "missing_tokens": [],
+      "inserted_tokens": []
+    }
+  ],
+  "selected_take": "take1.wav",
+  "selected_verbatim": true,
+  "selection_rule": "verbatim takes only, fewest inserted tokens first, then highest coverage"
+}

@@ -1,0 +1,78 @@
+{
+  "narration_lead_ms": 2200,
+  "tail_ms": 101000,
+  "record_to_sync_ms": 3338,
+  "total_wall_ms": 104348,
+  "beats": [
+    {
+      "narrationMs": 13400,
+      "label": "explore-story",
+      "wallMs": 13454
+    },
+    {
+      "narrationMs": 25100,
+      "label": "stage-bounded",
+      "wallMs": 25159
+    },
+    {
+      "narrationMs": 37100,
+      "label": "stage-approval",
+      "wallMs": 37154
+    },
+    {
+      "narrationMs": 45300,
+      "label": "stage-repair",
+      "wallMs": 45359
+    },
+    {
+      "narrationMs": 55100,
+      "label": "chronology",
+      "wallMs": 55159
+    },
+    {
+      "narrationMs": 66300,
+      "label": "field-diff",
+      "wallMs": 66358
+    },
+    {
+      "narrationMs": 68600,
+      "label": "all-nine-fields",
+      "wallMs": 68653
+    },
+    {
+      "narrationMs": 72800,
+      "label": "open-excerpt",
+      "wallMs": 72855
+    },
+    {
+      "narrationMs": 76000,
+      "label": "next-excerpt",
+      "wallMs": 76010
+    },
+    {
+      "narrationMs": 78600,
+      "label": "close-drawer",
+      "wallMs": 78613
+    },
+    {
+      "narrationMs": 79600,
+      "label": "verification",
+      "wallMs": 79640
+    },
+    {
+      "narrationMs": 83000,
+      "label": "expand-all",
+      "wallMs": 83049
+    },
+    {
+      "narrationMs": 87000,
+      "label": "proof-trail",
+      "wallMs": 87041
+    },
+    {
+      "narrationMs": 91600,
+      "label": "claim-limits",
+      "wallMs": 91640
+    }
+  ]
+}

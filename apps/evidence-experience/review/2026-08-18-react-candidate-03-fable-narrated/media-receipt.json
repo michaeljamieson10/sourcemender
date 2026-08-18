@@ -1,0 +1,107 @@
+{
+  "schema_version": "sourcemender.review-media-receipt.v1",
+  "created_at": "2026-08-18T16:04:02Z",
+  "audio_placement": {
+    "narration_start_in_video_seconds": 3.23,
+    "method": "beat-clock recording; narration offset measured from timing.json wall-clock records against the recorded video duration (head trim 0.108 s)",
+    "narration_gain_db": -0.5
+  },
+  "narrated_mp4_contains_video_and_audio": true,
+  "media": {
+    "walkthrough-silent-1440x900.webm": {
+      "sha256": "a386e6ef2cf243b8868d2de018e46ff5b33f97ac1b781c5ad736aadad4d31c01",
+      "bytes": 8551716,
+      "duration_seconds": 104.24,
+      "streams": [
+        {
+          "type": "video",
+          "codec": "vp8",
+          "width": 1440,
+          "height": 900,
+          "avg_frame_rate": "25/1"
+        }
+      ],
+      "full_decode_clean": true
+    },
+    "narrated-walkthrough-1440x900.mp4": {
+      "sha256": "7181dbb4887e1431136b6f6fbf0257057847a4fb1e324560978d560188bdc570",
+      "bytes": 8481754,
+      "duration_seconds": 104.24,
+      "streams": [
+        {
+          "type": "video",
+          "codec": "h264",
+          "width": 1440,
+          "height": 900,
+          "avg_frame_rate": "25/1"
+        },
+        {
+          "type": "audio",
+          "codec": "aac",
+          "sample_rate": "48000",
+          "channels": 2
+        }
+      ],
+      "full_decode_clean": true
+    },
+    "narrated-walkthrough-1440x900.webm": {
+      "sha256": "6302d55444e2a6cf5c89e83673acbe6091be3a416693c24912904a41545a1f6a",
+      "bytes": 9902241,
+      "duration_seconds": 104.241,
+      "streams": [
+        {
+          "type": "video",
+          "codec": "vp8",
+          "width": 1440,
+          "height": 900,
+          "avg_frame_rate": "25/1"
+        },
+        {
+          "type": "audio",
+          "codec": "opus",
+          "sample_rate": "48000",
+          "channels": 2
+        }
+      ],
+      "full_decode_clean": false
+    }
+  },
+  "stills": {
+    "01-desktop-hero.png": {
+      "sha256": "d3a4a06ef300c09fb5cc180436245a16eeb0e1a7fb2b0eb97bc9987fe5fe827e",
+      "bytes": 359873
+    },
+    "02-desktop-chronology.png": {
+      "sha256": "cb7b561269dafa6415605af47a84f78811f5c00d5269f031c8a6d7fde3de5f2d",
+      "bytes": 55747
+    },
+    "03-desktop-stage-rail.png": {
+      "sha256": "f24745cbbf295dc3826199084ade1e067174e324d067e27f71d1160da1812822",
+      "bytes": 334763
+    },
+    "04-desktop-drawer-paging.png": {
+      "sha256": "6a64ff375403f7204440ac933f1cfa3897c1364fdf2e79586908993cb642225a",
+      "bytes": 299883
+    },
+    "05-desktop-proof-trail.png": {
+      "sha256": "94e26e96274890b2c869097fab6eb77563d8be5924bba51da42e4e5dbb164e0b",
+      "bytes": 56560
+    },
+    "06-mobile-hero.png": {
+      "sha256": "855dcb26d84d0c1f93e9ff4a6df17609c405f6266134163bdfa85dd8ce19a974",
+      "bytes": 130084
+    },
+    "07-mobile-chronology.png": {
+      "sha256": "cc9054d515fabf06e22aaaf9a6681358cb26f8b34f84ee46428149601696a730",
+      "bytes": 63732
+    },
+    "08-mobile-drawer-sheet.png": {
+      "sha256": "e0641cfbd904ac995d3f4701ac1e788d09a876e8a13f90a36d599f80459256b2",
+      "bytes": 133367
+    }
+  },
+  "timing_log": {
+    "path": "timing.json",
+    "sha256": "005473090f1f4b34ea79699d1c734c83b0b340e7e38acfa401169d4736e0cdb5"
+  }
+}

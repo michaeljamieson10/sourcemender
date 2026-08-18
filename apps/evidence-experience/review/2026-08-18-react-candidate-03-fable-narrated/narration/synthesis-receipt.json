@@ -1,0 +1,63 @@
+{
+  "schema_version": "sourcemender.narration-synthesis-receipt.v2",
+  "created_at": "2026-08-18T16:03:44Z",
+  "reason": "Voiceover for review candidate 03: narrate the interactive evidence experience walkthrough with the established narrator voice, synchronized to the recorded browser journey.",
+  "engine": {
+    "service": "Fish Audio S2.1 Pro hosted API via the established typed adapter",
+    "logical_provider": "fish_s21_hosted",
+    "model": "s2.1-pro-free",
+    "decode_profile": {
+      "top_p": 0.45,
+      "temperature": 0.24,
+      "repetition_penalty": 1.04,
+      "top_k": 30
+    },
+    "narrator_reference": {
+      "source": "operator's existing hosted reference voice, resolved from the local secret mechanism",
+      "reference_id_sha256": "1c7d0e72f3ce32cc6c3a7e8c518863c61a0a083defa020cdde4049607f45fb2b",
+      "matches_established_narrator_prefix": true
+    }
+  },
+  "source_relationship": {
+    "narration_script": "narration/script.txt",
+    "script_sha256": "71cd8cfb2db6b9a3f03f6f166d7da9c8def408eb3a62021ec86d24738b2f7df7",
+    "narrates": "the interactive evidence experience for run-20260817-182340, built from the checked-in run files listed in provenance.json",
+    "claims_basis": "every spoken claim restates on-page, receipt-derived content; no new metrics were introduced"
+  },
+  "takes": [
+    {
+      "take": 1,
+      "seed": 42,
+      "preserved_as": "take1.flac",
+      "flac_sha256": "b349051d93bdd512277dd54a56a84b56095416daecf35101fe92f3a675837367",
+      "source_wav_sha256": "2244b0f018adcd57ea9a96c2491f960172bea3df7ebbeb301f14686a35807088",
+      "pcm_lossless_roundtrip_verified": true,
+      "duration_seconds": 98.966
+    },
+    {
+      "take": 2,
+      "seed": 143,
+      "preserved_as": "take2.flac",
+      "flac_sha256": "36aa19cdd11eedd67287e0830db6b9350964fd5cf266790f47dff40b479c1000",
+      "source_wav_sha256": "4cad5fa1acce739ef5ab41b60e3f62854d36c1d80f9319490a8816893225b01a",
+      "pcm_lossless_roundtrip_verified": true,
+      "duration_seconds": 99.279
+    },
+    {
+      "take": 3,
+      "seed": 244,
+      "preserved_as": "take3.flac",
+      "flac_sha256": "3ee12f3b294580c6c6a8cf8e25baabe196a241088f2727d5a08b04a89358dc11",
+      "source_wav_sha256": "38e4ed3cbaab6a1cd15dad97a83128287fad1f1e24df2ecb7738e1b43dc2e13a",
+      "pcm_lossless_roundtrip_verified": true,
+      "duration_seconds": 98.667
+    }
+  ],
+  "selection": {
+    "selected_take": "take1.flac",
+    "rule": "verbatim takes only, fewest inserted tokens first, then highest coverage",
+    "verbatim_and_clean": true,
+    "asr_receipt": "narration/asr/verification-report.json"
+  },
+  "no_secret_values_present": true
+}
