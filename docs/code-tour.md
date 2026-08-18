@@ -128,7 +128,10 @@ persisted.
 Discovery follows the same layout: `discover.rs` defines the public report and
 versioned default intent, `discover/response.rs` admits untrusted Bright Data
 responses, `discover/persistence.rs` owns replay shape, and `discover/error.rs`
-names every refusal.
+names every refusal. Supported envelope and candidate-field spellings live in
+named, compile-time duplicate-checked vocabularies; the focused tests iterate
+those same rows, so adding an alias automatically adds it to the compatibility
+proof instead of creating a second list to remember.
 
 Analysis keeps its shared meaning at the same neutral layer: `analysis.rs`
 defines the admitted artifact plus canonical title, rank, and provenance rules;
