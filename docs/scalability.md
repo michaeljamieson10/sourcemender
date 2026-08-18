@@ -70,9 +70,12 @@ remote string therefore cannot force a same-sized normalized intermediate
 merely to retain a few hundred characters.
 
 Bright Data prompts are likewise measured and safety-checked before their one
-accepted bounded allocation. ASCII-only run ids, scraper names, collector ids,
-and public URLs use their byte or character ceilings as scan limits rather than
-walking an arbitrarily long rejected value more than necessary.
+accepted bounded allocation. Discovery re-admits the query and ranking intent
+at the evidence boundary, so a report cannot persist request context that the
+operation adapter itself would have refused. ASCII-only run ids, scraper names,
+collector ids, and public URLs use their byte or character ceilings as scan
+limits rather than walking an arbitrarily long rejected value more than
+necessary.
 
 Content identities feed ordered protocol parts directly into SHA-256 instead of
 joining complete title/URL, prompt, or repair-field payloads first.

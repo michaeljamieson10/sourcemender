@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::brightdata::MAX_CAPTURED_OUTPUT_BYTES;
+use crate::brightdata::{
+    AdapterError, BoundedPrompt, MAX_CAPTURED_OUTPUT_BYTES, MAX_DESCRIPTION_CHARS,
+};
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 
 /// Schema identifier written into every admitted discovery report.
@@ -88,6 +90,9 @@ pub enum DiscoveryError {
         /// Maximum size this build admits.
         max: usize,
     },
+    /// The query or ranking intent was not safe to send to Bright Data.
+    #[error("discovery request is invalid: {0}")]
+    InvalidRequest(#[from] AdapterError),
     /// The response was not valid JSON.
     #[error("discovery did not return JSON: {0}")]
     NotJson(String),
@@ -108,7 +113,9 @@ pub enum DiscoveryError {
 /// # Errors
 ///
 /// Returns [`DiscoveryError::ResponseTooLarge`] before parsing an oversized
-/// response, [`DiscoveryError::NotJson`] for malformed JSON,
+/// response, [`DiscoveryError::InvalidRequest`] when the request context would
+/// not be safe to send to Bright Data, [`DiscoveryError::NotJson`] for
+/// malformed JSON,
 /// [`DiscoveryError::UnexpectedShape`] for an unsupported response envelope,
 /// or [`DiscoveryError::Empty`] when no valid, unique public source survives.
 pub fn parse_discovery(
@@ -123,6 +130,11 @@ pub fn parse_discovery(
             max: MAX_DISCOVERY_RESPONSE_BYTES,
         });
     }
+    // Re-admit the request at the evidence boundary instead of relying on the
+    // CLI caller to have done so. The persisted report can then truthfully say
+    // these are the same normalized, bounded values Bright Data accepts.
+    let query = BoundedPrompt::new(query, "discovery query", MAX_DESCRIPTION_CHARS)?;
+    let intent = BoundedPrompt::new(intent, "discovery intent", MAX_DESCRIPTION_CHARS)?;
     let value: Value =
         serde_json::from_slice(raw).map_err(|error| DiscoveryError::NotJson(error.to_string()))?;
     let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
@@ -185,8 +197,8 @@ pub fn parse_discovery(
 
     Ok(DiscoveryReport {
         schema_version: DISCOVERY_SCHEMA_VERSION.to_owned(),
-        query: query.to_owned(),
-        intent: intent.to_owned(),
+        query: query.as_str().to_owned(),
+        intent: intent.as_str().to_owned(),
         sources,
         rejected,
         response_fingerprint: Fingerprint::sha256(raw),
@@ -444,6 +456,38 @@ mod tests {
                 max: MAX_DISCOVERY_RESPONSE_BYTES,
             }
         );
+    }
+
+    #[test]
+    fn the_report_revalidates_and_normalizes_its_request_context() {
+        let raw =
+            serde_json::to_vec(&json!([{"url": "https://example.com/x", "title": "X"}])).unwrap();
+        let report = parse_discovery(
+            &raw,
+            "  ai   hardware\n hackathons ",
+            " rank\t official pages ",
+            at(),
+        )
+        .unwrap();
+
+        assert_eq!(report.query, "ai hardware hackathons");
+        assert_eq!(report.intent, "rank official pages");
+
+        let error = parse_discovery(
+            &raw,
+            &"q".repeat(crate::MAX_DESCRIPTION_CHARS + 1),
+            "rank official pages",
+            at(),
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            DiscoveryError::InvalidRequest(AdapterError::TooLong {
+                field: "discovery query",
+                max: crate::MAX_DESCRIPTION_CHARS,
+                actual
+            }) if actual == crate::MAX_DESCRIPTION_CHARS + 1
+        ));
     }
 
     #[test]
