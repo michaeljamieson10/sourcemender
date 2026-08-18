@@ -233,15 +233,8 @@ impl RunJournal {
         detail: impl Into<String>,
         fingerprint: Option<Fingerprint>,
     ) -> Result<(), RunError> {
-        if !self.state.allows(next) {
-            return Err(RunError::InvalidTransition {
-                from: self.state.as_str(),
-                to: next.as_str(),
-            });
-        }
-        if self.events.len() >= MAX_JOURNAL_EVENTS {
-            return Err(RunError::JournalFull);
-        }
+        self.ensure_transition(next)?;
+        self.ensure_event_capacity(1)?;
         let sequence = u32::try_from(self.events.len()).unwrap_or(u32::MAX);
         self.events.push(RunEvent {
             sequence,
@@ -299,6 +292,11 @@ impl RunJournal {
         proposal: &HealProposal,
         at: UtcTimestamp,
     ) -> Result<(), RunError> {
+        // Proposal recording is one logical boundary expressed as two events.
+        // Reserve both slots before changing state so a nearly full journal can
+        // never stop at `HealProposed` without its matching approval boundary.
+        self.ensure_transition(RunState::HealProposed)?;
+        self.ensure_event_capacity(2)?;
         self.transition(
             RunState::HealProposed,
             at,
@@ -318,6 +316,25 @@ impl RunJournal {
             proposed_at: proposal.proposed_at,
         });
         Ok(())
+    }
+
+    fn ensure_transition(&self, next: RunState) -> Result<(), RunError> {
+        if self.state.allows(next) {
+            Ok(())
+        } else {
+            Err(RunError::InvalidTransition {
+                from: self.state.as_str(),
+                to: next.as_str(),
+            })
+        }
+    }
+
+    fn ensure_event_capacity(&self, additional: usize) -> Result<(), RunError> {
+        if self.events.len().saturating_add(additional) <= MAX_JOURNAL_EVENTS {
+            Ok(())
+        } else {
+            Err(RunError::JournalFull)
+        }
     }
 
     /// Approve the pending repair.
@@ -740,6 +757,47 @@ mod tests {
             .transition(RunState::Validated, at("2026-08-17T12:00:31Z"), "ok", None)
             .unwrap_err();
         assert_eq!(error, RunError::JournalFull);
+    }
+
+    #[test]
+    fn proposal_recording_is_atomic_at_the_event_limit() {
+        let mut journal = journal();
+        journal
+            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+            .unwrap();
+        journal
+            .transition(
+                RunState::ValidationFailed,
+                at("2026-08-17T12:00:31Z"),
+                "hardware_prize missing",
+                None,
+            )
+            .unwrap();
+        let request = heal_request();
+        journal
+            .request_heal(&request, at("2026-08-17T12:01:00Z"))
+            .unwrap();
+        journal.events.resize(
+            MAX_JOURNAL_EVENTS - 1,
+            RunEvent {
+                sequence: 0,
+                state: RunState::HealRequested,
+                at: at("2026-08-17T12:01:00Z"),
+                detail: "filler".to_owned(),
+                fingerprint: None,
+            },
+        );
+        let before = journal.clone();
+
+        let error = journal
+            .propose_heal(
+                &proposal(&request, b"response-bytes"),
+                at("2026-08-17T12:10:00Z"),
+            )
+            .unwrap_err();
+
+        assert_eq!(error, RunError::JournalFull);
+        assert_eq!(journal, before, "a refused proposal must change no state");
     }
 
     #[test]
