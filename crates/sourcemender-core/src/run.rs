@@ -38,6 +38,8 @@ pub const DEFAULT_MAX_HEAL_ROUNDS: u32 = 1;
 
 /// A hostile or looping run must not grow the journal without bound.
 pub const MAX_JOURNAL_EVENTS: usize = 512;
+/// One event should explain a transition, not embed an unbounded worker log.
+pub const MAX_JOURNAL_EVENT_DETAIL_CHARS: usize = 4_096;
 
 /// Why a state change was refused.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -99,6 +101,14 @@ pub enum RunError {
         previous: UtcTimestamp,
         /// Refused timestamp supplied for the next transition.
         next: UtcTimestamp,
+    },
+    /// Operator-facing transition detail exceeded its persisted field bound.
+    #[error("run event detail is {actual} characters; the limit is {max}")]
+    EventDetailTooLong {
+        /// Character count supplied by the caller.
+        actual: usize,
+        /// Maximum character count retained in one event.
+        max: usize,
     },
     /// A run identifier was unsafe to use as a directory name.
     #[error("run id {value:?} must be 8-64 characters of lowercase letters, digits, or dashes")]
@@ -187,6 +197,7 @@ pub struct RunEvent {
     /// UTC time of the transition.
     pub at: UtcTimestamp,
     /// Bounded operator-facing reason for the transition.
+    #[serde(deserialize_with = "deserialize_event_detail")]
     pub detail: String,
     /// Content identity associated with the transition, when applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -279,6 +290,22 @@ where
     deserializer.deserialize_seq(BoundedEvents)
 }
 
+fn deserialize_event_detail<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let detail = String::deserialize(deserializer)?;
+    let actual = detail.chars().count();
+    if actual > MAX_JOURNAL_EVENT_DETAIL_CHARS {
+        return Err(D::Error::custom(format_args!(
+            "run event detail is {actual} characters; the limit is {MAX_JOURNAL_EVENT_DETAIL_CHARS}"
+        )));
+    }
+    Ok(detail)
+}
+
 impl RunJournal {
     /// Create a prepared journal bound to one contract and source identity.
     #[must_use]
@@ -313,12 +340,13 @@ impl RunJournal {
     ///
     /// Returns [`RunError::InvalidTransition`] when the lifecycle graph has no
     /// edge to `next`, [`RunError::JournalFull`] at the event ceiling, or
-    /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward.
+    /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward,
+    /// or [`RunError::EventDetailTooLong`] when the explanation is unbounded.
     pub fn transition(
         &mut self,
         next: RunState,
         at: UtcTimestamp,
-        detail: impl Into<String>,
+        detail: impl AsRef<str>,
         fingerprint: Option<Fingerprint>,
     ) -> Result<(), RunError> {
         self.ensure_transition(next)?;
@@ -329,12 +357,20 @@ impl RunJournal {
                 next: at,
             });
         }
+        let detail = detail.as_ref();
+        let actual = detail.chars().count();
+        if actual > MAX_JOURNAL_EVENT_DETAIL_CHARS {
+            return Err(RunError::EventDetailTooLong {
+                actual,
+                max: MAX_JOURNAL_EVENT_DETAIL_CHARS,
+            });
+        }
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
             state: next,
             at,
-            detail: detail.into(),
+            detail: detail.to_owned(),
             fingerprint,
         });
         self.state = next;
@@ -755,6 +791,29 @@ mod tests {
     }
 
     #[test]
+    fn event_detail_is_bounded_before_a_transition_mutates_the_journal() {
+        let mut journal = journal();
+        let before = journal.clone();
+        let detail = "x".repeat(MAX_JOURNAL_EVENT_DETAIL_CHARS + 1);
+
+        assert_eq!(
+            journal
+                .transition(
+                    RunState::Collected,
+                    at("2026-08-17T12:00:30Z"),
+                    &detail,
+                    None,
+                )
+                .unwrap_err(),
+            RunError::EventDetailTooLong {
+                actual: MAX_JOURNAL_EVENT_DETAIL_CHARS + 1,
+                max: MAX_JOURNAL_EVENT_DETAIL_CHARS,
+            }
+        );
+        assert_eq!(journal, before, "an oversized explanation must be atomic");
+    }
+
+    #[test]
     fn a_run_stops_at_the_approval_boundary_by_default() {
         let (journal, _) = awaiting_approval();
         assert_eq!(journal.state, RunState::AwaitingApproval);
@@ -992,6 +1051,28 @@ mod tests {
                 .len(),
             MAX_JOURNAL_EVENTS
         );
+    }
+
+    #[test]
+    fn an_oversized_persisted_event_detail_is_refused_on_resume() {
+        let mut journal = journal();
+        journal.events.push(RunEvent {
+            sequence: 0,
+            state: RunState::Collected,
+            at: at("2026-08-17T12:00:30Z"),
+            detail: "x".repeat(MAX_JOURNAL_EVENT_DETAIL_CHARS + 1),
+            fingerprint: None,
+        });
+        let encoded = serde_json::to_vec(&journal).unwrap();
+
+        let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+        assert!(error.to_string().contains("event detail"));
+
+        journal.events[0]
+            .detail
+            .truncate(MAX_JOURNAL_EVENT_DETAIL_CHARS);
+        let encoded = serde_json::to_vec(&journal).unwrap();
+        assert!(serde_json::from_slice::<RunJournal>(&encoded).is_ok());
     }
 
     #[test]

@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 use sourcemender_core::{
     CheckId, FieldName, IssueCode, DEFAULT_MAX_HEAL_ROUNDS, MAX_CAPTURED_OUTPUT_BYTES,
-    MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS, MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES,
+    MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
+    MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES,
 };
 
 fn manifest(relative: &str) -> String {
@@ -182,6 +183,11 @@ fn reviewer_claim_counts_track_the_typed_registries() {
     assert!(scalability.contains(&format!(
         "| Journal events per run | {MAX_JOURNAL_EVENTS} |"
     )));
+    assert_eq!(
+        MAX_JOURNAL_EVENT_DETAIL_CHARS, 4_096,
+        "update the formatted journal-detail bound in scalability.md"
+    );
+    assert!(scalability.contains("| Journal event detail | 4,096 characters |"));
     assert!(scalability.contains(&format!(
         "| Automatic repair rounds | {DEFAULT_MAX_HEAL_ROUNDS} by default |"
     )));

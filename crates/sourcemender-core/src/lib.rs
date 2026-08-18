@@ -109,7 +109,7 @@ pub use receipt::{
 pub use report::{build_record_diff, render_html, DiffRow, DiffState, RecordDiff, ReportInputs};
 pub use run::{
     PendingApproval, RunError, RunEvent, RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS,
-    JOURNAL_SCHEMA_VERSION, MAX_JOURNAL_EVENTS,
+    JOURNAL_SCHEMA_VERSION, MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
 };
 pub use validate::{
     validate_document_bytes, validate_payload, ValidationOutcome, ValidationReport,
