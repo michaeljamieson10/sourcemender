@@ -19,6 +19,14 @@ impl RunReceipt {
     /// presentation can call the claim verified.
     #[must_use]
     pub fn proves_live_self_heal(&self) -> bool {
+        self.has_live_recovery_envelope()
+            && self.repair_claim_fits_v1()
+            && self.has_consistent_approval()
+            && self.validation_chain_proves_recovery()
+    }
+
+    /// Whether the outer receipt identifies one completed live collector run.
+    fn has_live_recovery_envelope(&self) -> bool {
         self.schema_version == RECEIPT_SCHEMA_VERSION
             && matches!(self.mode, super::RunMode::Live)
             && matches!(
@@ -27,13 +35,15 @@ impl RunReceipt {
             )
             && self.collector_id.is_some()
             && self.started_at <= self.completed_at
-            && self.heal_rounds > 0
+    }
+
+    /// Whether v1 can represent every repair round and its request identity.
+    fn repair_claim_fits_v1(&self) -> bool {
+        self.heal_rounds > 0
             && self.heal_rounds <= super::MAX_RECEIPT_HEAL_ROUNDS
             && self.heal_rounds <= self.max_heal_rounds
             && self.max_heal_rounds <= super::MAX_RECEIPT_HEAL_ROUNDS
             && self.heal_request_fingerprint.is_some()
-            && self.has_consistent_approval()
-            && self.validation_chain_proves_recovery()
     }
 
     /// Whether the recorded approval belongs to this run and exact proposal.
