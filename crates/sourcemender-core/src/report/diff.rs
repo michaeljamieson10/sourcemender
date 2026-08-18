@@ -74,6 +74,30 @@ impl RecordDiff {
             .iter()
             .any(|row| matches!(row.state, DiffState::Lost))
     }
+
+    /// How many fields the contract requires of this record.
+    #[must_use]
+    pub fn required_total(&self) -> usize {
+        self.rows.iter().filter(|row| row.required).count()
+    }
+
+    /// Required fields the collector satisfied before the repair.
+    #[must_use]
+    pub fn required_present_before(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|row| row.required && row.before.is_some())
+            .count()
+    }
+
+    /// Required fields the collector satisfied after the repair.
+    #[must_use]
+    pub fn required_present_after(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|row| row.required && row.after.is_some())
+            .count()
+    }
 }
 
 /// Build the diff from the two raw collector payloads.
@@ -184,7 +208,7 @@ fn state_of(before: Option<&str>, after: Option<&str>) -> DiffState {
 /// rather than trimmed. The host and path survive, which is the part a reader
 /// is comparing. A non-https scheme is kept visible (as `http:host/path`) so a
 /// downgrade still shows up as a change.
-fn strip_url(text: &str) -> Option<String> {
+pub(super) fn strip_url(text: &str) -> Option<String> {
     let (scheme, rest) = text.split_once("://")?;
     if scheme.is_empty() || !scheme.chars().all(|c| c.is_ascii_alphanumeric()) {
         return None;
@@ -201,6 +225,77 @@ fn strip_url(text: &str) -> Option<String> {
         format!("{}:", scheme.to_ascii_lowercase())
     };
     Some(format!("{prefix}{visible}{elided}"))
+}
+
+/// The inert form of a URL for display: host and path, no scheme, no query.
+///
+/// `None` when the text is not URL-shaped at all.
+pub(super) fn inert_url(text: &str) -> Option<String> {
+    strip_url(text)
+}
+
+/// An excerpt is longer than a cell but bound by the same rules.
+const MAX_EXCERPT_CHARS: usize = 240;
+
+/// Make a source excerpt safe for the evidence page.
+///
+/// Whitespace collapses, control characters are dropped, any URL-shaped token
+/// loses its scheme and query string (a query string is exactly where a token
+/// ends up), and the result is bounded. The final scrub guarantees the page's
+/// no-fetchable-URL invariant even for a token `strip_url` cannot parse, such
+/// as one wrapped in punctuation.
+pub(super) fn sanitize_excerpt(text: &str) -> String {
+    let collapsed = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|character| !character.is_control())
+        .collect::<String>();
+    let cleaned = collapsed
+        .split(' ')
+        .map(|token| {
+            strip_url(token)
+                .unwrap_or_else(|| scrub_scheme(token).unwrap_or_else(|| token.to_owned()))
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    if cleaned.chars().count() > MAX_EXCERPT_CHARS {
+        cleaned
+            .chars()
+            .take(MAX_EXCERPT_CHARS.saturating_sub(1))
+            .chain(std::iter::once('…'))
+            .collect()
+    } else {
+        cleaned
+    }
+}
+
+/// Remove `scheme://` and any query string from a token that carries a URL
+/// inside other characters, e.g. `(https://x.test/a?t=1).`
+///
+/// `None` when the token holds no URL, so the caller keeps the original.
+fn scrub_scheme(token: &str) -> Option<String> {
+    let position = token.find("://")?;
+    let scheme_start = token[..position]
+        .rfind(|c: char| !c.is_ascii_alphanumeric())
+        .map_or(0, |index| index + 1);
+    let rest = &token[position + 3..];
+    let cut = rest.find(['?', '#']).unwrap_or(rest.len());
+    let elided = if cut < rest.len() { "…" } else { "" };
+    let scheme = &token[scheme_start..position];
+    let prefix = if scheme.eq_ignore_ascii_case("https") {
+        String::new()
+    } else {
+        format!("{}:", scheme.to_ascii_lowercase())
+    };
+    Some(format!(
+        "{}{}{}{}",
+        &token[..scheme_start],
+        prefix,
+        &rest[..cut],
+        elided
+    ))
 }
 
 /// Render one JSON value as a single bounded table cell.
@@ -525,5 +620,38 @@ mod tests {
         assert!(strip_url("Prize: an NVIDIA DGX Spark").is_none());
         assert!(strip_url("no scheme here").is_none());
         assert!(strip_url("://missing-scheme").is_none());
+    }
+
+    #[test]
+    fn completeness_counts_only_required_fields() {
+        let diff = build_record_diff(&before(), &after(), &contract()).unwrap();
+        assert_eq!(diff.required_total(), 9);
+        assert_eq!(diff.required_present_before(), 5);
+        assert_eq!(diff.required_present_after(), 9);
+    }
+
+    #[test]
+    fn excerpts_are_collapsed_bounded_and_inert() {
+        // Whitespace collapses; a bare URL token loses scheme and query.
+        assert_eq!(
+            sanitize_excerpt("Register  at\n https://x.test/form?token=abc now"),
+            "Register at x.test/form… now"
+        );
+        // A URL wrapped in punctuation still loses its scheme and query.
+        let wrapped = sanitize_excerpt("deadline (https://x.test/a?t=1) applies");
+        assert!(!wrapped.contains("://"), "{wrapped}");
+        assert!(!wrapped.contains("t=1"), "{wrapped}");
+        // Length is bounded like every other rendered value.
+        let long = sanitize_excerpt(&"word ".repeat(200));
+        assert!(long.chars().count() <= MAX_EXCERPT_CHARS);
+        // Control characters cannot reach the page.
+        assert_eq!(sanitize_excerpt("a\u{7}b"), "ab");
+    }
+
+    #[test]
+    fn a_non_https_scheme_stays_visible_when_scrubbed() {
+        let scrubbed = sanitize_excerpt("see (http://x.test/a) here");
+        assert!(scrubbed.contains("http:x.test/a"), "{scrubbed}");
+        assert!(!scrubbed.contains("://"), "{scrubbed}");
     }
 }

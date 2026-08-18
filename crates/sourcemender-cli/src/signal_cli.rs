@@ -1656,6 +1656,14 @@ fn report(args: &[String], caller_cwd: &Path) -> Result<ExitCode, ExternalCliErr
         fs::read(signal_dir(&project).join("discovery.json"))
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    // The exact bounded repair request and the accepted document (whose
+    // records carry per-field source excerpts), when the run stored them.
+    let heal_request: Option<sourcemender_core::HealRequest> = files
+        .get("heal-request.json")
+        .and_then(|bytes| serde_json::from_slice(bytes).ok());
+    let document: Option<sourcemender_core::ResearchDocument> = files
+        .get("document.json")
+        .and_then(|bytes| serde_json::from_slice(bytes).ok());
 
     let mut inputs = sourcemender_core::ReportInputs::new(&receipt);
     inputs.verification = verification.as_ref();
@@ -1663,6 +1671,8 @@ fn report(args: &[String], caller_cwd: &Path) -> Result<ExitCode, ExternalCliErr
     inputs.diff = diff.as_ref();
     inputs.discovery = discovery.as_ref();
     inputs.contract = contract.as_ref();
+    inputs.heal_request = heal_request.as_ref();
+    inputs.document = document.as_ref();
     let html = sourcemender_core::render_html(&inputs);
     let destination = match options.value("--out") {
         Some(raw) => {

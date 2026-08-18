@@ -548,6 +548,67 @@ fn the_report_leads_with_the_numbers_that_matter() {
     assert!(!html.contains(r#"<span class="g-v g-gold">0</span>"#));
 }
 
+/// The page must be a complete standards-mode document, or phones lay it out
+/// at desktop width and the browser tab is nameless.
+#[test]
+fn the_report_is_a_standards_mode_document_with_a_title() {
+    let project = project();
+    signal(project.path(), &["run", "--auto-approve-heal"]);
+    let output = signal(project.path(), &["report", "--json"]);
+    let report: Value = serde_json::from_str(&stdout(&output)).unwrap();
+    let html = fs::read_to_string(report["path"].as_str().unwrap()).unwrap();
+
+    assert!(html.starts_with("<!doctype html>"));
+    assert!(html.contains(r#"<html lang="en">"#));
+    assert!(html.contains(r#"<meta name="viewport""#));
+    assert!(html.contains("<title>SourceMender evidence — run-"));
+}
+
+/// The two artifacts that make the repair checkable rather than asserted:
+/// the exact bounded request that was sent, and the page excerpts behind
+/// each accepted claim — both without a single fetchable URL.
+#[test]
+fn the_report_carries_the_bounded_prompt_and_the_source_excerpts() {
+    let project = project();
+    signal(project.path(), &["run", "--auto-approve-heal"]);
+    let output = signal(project.path(), &["report", "--json"]);
+    let report: Value = serde_json::from_str(&stdout(&output)).unwrap();
+    let html = fs::read_to_string(report["path"].as_str().unwrap()).unwrap();
+
+    // The exact request from heal-request.json, verbatim.
+    assert!(html.contains("the exact request, as sent to Scraper Studio"));
+    assert!(html.contains("The scraper output is incomplete."));
+    assert!(html.contains("do not remove fields from the schema"));
+
+    // The accepted record's per-field excerpts from document.json.
+    assert!(html.contains("Where each claim was stated"));
+    assert!(html.contains("Web-Slinger Track"));
+
+    // Rendering them must not break the page's inertness.
+    assert!(!html.contains("https://"));
+    assert!(!html.contains("http://"));
+}
+
+/// An evidence page without limits is an advertisement. The page must say
+/// what this one run cannot prove, and a fixture run must say no live call
+/// was made.
+#[test]
+fn the_report_draws_its_own_claim_limits() {
+    let project = project();
+    signal(project.path(), &["run", "--auto-approve-heal"]);
+    let output = signal(project.path(), &["report", "--json"]);
+    let report: Value = serde_json::from_str(&stdout(&output)).unwrap();
+    let html = fs::read_to_string(report["path"].as_str().unwrap()).unwrap();
+
+    assert!(html.contains("Claim limits"));
+    assert!(html.contains("It does not prove"));
+    assert!(html.contains("That every repair will succeed."));
+    assert!(html.contains("Production-scale reliability."));
+    // This fixture flow is auto-approved and offline; the page must say both.
+    assert!(html.contains("made no Scraper Studio call"));
+    assert!(html.contains("auto-approval"));
+}
+
 // --- building the collector -------------------------------------------------
 
 /// A fixture-mode project that has *not* been given a collector yet.

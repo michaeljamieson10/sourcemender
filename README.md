@@ -18,7 +18,7 @@ The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
 
-![SourceMender live Bright Data repair report showing four fields repaired and fourteen checks verified](docs/assets/2026-08-18-live-report-v2-hero.png)
+![SourceMender live Bright Data repair report showing the six-stage run journey, four fields repaired, and fourteen checks verified](docs/assets/2026-08-18-live-report-v3-hero.png)
 
 ## Verified live evidence
 
@@ -61,7 +61,12 @@ are checked in.
 The approved live re-collection produced the complete
 [accepted document](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json).
 The same run also produced a self-contained
-[HTML evidence report](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.fixed-envelope.v2.html).
+[HTML evidence report](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.evidence-story.v3.html)
+that walks the six-stage story — collect, gate, bounded repair, explicit
+approval, re-run, verify — and states its own
+[claim limits](evidence/live-bright-data/claims.json). Earlier report variants
+are preserved unmodified beside it with their
+[provenance](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.evidence-story.v3.provenance.json).
 One exact excerpt is:
 
 ```json
