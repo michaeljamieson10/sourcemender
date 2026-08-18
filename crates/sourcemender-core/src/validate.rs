@@ -233,8 +233,9 @@ fn validate_records(
 /// Re-validate an already-persisted document.
 ///
 /// This is the path that enforces "invalid or missing schema version": a raw
-/// collector payload has no schema version to check, but a persisted
-/// `SourceMender` document must carry the exact one this build understands.
+/// collector payload has no envelope identity to check, but a persisted
+/// `SourceMender` document must carry both the schema version this build
+/// understands and the contract the caller asked it to revalidate.
 #[must_use]
 pub fn validate_document_bytes(
     raw: &[u8],
@@ -301,6 +302,26 @@ pub fn validate_document_bytes(
             return failed(issues);
         }
         Some(_) => {}
+    }
+    match object.get("contract_id").and_then(Value::as_str) {
+        Some(contract_id) if contract_id == contract.contract_id => {}
+        Some(contract_id) => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchUnexpectedShape,
+                format!(
+                    "document declares contract `{contract_id}` but `{}` was requested",
+                    contract.contract_id
+                ),
+            ));
+            return failed(issues);
+        }
+        None => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchUnexpectedShape,
+                "document has no contract_id",
+            ));
+            return failed(issues);
+        }
     }
     let records_value = object.remove("records").unwrap_or(Value::Null);
     let Ok(payload) = serde_json::to_string(&records_value) else {

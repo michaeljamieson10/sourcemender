@@ -786,6 +786,28 @@ fn a_persisted_document_from_a_future_schema_is_refused() {
 }
 
 #[test]
+fn a_persisted_document_must_match_the_requested_contract() {
+    for contract_id in [None, Some("opportunity-baseline")] {
+        let mut document = json!({
+            "schema_version": "sourcemender.research-opportunity.v1",
+            "records": [complete_record()]
+        });
+        if let Some(contract_id) = contract_id {
+            document["contract_id"] = json!(contract_id);
+        }
+        let raw = serde_json::to_vec(&document).unwrap();
+        let outcome = validate_document_bytes(&raw, &strict(), now());
+
+        assert_eq!(outcome.report.status, ValidationStatus::Failed);
+        assert_eq!(
+            outcome.report.issues[0].code,
+            IssueCode::ResearchUnexpectedShape
+        );
+        assert!(outcome.report.issues[0].detail.contains("contract"));
+    }
+}
+
+#[test]
 fn an_oversized_persisted_document_is_refused_before_parsing() {
     let raw = vec![b' '; sourcemender_core::MAX_PAYLOAD_BYTES + 1];
     let outcome = validate_document_bytes(&raw, &strict(), now());
