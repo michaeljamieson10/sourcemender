@@ -244,8 +244,15 @@ mod tests {
         for (index, field) in FieldName::all().iter().enumerate() {
             assert_eq!(FIELD_SPECS[index].field, *field);
             assert_eq!(FieldName::from_wire(field.as_str()), Some(*field));
-            assert_eq!(serde_json::to_value(field).unwrap(), field.as_str());
+            let encoded = serde_json::to_value(field).unwrap();
+            assert_eq!(encoded, field.as_str());
+            assert_eq!(
+                serde_json::from_value::<FieldName>(encoded).unwrap(),
+                *field
+            );
+            assert_eq!(field.to_string(), field.as_str());
             assert!(!field.description().is_empty());
+            assert!(field.brief_hint().is_none_or(|hint| !hint.is_empty()));
         }
         assert_eq!(FieldName::from_wire("not_a_field"), None);
     }

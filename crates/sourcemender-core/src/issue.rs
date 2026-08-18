@@ -215,7 +215,10 @@ mod tests {
         // ship with an empty summary.
         for (index, code) in IssueCode::all().enumerate() {
             assert_eq!(code as usize, index, "the issue registry is out of order");
-            assert_eq!(serde_json::to_value(code).unwrap(), code.as_str());
+            let encoded = serde_json::to_value(code).unwrap();
+            assert_eq!(encoded, code.as_str());
+            assert_eq!(serde_json::from_value::<IssueCode>(encoded).unwrap(), code);
+            assert_eq!(code.to_string(), code.as_str());
             assert!(!code.summary().is_empty(), "{code} has no summary");
             assert!(
                 code.as_str().starts_with("RESEARCH_"),
