@@ -65,6 +65,10 @@ relevance, origin uniqueness, and rank order before a report can use them.
 Persisted heal requests stream no more than the 18 registered fields and 26
 registered issue codes, reject duplicates, and require at least one named
 diagnosis while still allowing an empty field list for structural failures.
+Accepted research documents stream at most 500 records and, within each one,
+at most 32 citations. Their canonical text ceilings, registered citation field,
+public citation URL, and excerpt ceiling are re-applied before downstream
+analysis can consume a document read from disk.
 
 ## Peak-memory behavior
 

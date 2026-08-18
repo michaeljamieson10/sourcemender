@@ -147,10 +147,12 @@ impl PrizeType {
 #[serde(deny_unknown_fields)]
 pub struct SourceEvidence {
     /// Canonical opportunity field supported by this citation.
+    #[serde(deserialize_with = "persistence::deserialize_evidence_field")]
     pub field: String,
     /// Public page from which the supporting text was extracted.
     pub source_url: SourceUrl,
     /// Bounded verbatim context supporting the normalized value.
+    #[serde(deserialize_with = "persistence::deserialize_evidence_excerpt")]
     pub source_excerpt: String,
 }
 
@@ -159,8 +161,10 @@ pub struct SourceEvidence {
 #[serde(deny_unknown_fields)]
 pub struct ResearchOpportunity {
     /// Human-readable opportunity name.
+    #[serde(deserialize_with = "persistence::deserialize_title")]
     pub title: String,
     /// Organization running the opportunity.
+    #[serde(deserialize_with = "persistence::deserialize_organizer")]
     pub organizer: String,
     /// Canonical public page for entering or learning about the event.
     pub event_url: SourceUrl,
@@ -175,6 +179,7 @@ pub struct ResearchOpportunity {
     /// Normalized online, physical, hybrid, or unknown participation mode.
     pub location_type: LocationType,
     /// Venue or locality named by the source; empty when not applicable.
+    #[serde(deserialize_with = "persistence::deserialize_location")]
     pub location_name: String,
     /// Whether a one-person team is explicitly allowed.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -188,15 +193,19 @@ pub struct ResearchOpportunity {
     /// Normalized primary form of the prize.
     pub prize_type: PrizeType,
     /// Physical award named by the source; empty when none is established.
+    #[serde(deserialize_with = "persistence::deserialize_hardware_prize")]
     pub hardware_prize: String,
     /// Conservative US-dollar prize estimate, when one can be established.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimated_prize_value_usd: Option<u64>,
     /// Bounded summary of the submission requirements.
+    #[serde(deserialize_with = "persistence::deserialize_summary")]
     pub requirements_summary: String,
     /// Bounded summary of who may participate.
+    #[serde(deserialize_with = "persistence::deserialize_summary")]
     pub eligibility_summary: String,
     /// Field-level citations grounding normalized values in source text.
+    #[serde(deserialize_with = "persistence::deserialize_evidence")]
     pub source_evidence: Vec<SourceEvidence>,
     /// UTC time at which the collector observed the source.
     pub extracted_at: UtcTimestamp,
@@ -599,6 +608,33 @@ mod tests {
         let mut future_schema = baseline.clone();
         future_schema["schema_version"] = serde_json::json!("sourcemender.research-opportunity.v2");
         assert!(serde_json::from_value::<ResearchDocument>(future_schema).is_err());
+
+        let mut long_title = baseline.clone();
+        long_title["records"][0]["title"] = serde_json::json!("x".repeat(MAX_TITLE_CHARS + 1));
+        assert!(serde_json::from_value::<ResearchDocument>(long_title).is_err());
+
+        let mut noncanonical_organizer = baseline.clone();
+        noncanonical_organizer["records"][0]["organizer"] = serde_json::json!("We\nMake Devs");
+        assert!(serde_json::from_value::<ResearchDocument>(noncanonical_organizer).is_err());
+
+        let mut unknown_evidence_field = baseline.clone();
+        unknown_evidence_field["records"][0]["source_evidence"][0]["field"] =
+            serde_json::json!("future_field");
+        assert!(serde_json::from_value::<ResearchDocument>(unknown_evidence_field).is_err());
+
+        let mut long_excerpt = baseline.clone();
+        long_excerpt["records"][0]["source_evidence"][0]["source_excerpt"] =
+            serde_json::json!("x".repeat(MAX_EXCERPT_CHARS + 1));
+        assert!(serde_json::from_value::<ResearchDocument>(long_excerpt).is_err());
+
+        let mut excess_evidence = baseline.clone();
+        let evidence = excess_evidence["records"][0]["source_evidence"][0].clone();
+        excess_evidence["records"][0]["source_evidence"] = serde_json::Value::Array(
+            (0..=MAX_EVIDENCE_ENTRIES)
+                .map(|_| evidence.clone())
+                .collect(),
+        );
+        assert!(serde_json::from_value::<ResearchDocument>(excess_evidence).is_err());
 
         let mut excess = baseline;
         let record = excess["records"][0].clone();
