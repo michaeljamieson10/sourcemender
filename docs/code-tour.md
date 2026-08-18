@@ -101,9 +101,13 @@ receipt
 
 `CheckId::all()` in `verify/check.rs` is the stable 14-check registry.
 `verify/collection.rs` replays both before and after verdicts through one shared
-protocol, while `verify/repair.rs` proves the request → response → proposal →
-approval bindings. If the receipt claims an artifact but that artifact is
-missing or unreadable, verification fails rather than quietly skipping it.
+protocol at each verdict's recorded validation instant. That preserves the
+original freshness decision even when evidence is reviewed years later, while
+still requiring the complete deterministic report—schema, contract, counts,
+payload identity, and ordered diagnostics—to match. `verify/repair.rs` proves
+the request → response → proposal → approval bindings. If the receipt claims
+an artifact but that artifact is missing or unreadable, verification fails
+rather than quietly skipping it.
 
 ## How to extend it without weakening it
 

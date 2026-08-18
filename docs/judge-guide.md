@@ -71,7 +71,8 @@ The receipt is only a claim. `verify_run` independently replays 14 registered
 checks over the stored artifacts:
 
 - raw payload fingerprints still match;
-- both validation verdicts reproduce deterministically;
+- both complete validation reports reproduce deterministically at their
+  original recorded instants;
 - request, response, proposal, and approval fingerprints form one chain;
 - the repair stayed within its configured round budget;
 - the final document came from the admitted repaired payload;
