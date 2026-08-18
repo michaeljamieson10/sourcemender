@@ -72,6 +72,7 @@ pub struct ValidationReport {
     /// Version of the persisted validation-report shape.
     pub schema_version: String,
     /// Extraction contract used to judge the payload.
+    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
     pub contract_id: String,
     /// Binary admission result derived from `issues`.
     pub status: ValidationStatus,
@@ -472,5 +473,9 @@ mod tests {
 
         let encoded = serde_json::to_vec(&report).unwrap();
         assert!(serde_json::from_slice::<ValidationReport>(&encoded).is_err());
+
+        let mut unsafe_contract = serde_json::to_value(report).unwrap();
+        unsafe_contract["contract_id"] = serde_json::json!("x".repeat(129));
+        assert!(serde_json::from_value::<ValidationReport>(unsafe_contract).is_err());
     }
 }
