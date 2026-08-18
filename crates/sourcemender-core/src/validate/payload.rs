@@ -235,6 +235,7 @@ fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
             IssueCode::ResearchSecretLeak,
             format!("payload contains a `{prefix}` credential-shaped token"),
         ));
+        return;
     }
     if contains_private_path(text) {
         issues.push(ValidationIssue::new(

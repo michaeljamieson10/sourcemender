@@ -285,6 +285,21 @@ fn a_private_absolute_path_in_the_payload_is_refused() {
     );
 }
 
+#[test]
+fn credential_detection_keeps_precedence_over_private_path_detection() {
+    let mut record = complete_record();
+    record["eligibility_summary"] = json!(format!(
+        "Use {}{} from /home/operator/secrets/rules.txt",
+        "sk-live",
+        "X".repeat(20)
+    ));
+
+    assert_eq!(
+        codes(&payload(&[record]), &strict()),
+        [IssueCode::ResearchSecretLeak]
+    );
+}
+
 // --- required fields -------------------------------------------------------
 
 #[test]
