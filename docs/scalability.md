@@ -104,7 +104,8 @@ diagnostics, with at most 32 unknown-field examples from one record, so a small
 malformed entry cannot amplify into an unbounded report. Unknown field names
 are normalized from borrowed map keys straight into their 128-character
 diagnostic cells. Streaming SHA-256 uses a heap buffer rather than placing 64
-KiB on every worker stack.
+KiB on every worker stack, and refuses a broken reader that over-reports that
+buffer instead of indexing beyond it.
 
 Worker-output redaction also borrows the captured response until an exact
 registered secret actually matches. Clean output therefore enters the generic

@@ -61,7 +61,9 @@ impl Fingerprint {
     ///
     /// # Errors
     ///
-    /// Returns the reader's I/O error if any input chunk cannot be read.
+    /// Returns the reader's I/O error if any input chunk cannot be read, or
+    /// [`std::io::ErrorKind::InvalidData`] if a broken reader reports more bytes
+    /// than the supplied buffer can hold.
     pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<Self> {
         let mut hasher = Sha256::new();
         let mut buffer = vec![0_u8; READER_BUFFER_BYTES].into_boxed_slice();
@@ -69,6 +71,12 @@ impl Fingerprint {
             let read = reader.read(&mut buffer)?;
             if read == 0 {
                 break;
+            }
+            if read > buffer.len() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "reader reported more bytes than its buffer holds",
+                ));
             }
             hasher.update(&buffer[..read]);
         }
@@ -168,6 +176,14 @@ mod tests {
 
     use super::*;
 
+    struct OverreportingReader;
+
+    impl Read for OverreportingReader {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            Ok(buffer.len() + 1)
+        }
+    }
+
     #[test]
     fn sha256_matches_known_vector() {
         assert_eq!(
@@ -207,6 +223,12 @@ mod tests {
             Fingerprint::sha256_reader(Cursor::new(&bytes)).unwrap(),
             Fingerprint::sha256(&bytes)
         );
+    }
+
+    #[test]
+    fn a_broken_reader_fails_instead_of_indexing_past_its_buffer() {
+        let error = Fingerprint::sha256_reader(OverreportingReader).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     }
 
     #[test]
