@@ -1,6 +1,6 @@
 //! Typed verdicts emitted by the deterministic extraction gate.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fmt::Write as _};
 
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
@@ -92,11 +92,13 @@ impl ValidationReport {
         for issue in &self.issues {
             *counts.entry(issue.code.as_str()).or_default() += 1;
         }
-        let summary = counts
-            .iter()
-            .map(|(code, count)| format!("{code} x{count}"))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let mut summary = String::new();
+        for (index, (code, count)) in counts.iter().enumerate() {
+            if index != 0 {
+                summary.push_str(", ");
+            }
+            let _ = write!(summary, "{code} x{count}");
+        }
         format!(
             "rejected against contract `{}`: {summary}",
             self.contract_id
@@ -111,4 +113,33 @@ pub struct ValidationOutcome {
     pub report: ValidationReport,
     /// Present only when `report.status` is [`ValidationStatus::Passed`].
     pub document: Option<ResearchDocument>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejection_headlines_retain_sorted_counts_without_intermediate_rows() {
+        let report = ValidationReport {
+            schema_version: "validation.v1".to_owned(),
+            contract_id: "opportunity.v1".to_owned(),
+            status: ValidationStatus::Failed,
+            record_count: 2,
+            payload_bytes: 10,
+            payload_fingerprint: Fingerprint::sha256(b"rejected"),
+            issues: vec![
+                ValidationIssue::new(IssueCode::ResearchUnexpectedShape, "wrong envelope"),
+                ValidationIssue::new(IssueCode::ResearchNotJson, "not JSON"),
+                ValidationIssue::new(IssueCode::ResearchNotJson, "still not JSON"),
+            ],
+            validated_at: UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap(),
+        };
+
+        assert_eq!(
+            report.headline(),
+            "rejected against contract `opportunity.v1`: RESEARCH_NOT_JSON x2, \
+             RESEARCH_UNEXPECTED_SHAPE x1"
+        );
+    }
 }
