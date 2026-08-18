@@ -124,8 +124,7 @@ fn verify_checks(
         },
         contract,
     );
-    let [heal_request_fingerprint, heal_response_fingerprint, heal_proposal_fingerprint, heal_proposal_answers_request, approval_binding] =
-        verify_repair_chain(evidence, receipt);
+    let repair = verify_repair_chain(evidence, receipt);
     let [collect_2_fingerprint, validation_2_determinism] = verify_repaired(
         CollectionEvidence {
             payload: evidence.collect_2,
@@ -140,11 +139,11 @@ fn verify_checks(
         receipt_privacy,
         collect_1_fingerprint,
         validation_1_determinism,
-        heal_request_fingerprint,
-        heal_response_fingerprint,
-        heal_proposal_fingerprint,
-        heal_proposal_answers_request,
-        approval_binding,
+        repair.request_fingerprint,
+        repair.response_fingerprint,
+        repair.proposal_fingerprint,
+        repair.proposal_answers_request,
+        repair.approval_binding,
         verify_heal_round_budget(receipt),
         collect_2_fingerprint,
         validation_2_determinism,

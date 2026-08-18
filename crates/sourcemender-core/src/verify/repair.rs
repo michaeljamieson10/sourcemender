@@ -16,25 +16,37 @@ mod request;
 use evidence::{first_unusable, unusable_evidence, Evidence, ReceiptClaim};
 use request::verify_heal_request;
 
+/// Named proof rows produced by the repair evidence boundary.
+///
+/// Every member has the same Rust type, so a struct keeps response, proposal,
+/// lineage, and approval checks from being swapped by positional assembly.
+pub(super) struct RepairChecks {
+    pub(super) request_fingerprint: VerificationCheck,
+    pub(super) response_fingerprint: VerificationCheck,
+    pub(super) proposal_fingerprint: VerificationCheck,
+    pub(super) proposal_answers_request: VerificationCheck,
+    pub(super) approval_binding: VerificationCheck,
+}
+
 pub(super) fn verify_repair_chain(
     evidence: &RunEvidence<'_>,
     receipt: &RunReceipt,
-) -> [VerificationCheck; 5] {
+) -> RepairChecks {
     let request = Evidence::parse(evidence.heal_request);
     let proposal: Evidence<HealProposal> = Evidence::parse(evidence.heal_proposal);
     let approval: Evidence<ApprovalRecord> = Evidence::parse(evidence.approval);
 
-    [
-        verify_heal_request(&request, receipt),
-        verify_heal_response(
+    RepairChecks {
+        request_fingerprint: verify_heal_request(&request, receipt),
+        response_fingerprint: verify_heal_response(
             &proposal,
             evidence.heal_response,
             ReceiptClaim::from_recorded(receipt.heal_proposal_fingerprint.is_some()),
         ),
-        verify_heal_proposal(&proposal, receipt.heal_proposal_fingerprint),
-        verify_proposal_answers_request(&request, &proposal, receipt),
-        verify_approval_binding(&approval, &proposal, receipt),
-    ]
+        proposal_fingerprint: verify_heal_proposal(&proposal, receipt.heal_proposal_fingerprint),
+        proposal_answers_request: verify_proposal_answers_request(&request, &proposal, receipt),
+        approval_binding: verify_approval_binding(&approval, &proposal, receipt),
+    }
 }
 
 /// Anchor a parsed proposal to the exact response envelope stored beside it.
