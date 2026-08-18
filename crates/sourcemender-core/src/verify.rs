@@ -13,6 +13,8 @@
 //! property rather than a sentence in a README — anyone can run it, and
 //! editing any evidence file makes a named check fail.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -24,25 +26,40 @@ mod repair;
 
 use repair::verify_repair_chain;
 
+/// Schema identifier written into each verification report.
 pub const VERIFICATION_SCHEMA_VERSION: &str = "sourcemender.research-verification.v1";
 
 /// Stable identity for each check, so results can be diffed across runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckId {
+    /// Receipt declares the schema version this build understands.
     ReceiptSchema,
+    /// Serialized receipt contains no credential or private path.
     ReceiptPrivacy,
+    /// Initial collector bytes match the receipt's fingerprint.
     Collect1Fingerprint,
+    /// Replaying initial validation reproduces the stored verdict.
     Validation1Determinism,
+    /// Repair request re-derives its recorded identity.
     HealRequestFingerprint,
+    /// Stored Bright Data response matches the proposal's recorded identity.
     HealResponseFingerprint,
+    /// Repair proposal re-derives its recorded identity.
     HealProposalFingerprint,
+    /// Proposal is bound to the request that was actually sent.
     HealProposalAnswersRequest,
+    /// Decision is bound to the proposal that was reviewed.
     ApprovalBinding,
+    /// Requested repair count remained within the recorded budget.
     HealRoundBudget,
+    /// Repaired collector bytes match the receipt's fingerprint.
     Collect2Fingerprint,
+    /// Replaying repaired validation reproduces the stored verdict.
     Validation2Determinism,
+    /// Initial and repaired results used the same contract.
     SchemaStability,
+    /// Accepted canonical document matches the receipt's fingerprint.
     DocumentFingerprint,
 }
 
@@ -71,6 +88,7 @@ impl CheckId {
         ]
     }
 
+    /// Stable machine-readable identifier used in persisted reports.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -134,10 +152,13 @@ impl std::fmt::Display for CheckId {
     }
 }
 
+/// Outcome of one independent evidence check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckStatus {
+    /// Evidence was present and satisfied the check.
     Passed,
+    /// Evidence was missing, unreadable, or contradicted the claim.
     Failed,
     /// The evidence this check needs was not part of the run.
     ///
@@ -146,14 +167,21 @@ pub enum CheckStatus {
     Skipped,
 }
 
+/// One named verification result with operator-facing context.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerificationCheck {
+    /// Stable identity of the proof obligation.
     pub id: CheckId,
+    /// Plain-language description of what the check establishes.
     pub title: String,
+    /// Pass, failure, or not-applicable result.
     pub status: CheckStatus,
+    /// Bounded explanation of this result.
     pub detail: String,
+    /// Recorded value when a mismatch needs comparison.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected: Option<String>,
+    /// Re-derived value when a mismatch needs comparison.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub actual: Option<String>,
 }
@@ -201,25 +229,40 @@ impl VerificationCheck {
 /// The bytes a run left on disk. The caller reads files; this module stays pure.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RunEvidence<'a> {
+    /// Serialized receipt that states the run's claims.
     pub receipt_bytes: &'a [u8],
+    /// Initial collector payload, when the run recorded one.
     pub collect_1: Option<&'a [u8]>,
+    /// Stored deterministic verdict for the initial payload.
     pub validation_1: Option<&'a [u8]>,
+    /// Repair request derived from the initial rejection.
     pub heal_request: Option<&'a [u8]>,
     /// The raw envelope Bright Data returned for the heal.
     pub heal_response: Option<&'a [u8]>,
+    /// Admitted proposal derived from the Bright Data response.
     pub heal_proposal: Option<&'a [u8]>,
+    /// Operator decision bound to the proposal.
     pub approval: Option<&'a [u8]>,
+    /// Collector payload returned after an approved repair.
     pub collect_2: Option<&'a [u8]>,
+    /// Stored deterministic verdict for the repaired payload.
     pub validation_2: Option<&'a [u8]>,
+    /// Accepted canonical document, when the run produced one.
     pub document: Option<&'a [u8]>,
 }
 
+/// Complete independent replay result for one persisted run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerificationReport {
+    /// Version of the persisted verification-report shape.
     pub schema_version: String,
+    /// Run identity read from the receipt, empty only when unreadable.
     pub run_id: String,
+    /// Whether the receipt claims live or fixture execution.
     pub mode: RunMode,
+    /// Ordered proof results emitted from the stable check registry.
     pub checks: Vec<VerificationCheck>,
+    /// Injected UTC instant at which verification ran.
     pub verified_at: UtcTimestamp,
 }
 
@@ -245,6 +288,7 @@ impl VerificationReport {
             })
     }
 
+    /// Concise operator-facing summary of pass and failure counts.
     #[must_use]
     pub fn headline(&self) -> String {
         let (passed, failed, skipped) = self.counts();
