@@ -16,14 +16,15 @@ use crate::opportunity::SourceUrl;
 use crate::text::bounded_single_line;
 use crate::validate::ValidationReport;
 
+mod persistence;
+
 /// Maximum Bright Data status text retained in a proposal.
 pub(crate) const MAX_PROPOSAL_STATUS_CHARS: usize = 128;
 /// Maximum operator-facing next-step hint retained in a proposal.
 pub(crate) const MAX_PROPOSAL_NEXT_STEP_CHARS: usize = 512;
 
 /// A bounded repair request, derived from a rejection.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct HealRequest {
     /// Custom Scraper Studio collector to repair.
     pub collector_id: CollectorId,
@@ -525,5 +526,38 @@ mod tests {
         let mut multiline_hint = serde_json::to_value(proposal).unwrap();
         multiline_hint["next_step"] = serde_json::json!("first\nsecond");
         assert!(serde_json::from_value::<HealProposal>(multiline_hint).is_err());
+    }
+
+    #[test]
+    fn persisted_requests_reapply_diagnosis_bounds() {
+        let (report, contract) = failed_report();
+        let request = HealRequest::from_report(&report, &contract, collector(), url(), now())
+            .unwrap()
+            .unwrap();
+        let baseline = serde_json::to_value(&request).unwrap();
+
+        let mut duplicate_field = baseline.clone();
+        let field = duplicate_field["failing_fields"][0].clone();
+        duplicate_field["failing_fields"]
+            .as_array_mut()
+            .unwrap()
+            .push(field);
+        assert!(serde_json::from_value::<HealRequest>(duplicate_field).is_err());
+
+        let mut duplicate_code = baseline.clone();
+        let code = duplicate_code["issue_codes"][0].clone();
+        duplicate_code["issue_codes"]
+            .as_array_mut()
+            .unwrap()
+            .push(code);
+        assert!(serde_json::from_value::<HealRequest>(duplicate_code).is_err());
+
+        let mut no_diagnosis = baseline.clone();
+        no_diagnosis["issue_codes"] = serde_json::json!([]);
+        assert!(serde_json::from_value::<HealRequest>(no_diagnosis).is_err());
+
+        let mut unsafe_contract = baseline;
+        unsafe_contract["contract_id"] = serde_json::json!("contract\nforged");
+        assert!(serde_json::from_value::<HealRequest>(unsafe_contract).is_err());
     }
 }

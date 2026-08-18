@@ -56,6 +56,9 @@ the response originally admitted.
 Persisted discovery reports likewise stream at most 25 sources back into
 memory, re-admit their query and intent, and re-check public URLs, text,
 relevance, origin uniqueness, and rank order before a report can use them.
+Persisted heal requests stream no more than the 18 registered fields and 26
+registered issue codes, reject duplicates, and require at least one named
+diagnosis while still allowing an empty field list for structural failures.
 
 ## Peak-memory behavior
 
