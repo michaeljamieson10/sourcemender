@@ -47,6 +47,36 @@ pub enum CheckId {
     DocumentFingerprint,
 }
 
+// `DocumentFingerprint` intentionally remains the final proof obligation. Its
+// discriminant makes an omitted report row fail compilation.
+const CHECK_COUNT: usize = CheckId::DocumentFingerprint as usize + 1;
+const ALL_CHECKS: [CheckId; CHECK_COUNT] = [
+    CheckId::ReceiptSchema,
+    CheckId::ReceiptPrivacy,
+    CheckId::Collect1Fingerprint,
+    CheckId::Validation1Determinism,
+    CheckId::HealRequestFingerprint,
+    CheckId::HealResponseFingerprint,
+    CheckId::HealProposalFingerprint,
+    CheckId::HealProposalAnswersRequest,
+    CheckId::ApprovalBinding,
+    CheckId::HealRoundBudget,
+    CheckId::Collect2Fingerprint,
+    CheckId::Validation2Determinism,
+    CheckId::SchemaStability,
+    CheckId::DocumentFingerprint,
+];
+
+// The persisted report protocol follows declaration order. Prove the registry
+// is complete and ordered before any verifier can produce evidence.
+const _: () = {
+    let mut index = 0;
+    while index < ALL_CHECKS.len() {
+        assert!(ALL_CHECKS[index] as usize == index);
+        index += 1;
+    }
+};
+
 impl CheckId {
     /// Every verification check in the order it appears in a report.
     ///
@@ -54,22 +84,7 @@ impl CheckId {
     /// and gives future checks one obvious place to register.
     #[must_use]
     pub const fn all() -> &'static [Self] {
-        &[
-            Self::ReceiptSchema,
-            Self::ReceiptPrivacy,
-            Self::Collect1Fingerprint,
-            Self::Validation1Determinism,
-            Self::HealRequestFingerprint,
-            Self::HealResponseFingerprint,
-            Self::HealProposalFingerprint,
-            Self::HealProposalAnswersRequest,
-            Self::ApprovalBinding,
-            Self::HealRoundBudget,
-            Self::Collect2Fingerprint,
-            Self::Validation2Determinism,
-            Self::SchemaStability,
-            Self::DocumentFingerprint,
-        ]
+        &ALL_CHECKS
     }
 
     /// Stable machine-readable identifier used in persisted reports.
