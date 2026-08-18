@@ -26,6 +26,7 @@ struct UncheckedRunJournal {
     contract_id: String,
     collector_id: Option<CollectorId>,
     source_url_fingerprint: Fingerprint,
+    #[serde(deserialize_with = "crate::opportunity::deserialize_source_origin")]
     source_origin: String,
     state: RunState,
     heal_rounds: u32,

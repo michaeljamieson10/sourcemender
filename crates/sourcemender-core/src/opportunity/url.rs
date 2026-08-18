@@ -137,6 +137,27 @@ impl SourceUrl {
     }
 }
 
+/// Admit the exact privacy-safe `host/first-segment` projection persisted by a
+/// journal or receipt. Reconstructing a public URL lets the source URL parser
+/// remain the single authority for host and character safety.
+pub(crate) fn deserialize_source_origin<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+
+    let origin = String::deserialize(deserializer)?;
+    let reconstructed = format!("https://{origin}");
+    let url = SourceUrl::parse(&reconstructed)
+        .map_err(|problem| D::Error::custom(format!("invalid source origin: {problem}")))?;
+    if url.display_origin() != origin {
+        return Err(D::Error::custom(
+            "source origin must be exactly host/first-path-segment",
+        ));
+    }
+    Ok(origin)
+}
+
 impl fmt::Display for SourceUrl {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())

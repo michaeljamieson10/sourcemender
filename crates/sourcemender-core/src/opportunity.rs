@@ -15,6 +15,7 @@ mod date;
 mod url;
 
 pub use date::{CalendarDate, DateParseError};
+pub(crate) use url::deserialize_source_origin;
 pub use url::{SourceUrl, UrlProblem};
 
 pub(crate) use date::parse_timestamp;
@@ -422,6 +423,32 @@ mod tests {
 
         let origin_only = SourceUrl::parse("https://example.com?token=abc123").unwrap();
         assert_eq!(origin_only.display_origin(), "example.com");
+    }
+
+    #[test]
+    fn persisted_origins_are_exact_privacy_safe_url_projections() {
+        #[derive(Deserialize)]
+        struct StoredOrigin {
+            #[serde(deserialize_with = "deserialize_source_origin")]
+            value: String,
+        }
+
+        let admitted: StoredOrigin =
+            serde_json::from_value(serde_json::json!({"value": "example.com/events"})).unwrap();
+        assert_eq!(admitted.value, "example.com/events");
+
+        for value in [
+            "https://example.com/events",
+            "example.com/events/too-specific",
+            "example.com/events?token=secret",
+            "localhost/events",
+        ] {
+            assert!(
+                serde_json::from_value::<StoredOrigin>(serde_json::json!({"value": value}))
+                    .is_err(),
+                "admitted {value:?}"
+            );
+        }
     }
 
     #[test]

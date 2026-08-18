@@ -274,6 +274,7 @@ pub struct RunReceipt {
     /// SHA-256 identity of the full source URL.
     pub source_url_fingerprint: Fingerprint,
     /// Recognizable host/path prefix with no query string.
+    #[serde(deserialize_with = "crate::opportunity::deserialize_source_origin")]
     pub source_origin: String,
 
     // --- the before/failure/heal/success sequence -----------------------
