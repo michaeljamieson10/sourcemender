@@ -112,15 +112,18 @@ impl ExtractionContract {
     /// a limit the prose has to be written to fit, and a test can hold it to.
     #[must_use]
     pub fn collector_brief(&self) -> String {
-        let fields = self
-            .required_fields
-            .iter()
-            .map(|field| match field.brief_hint() {
-                Some(hint) => format!("{} ({hint})", field.as_str()),
-                None => field.as_str().to_owned(),
-            })
-            .collect::<Vec<_>>()
-            .join("; ");
+        let mut fields = String::new();
+        for (index, field) in self.required_fields.iter().enumerate() {
+            if index > 0 {
+                fields.push_str("; ");
+            }
+            fields.push_str(field.as_str());
+            if let Some(hint) = field.brief_hint() {
+                fields.push_str(" (");
+                fields.push_str(hint);
+                fields.push(')');
+            }
+        }
         format!(
             "For each hackathon or developer competition listed on the page, extract: {fields}. \
              Return one object per event."
@@ -184,6 +187,16 @@ mod tests {
     fn the_brief_states_the_shape_of_the_field_a_name_cannot_describe() {
         let brief = ExtractionContract::hardware_grade().collector_brief();
         assert!(brief.contains("list of {field, source_url, source_excerpt}"));
+    }
+
+    #[test]
+    fn collector_brief_text_is_a_stable_external_protocol() {
+        assert_eq!(
+            ExtractionContract::baseline().collector_brief(),
+            "For each hackathon or developer competition listed on the page, extract: \
+             title; organizer; event_url; source_url; extracted_at (RFC 3339 UTC). \
+             Return one object per event."
+        );
     }
 
     #[test]
