@@ -684,6 +684,21 @@ fn the_journal_survives_a_round_trip_so_a_run_can_resume() {
 }
 
 #[test]
+fn resume_requires_a_collector_identity_after_the_first_collection() {
+    let mut journal = journal();
+    journal
+        .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+        .unwrap();
+
+    let encoded = serde_json::to_vec(&journal).unwrap();
+    let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+
+    assert!(error
+        .to_string()
+        .contains("collector activity has no collector identity"));
+}
+
+#[test]
 fn resume_rejects_independently_edited_journal_fields() {
     let (journal, proposal) = awaiting_approval();
     let baseline = serde_json::to_value(&journal).unwrap();
@@ -855,6 +870,7 @@ fn an_oversized_persisted_event_log_is_refused_on_resume() {
 #[test]
 fn an_oversized_persisted_event_detail_is_refused_on_resume() {
     let mut journal = journal();
+    journal.collector_id = Some(collector());
     journal
         .transition(
             RunState::Collected,

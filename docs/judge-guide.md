@@ -167,9 +167,11 @@ Rust.
 
 The current proof is one controller supervising one bounded worker at a time.
 The durable unit is an isolated run directory with its own state journal,
-fingerprints, approval binding, receipt, and verification report. Separate
-processes can own separate run directories; a future queue should preserve one
-writer per run and the same deterministic acceptance boundary.
+custom Collector ID, fingerprints, approval binding, receipt, and verification
+report. Resume replays the journal and refuses collected history that has lost
+that identity. Separate processes can own separate run directories; a future
+queue should preserve one writer per run and the same deterministic acceptance
+boundary.
 
 Payloads, process output, records, evidence, journal events, prompts, model
 responses, timeouts, and repair attempts all have explicit ceilings. Exact

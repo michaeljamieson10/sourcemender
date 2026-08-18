@@ -161,9 +161,9 @@ impl RunJournal {
                 "repair-round count does not match the event history",
             ));
         }
-        if self.heal_rounds > 0 && self.collector_id.is_none() {
+        if history.collector_ran && self.collector_id.is_none() {
             return Err(Self::invalid_journal(
-                "repair history has no collector identity",
+                "collector activity has no collector identity",
             ));
         }
         self.validate_pending_approval()
@@ -174,6 +174,7 @@ impl RunJournal {
         let mut previous_state = RunState::Prepared;
         let mut previous_at = self.created_at;
         let mut requested_rounds = 0_u32;
+        let mut collector_ran = false;
         for (index, event) in self.events.iter().enumerate() {
             if usize::try_from(event.sequence).ok() != Some(index) {
                 return Err(Self::invalid_journal(
@@ -198,6 +199,7 @@ impl RunJournal {
                     .checked_add(1)
                     .ok_or_else(|| Self::invalid_journal("repair-round count overflowed"))?;
             }
+            collector_ran |= matches!(event.state, RunState::Collected | RunState::Recollected);
             previous_state = event.state;
             previous_at = event.at;
         }
@@ -205,6 +207,7 @@ impl RunJournal {
             final_state: previous_state,
             updated_at: previous_at,
             heal_rounds: requested_rounds,
+            collector_ran,
         })
     }
 
@@ -272,4 +275,5 @@ struct ReplayedHistory {
     final_state: RunState,
     updated_at: UtcTimestamp,
     heal_rounds: u32,
+    collector_ran: bool,
 }

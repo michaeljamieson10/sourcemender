@@ -158,8 +158,9 @@ mutate the journal or reach Bright Data.
 Persisted journals do not bypass those rules on resume. The focused
 [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs) boundary
 replays the event sequence through the same transition graph and checks the
-schema, timestamps, repair count, final state, and pending proposal bindings
-before returning mutable state to the CLI.
+schema, timestamps, repair count, final state, custom Collector ID after the
+first collection, and pending proposal bindings before returning mutable state
+to the CLI.
 
 ### 3. The repair is narrower than the system
 
