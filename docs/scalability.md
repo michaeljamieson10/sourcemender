@@ -114,6 +114,11 @@ Canonical document fields and persisted analysis prose are checked in place;
 replay no longer allocates a normalized duplicate of every title, organizer,
 summary, location, prize description, rationale, briefing, and narration only
 to prove that the stored text was already normalized.
+When independent verification reconstructs an accepted document, its canonical
+serializer feeds one writer that compares each emitted chunk with the stored
+artifact while hashing the same bytes. Exact-byte comparison, reconstructed
+fingerprinting, and encoded-length accounting therefore share one pass without
+retaining a second canonical document buffer.
 The same non-allocating predicate covers model provenance, discovery text,
 validation diagnostics, and verification rows, while their constructors still
 share the established normalizer for untrusted input. Its single-line policy
@@ -136,10 +141,11 @@ The validator materializes one bounded `serde_json` tree; it is not a streaming
 JSON parser, and the repository does not claim otherwise. After that single
 parse, known collector-envelope arrays move into record admission instead of
 being cloned, serialized, and parsed again. Persisted-document revalidation
-also moves its already-parsed `records` subtree into admission. It retains one
-temporary serialized view only to preserve the established byte count and
-fingerprint; the complete original envelope is privacy-scanned before the move,
-and no second JSON tree is parsed.
+also moves its already-parsed `records` subtree into admission. It streams that
+subtree through the canonical serializer once to recover the established byte
+count and fingerprint without retaining another records-sized byte buffer; the
+complete original envelope is privacy-scanned before the move, and no second
+JSON tree is parsed.
 The normalized record view initially reserves no more than the compiled
 500-record contract ceiling, even when an oversized root array is already in
 memory. It may still grow to preserve exact record counts and diagnostics, but
