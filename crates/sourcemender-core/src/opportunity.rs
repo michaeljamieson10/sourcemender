@@ -53,6 +53,20 @@ pub(crate) const MAX_PRIZE_VALUE_USD: u64 = 10_000_000;
 /// Above this a "team" is a conference.
 pub(crate) const MAX_TEAM_SIZE: u32 = 1_000;
 
+/// Check the citation rule shared by live admission and persisted replay.
+pub(crate) fn evidence_excerpt_is_admissible(excerpt: &str) -> bool {
+    let mut has_content = false;
+    let mut count = 0_usize;
+    for character in excerpt.chars().take(MAX_EXCERPT_CHARS + 1) {
+        if character.is_control() && !character.is_whitespace() {
+            return false;
+        }
+        count += 1;
+        has_content |= !character.is_whitespace();
+    }
+    has_content && count <= MAX_EXCERPT_CHARS
+}
+
 /// How participants can attend an opportunity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

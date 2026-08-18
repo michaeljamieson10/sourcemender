@@ -9,9 +9,10 @@ use crate::contract::{FieldName, MAX_CONTRACT_RECORDS};
 use crate::text::is_canonical_collapsed_text;
 
 use super::{
-    ResearchDocument, ResearchOpportunity, SourceEvidence, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS,
-    MAX_HARDWARE_PRIZE_CHARS, MAX_LOCATION_CHARS, MAX_ORGANIZER_CHARS, MAX_PRIZE_VALUE_USD,
-    MAX_SUMMARY_CHARS, MAX_TEAM_SIZE, MAX_TITLE_CHARS, SCHEMA_VERSION,
+    evidence_excerpt_is_admissible, ResearchDocument, ResearchOpportunity, SourceEvidence,
+    MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS, MAX_HARDWARE_PRIZE_CHARS, MAX_LOCATION_CHARS,
+    MAX_ORGANIZER_CHARS, MAX_PRIZE_VALUE_USD, MAX_SUMMARY_CHARS, MAX_TEAM_SIZE, MAX_TITLE_CHARS,
+    SCHEMA_VERSION,
 };
 
 pub(super) fn deserialize_title<'de, D>(deserializer: D) -> Result<String, D::Error>
@@ -136,17 +137,6 @@ where
         )));
     }
     Ok(excerpt)
-}
-
-/// Check citation content and length together, stopping once rejection is certain.
-fn evidence_excerpt_is_admissible(excerpt: &str) -> bool {
-    let mut has_content = false;
-    let mut count = 0_usize;
-    for character in excerpt.chars().take(MAX_EXCERPT_CHARS + 1) {
-        count += 1;
-        has_content |= !character.is_whitespace();
-    }
-    has_content && count <= MAX_EXCERPT_CHARS
 }
 
 pub(super) fn deserialize_evidence<'de, D>(deserializer: D) -> Result<Vec<SourceEvidence>, D::Error>

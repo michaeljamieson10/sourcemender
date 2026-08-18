@@ -936,6 +936,31 @@ fn source_excerpt_prefixes_are_unicode_safe() {
     assert_eq!(excerpt, &"é".repeat(500));
 }
 
+#[test]
+fn source_excerpts_preserve_layout_whitespace_but_refuse_terminal_controls() {
+    let mut ordinary_layout = complete_record();
+    ordinary_layout["source_evidence"][0]["source_excerpt"] =
+        json!("NVIDIA DGX Spark\nphysical prize\tconfirmed");
+    let document = validate_payload(&payload(&[ordinary_layout]), &strict(), now())
+        .document
+        .expect("ordinary excerpt layout remains verbatim");
+    assert_eq!(
+        document.records[0].source_evidence[0].source_excerpt,
+        "NVIDIA DGX Spark\nphysical prize\tconfirmed"
+    );
+
+    for control in ['\u{0008}', '\u{001b}', '\u{007f}'] {
+        let mut unsafe_excerpt = complete_record();
+        unsafe_excerpt["source_evidence"][0]["source_excerpt"] =
+            json!(format!("hardware{control}proof"));
+        assert_rejected_with(
+            &payload(&[unsafe_excerpt]),
+            &strict(),
+            IssueCode::ResearchSourceEvidenceMissing,
+        );
+    }
+}
+
 // --- result-set rules ------------------------------------------------------
 
 #[test]

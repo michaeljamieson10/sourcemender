@@ -10,8 +10,8 @@ use super::super::json_kind;
 use crate::contract::{ExtractionContract, FieldName};
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::opportunity::{
-    parse_timestamp, CalendarDate, SourceEvidence, SourceUrl, UrlProblem, MAX_EVIDENCE_ENTRIES,
-    MAX_EXCERPT_CHARS,
+    evidence_excerpt_is_admissible, parse_timestamp, CalendarDate, SourceEvidence, SourceUrl,
+    UrlProblem, MAX_EVIDENCE_ENTRIES, MAX_EXCERPT_CHARS,
 };
 use crate::text::{char_prefix, collapse_whitespace_bounded, collapsed_char_count};
 
@@ -493,11 +493,12 @@ fn parse_evidence_entry(
         .get("source_excerpt")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    let excerpt = char_prefix(excerpt, MAX_EXCERPT_CHARS);
     let url = object
         .get("source_url")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    if cited_field.is_empty() || excerpt.trim().is_empty() {
+    if cited_field.is_empty() || !evidence_excerpt_is_admissible(excerpt) {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchSourceEvidenceMissing,
             index,
@@ -510,7 +511,7 @@ fn parse_evidence_entry(
         Ok(source_url) => Some(SourceEvidence {
             field: cited_field.to_owned(),
             source_url,
-            source_excerpt: char_prefix(excerpt, MAX_EXCERPT_CHARS).to_owned(),
+            source_excerpt: excerpt.to_owned(),
         }),
         // Tagged with the contract field, not the sub-path: `failing_fields`
         // matches issue fields against `FieldName`, and a sub-path it cannot

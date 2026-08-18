@@ -77,9 +77,12 @@ required key must contain meaningful text or a recognized vocabulary value,
 not merely exist as a blank or unknown JSON string. That issue boundary also
 bounds operator text and redacts recognized credential or private-path shapes
 before a diagnostic can be persisted; deserialization applies the same rule
-during replay. `validate.rs` orchestrates that live-payload path and decides
-whether a canonical document may exist; `validate/document.rs` separately
-admits and re-validates a persisted document envelope.
+during replay. Source citations retain useful verbatim layout whitespace, but
+both live admission and replay reject non-whitespace terminal controls before
+an excerpt can enter a canonical document. `validate.rs` orchestrates that
+live-payload path and decides whether a canonical document may exist;
+`validate/document.rs` separately admits and re-validates a persisted document
+envelope.
 
 Durable JSON follows the same ownership rule. A feature's `persistence.rs`
 contains its hostile-input admission, while the parent module owns domain

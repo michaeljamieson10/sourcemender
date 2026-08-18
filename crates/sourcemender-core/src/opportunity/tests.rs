@@ -417,6 +417,11 @@ fn persisted_documents_bound_their_versioned_record_envelope() {
         serde_json::json!("x".repeat(MAX_EXCERPT_CHARS + 1));
     assert!(serde_json::from_value::<ResearchDocument>(long_excerpt).is_err());
 
+    let mut terminal_control_excerpt = baseline.clone();
+    terminal_control_excerpt["records"][0]["source_evidence"][0]["source_excerpt"] =
+        serde_json::json!("hardware\u{1b}[2Jproof");
+    assert!(serde_json::from_value::<ResearchDocument>(terminal_control_excerpt).is_err());
+
     let mut excess_evidence = baseline.clone();
     let evidence = excess_evidence["records"][0]["source_evidence"][0].clone();
     excess_evidence["records"][0]["source_evidence"] = serde_json::Value::Array(
