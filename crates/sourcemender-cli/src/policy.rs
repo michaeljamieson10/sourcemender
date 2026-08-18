@@ -1,3 +1,8 @@
+//! Process-wide admission policy for explicit remote effects.
+//!
+//! Reading the environment is kept at the outer function; the closed policy
+//! decision below remains deterministic and unit-testable.
+
 use std::env;
 
 const REMOTE_EFFECTS_ENV: &str = "SOURCEMENDER_REMOTE_EFFECTS";
@@ -6,6 +11,16 @@ const REMOTE_EFFECTS_ENV: &str = "SOURCEMENDER_REMOTE_EFFECTS";
 pub enum RemoteEffect {
     ExplicitRemoteRead,
     ExplicitRemoteMutation,
+}
+
+impl RemoteEffect {
+    /// Stable operator-facing label; diagnostics must not depend on `Debug`.
+    const fn policy_label(self) -> &'static str {
+        match self {
+            Self::ExplicitRemoteRead => "ExplicitRemoteRead",
+            Self::ExplicitRemoteMutation => "ExplicitRemoteMutation",
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -27,7 +42,10 @@ fn evaluate_remote_policy(policy: &str, effect: RemoteEffect) -> Result<(), Exte
         "" | "allow" => Ok(()),
         "deny" => Err(ExternalCliError {
             code: "REMOTE_EFFECT_DENIED",
-            message: format!("command classified as {effect:?}; {REMOTE_EFFECTS_ENV}=deny"),
+            message: format!(
+                "command classified as {}; {REMOTE_EFFECTS_ENV}=deny",
+                effect.policy_label()
+            ),
             exit_code: 3,
         }),
         other => Err(ExternalCliError {
