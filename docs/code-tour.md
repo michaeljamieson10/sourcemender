@@ -61,9 +61,10 @@ The Bright Data boundary is intentionally readable as small, focused policies:
 enumerates the only remote calls SourceMender may make, `binary.rs` resolves the
 worker and allowlists its environment, and `process.rs` supervises that worker
 under finite time and output budgets. At the effect layer, `policy.rs` reads the
-operator's process-wide allow/deny setting once and delegates to a pure closed
-decision that is tested without changing ambient process state. `redaction.rs`
-is the shared final guard before worker text can be shown or persisted.
+operator's process-wide allow/deny setting at each live-effect boundary and
+delegates to a pure closed decision that is tested without changing ambient
+process state. `redaction.rs` is the shared final guard before worker text can
+be shown or persisted.
 
 Discovery follows the same layout: `discover.rs` orchestrates admission,
 `discover/persistence.rs` owns replay shape, and `discover/error.rs` names every
