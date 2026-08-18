@@ -14,12 +14,10 @@ use sourcemender_foundation::ProjectRelativePath;
 use crate::contract::deserialize_field_names;
 use crate::text::bounded_single_line;
 
-use super::{ArtifactRef, ReceiptError, RunReceipt};
+use super::{ArtifactRef, ReceiptError, RunReceipt, MAX_RECEIPT_BYTES};
 
 /// Generous ceiling for the distinct products of one bounded run.
 pub(super) const MAX_RECEIPT_ARTIFACTS: usize = 64;
-/// Absolute ceiling for one encoded receipt before it reaches disk.
-pub(super) const MAX_RECEIPT_BYTES: usize = 4 * 1024 * 1024;
 pub(super) const MAX_RECEIPT_SCHEMA_CHARS: usize = 128;
 pub(super) const MAX_SOURCE_COMMIT_CHARS: usize = 64;
 pub(super) const MAX_CLI_VERSION_CHARS: usize = 128;

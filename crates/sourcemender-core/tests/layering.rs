@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use sourcemender_core::{
     CheckId, FieldName, IssueCode, DEFAULT_MAX_HEAL_ROUNDS, MAX_CAPTURED_OUTPUT_BYTES,
     MAX_DISCOVERY_RESPONSE_BYTES, MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
-    MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES,
+    MAX_PAYLOAD_BYTES, MAX_RECEIPT_BYTES, MAX_VALIDATION_ISSUES, MAX_VERIFICATION_METADATA_BYTES,
 };
 
 fn manifest(relative: &str) -> String {
@@ -174,6 +174,20 @@ fn reviewer_claim_counts_track_the_typed_registries() {
             mebibytes(MAX_DISCOVERY_RESPONSE_BYTES)
         )),
         "scalability discovery ceiling drifted from MAX_DISCOVERY_RESPONSE_BYTES"
+    );
+    assert!(
+        scalability.contains(&format!(
+            "| Structured verification metadata, including the heal response envelope | {} MiB per artifact |",
+            mebibytes(MAX_VERIFICATION_METADATA_BYTES)
+        )),
+        "scalability proof-metadata ceiling drifted from MAX_VERIFICATION_METADATA_BYTES"
+    );
+    assert!(
+        scalability.contains(&format!(
+            "| Complete encoded receipt | {} MiB |",
+            mebibytes(MAX_RECEIPT_BYTES)
+        )),
+        "scalability receipt ceiling drifted from MAX_RECEIPT_BYTES"
     );
     assert_eq!(
         MAX_VALIDATION_ISSUES, 1_024,

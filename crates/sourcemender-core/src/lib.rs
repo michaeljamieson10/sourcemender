@@ -104,7 +104,7 @@ pub use opportunity::{
 };
 pub use receipt::{
     AnalysisIdentity, ApprovalRecord, ArtifactRef, ReceiptError, RunDurations, RunMode, RunReceipt,
-    ValidationSummary, RECEIPT_SCHEMA_VERSION,
+    ValidationSummary, MAX_RECEIPT_BYTES, RECEIPT_SCHEMA_VERSION,
 };
 pub use report::{build_record_diff, render_html, DiffRow, DiffState, RecordDiff, ReportInputs};
 pub use run::{

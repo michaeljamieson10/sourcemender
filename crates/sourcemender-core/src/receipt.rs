@@ -25,6 +25,8 @@ use crate::validate::{ValidationReport, ValidationStatus};
 
 /// Schema identifier written into each run receipt.
 pub const RECEIPT_SCHEMA_VERSION: &str = "sourcemender.research-receipt.v1";
+/// Absolute ceiling for one encoded receipt before it reaches disk.
+pub const MAX_RECEIPT_BYTES: usize = 4 * 1024 * 1024;
 
 /// Whether a run actually talked to Bright Data.
 ///
@@ -997,7 +999,7 @@ mod tests {
     #[test]
     fn canonical_encoding_has_an_outer_byte_ceiling() {
         let mut receipt = healed_receipt();
-        receipt.source_origin = "x".repeat(persistence::MAX_RECEIPT_BYTES + 1);
+        receipt.source_origin = "x".repeat(MAX_RECEIPT_BYTES + 1);
         let error = receipt.to_canonical_json().unwrap_err();
         assert!(matches!(error, ReceiptError::InvalidShape(_)));
         assert!(error.to_string().contains("encoded receipt exceeds"));
