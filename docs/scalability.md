@@ -191,6 +191,8 @@ Analysis request construction therefore does not retain another document-sized
 JSON buffer merely to compute the already-defined canonical identity. It also
 assembles record descriptions directly in the final prompt buffer instead of
 retaining a second prompt-sized transcript while wrapping those descriptions.
+The same bounded record traversal builds the exact title allowlist, keeping the
+model's visible records and its admission policy aligned without another pass.
 Typed prize, deadline, and solo-status fields append into that buffer without
 allocating per-record formatting fragments. Privacy-safe source origins append
 from borrowed URL slices as well, and repair verification compares those slices
