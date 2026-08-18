@@ -1,5 +1,7 @@
 //! Strict calendar and timestamp parsing for normalized opportunities.
 
+use std::{fmt, str::FromStr};
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::UtcTimestamp;
 use time::{format_description::well_known::Rfc3339, Date, Month, OffsetDateTime};
@@ -7,6 +9,14 @@ use time::{format_description::well_known::Rfc3339, Date, Month, OffsetDateTime}
 /// A date field was not a strict `YYYY-MM-DD` calendar date.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateParseError;
+
+impl fmt::Display for DateParseError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("expected a valid YYYY-MM-DD calendar date")
+    }
+}
+
+impl std::error::Error for DateParseError {}
 
 /// A `YYYY-MM-DD` calendar date.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -56,18 +66,33 @@ impl CalendarDate {
     /// Format the date in its canonical `YYYY-MM-DD` representation.
     #[must_use]
     pub fn to_iso(self) -> String {
-        format!(
-            "{:04}-{:02}-{:02}",
-            self.0.year(),
-            u8::from(self.0.month()),
-            self.0.day()
-        )
+        self.to_string()
     }
 
     /// Midnight UTC on this date, for ordering against RFC 3339 deadlines.
     #[must_use]
     pub fn at_utc_midnight(self) -> OffsetDateTime {
         self.0.midnight().assume_utc()
+    }
+}
+
+impl fmt::Display for CalendarDate {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{:04}-{:02}-{:02}",
+            self.0.year(),
+            u8::from(self.0.month()),
+            self.0.day()
+        )
+    }
+}
+
+impl FromStr for CalendarDate {
+    type Err = DateParseError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
     }
 }
 

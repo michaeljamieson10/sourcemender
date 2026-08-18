@@ -396,14 +396,31 @@ mod tests {
 
     #[test]
     fn calendar_dates_round_trip() {
-        let date = CalendarDate::parse("2026-08-17").unwrap();
+        let date: CalendarDate = "2026-08-17".parse().unwrap();
         assert_eq!(date.to_iso(), "2026-08-17");
+        assert_eq!(date.to_string(), "2026-08-17");
         assert_eq!(date.as_date(), date.at_utc_midnight().date());
         assert!(CalendarDate::parse("17/08/2026").is_err());
         assert!(CalendarDate::parse("2026-13-01").is_err());
         for value in ["202a-08-17", "2026-0x-17", "2026-08-xy"] {
             assert!(CalendarDate::parse(value).is_err(), "admitted {value:?}");
         }
+    }
+
+    #[test]
+    fn calendar_dates_round_trip_through_json_with_useful_errors() {
+        let date = CalendarDate::parse("2026-08-17").unwrap();
+        let encoded = serde_json::to_string(&date).unwrap();
+
+        assert_eq!(encoded, r#""2026-08-17""#);
+        assert_eq!(
+            serde_json::from_str::<CalendarDate>(&encoded).unwrap(),
+            date
+        );
+        assert_eq!(
+            CalendarDate::parse("2026-02-30").unwrap_err().to_string(),
+            "expected a valid YYYY-MM-DD calendar date"
+        );
     }
 
     #[test]
