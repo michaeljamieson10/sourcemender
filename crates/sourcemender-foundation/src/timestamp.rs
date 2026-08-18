@@ -123,7 +123,7 @@ impl Serialize for UtcTimestamp {
     where
         S: Serializer,
     {
-        serializer.serialize_str(&self.to_rfc3339())
+        serializer.collect_str(self)
     }
 }
 

@@ -159,7 +159,9 @@ prefix while allocating only the lowercase view needed for marker matching.
 Canonical UTC timestamps write directly into an existing formatter, including
 fractional seconds. Prompts and diagnostics therefore do not allocate a
 timestamp-sized intermediary every time they append an already typed instant.
-Calendar dates follow the same composition path in cross-field diagnostics.
+Calendar dates follow the same composition path in cross-field diagnostics,
+and both typed serializers feed their canonical display directly into Serde
+instead of materializing a string before JSON encoding.
 
 Worker-output redaction also borrows the captured response until an exact
 registered secret actually matches. Clean output therefore enters the generic

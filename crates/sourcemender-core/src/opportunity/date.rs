@@ -101,7 +101,7 @@ impl Serialize for CalendarDate {
     where
         S: serde::Serializer,
     {
-        serializer.serialize_str(&self.to_iso())
+        serializer.collect_str(self)
     }
 }
 
