@@ -6,29 +6,49 @@
 //! ordinary product event — and it is exactly the event that makes a previously
 //! healthy collector start failing, which is what `scraper heal` exists to fix.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 
 /// Every field the `sourcemender.research-opportunity.v1` schema can carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldName {
+    /// Event or announcement name.
     Title,
+    /// Organization running the event.
     Organizer,
+    /// Canonical event page URL.
     EventUrl,
+    /// Public URL from which the record was extracted.
     SourceUrl,
+    /// Calendar date on which the event was announced.
     AnnouncementDate,
+    /// UTC instant by which submissions are due.
     SubmissionDeadline,
+    /// Whether participation is remote, in person, or hybrid.
     LocationType,
+    /// Venue or city for a non-remote event.
     LocationName,
+    /// Whether one person may enter without a team.
     SoloAllowed,
+    /// Smallest permitted team size.
     TeamMinimum,
+    /// Largest permitted team size.
     TeamMaximum,
+    /// Whether the prize is hardware, cash, credits, or mixed.
     PrizeType,
+    /// Exact physical hardware awarded, including model when available.
     HardwarePrize,
+    /// Estimated whole-dollar value of the prize.
     EstimatedPrizeValueUsd,
+    /// Short description of what entrants must build.
     RequirementsSummary,
+    /// Short description of who may enter.
     EligibilitySummary,
+    /// Field-level source citations supporting the record.
     SourceEvidence,
+    /// UTC instant at which the extraction ran.
     ExtractedAt,
 }
 
@@ -208,11 +228,13 @@ impl FieldName {
         self.spec().brief_hint
     }
 
+    /// Every schema field in stable declaration order.
     #[must_use]
     pub const fn all() -> &'static [Self] {
         &ALL_FIELDS
     }
 
+    /// Resolve an exact JSON field spelling to its typed identity.
     #[must_use]
     pub fn from_wire(value: &str) -> Option<Self> {
         FIELD_SPECS
@@ -307,11 +329,13 @@ impl ExtractionContract {
             .find(|contract| contract.contract_id == contract_id)
     }
 
+    /// Every contract profile shipped by this build.
     #[must_use]
     pub fn catalog() -> Vec<Self> {
         vec![Self::baseline(), Self::hardware_grade()]
     }
 
+    /// Whether this contract requires the named field.
     #[must_use]
     pub fn requires(&self, field: FieldName) -> bool {
         self.required_fields.contains(&field)
