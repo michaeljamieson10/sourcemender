@@ -593,6 +593,24 @@ mod tests {
             .status
     }
 
+    /// Coordinate an attempted request rewrite with its receipt claim. The
+    /// verifier must still compare semantic scope with the original rejection.
+    fn rewrite_request_claim(fixture: &mut Fixture, rewrite: fn(&mut HealRequest)) {
+        let mut request: HealRequest = serde_json::from_slice(&fixture.heal_request).unwrap();
+        rewrite(&mut request);
+        let request_fingerprint = request.fingerprint();
+        fixture.heal_request = serde_json::to_vec(&request).unwrap();
+
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.heal_request_fingerprint = Some(request_fingerprint);
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+    }
+
+    struct RequestClaimRewrite {
+        scope: &'static str,
+        apply: fn(&mut HealRequest),
+    }
+
     /// The proposal summarises a remote response. Re-deriving the proposal's own
     /// fingerprint proves only that the proposal is internally consistent — it
     /// says nothing about whether the stored response is the one it came from.
@@ -1315,6 +1333,58 @@ mod tests {
         let time_report = verify_run(&evidence(&time_fixture), &contract(), now());
         assert_eq!(
             status_of(&time_report, CheckId::HealRequestFingerprint),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn request_hash_rewrites_cannot_change_the_recorded_repair_scope() {
+        let rewrites = [
+            RequestClaimRewrite {
+                scope: "contract",
+                apply: |request| {
+                    request.contract_id = "opportunity-baseline".to_owned();
+                },
+            },
+            RequestClaimRewrite {
+                scope: "collector",
+                apply: |request| {
+                    request.collector_id =
+                        crate::CollectorId::parse("c_anothercollector01").unwrap();
+                },
+            },
+            RequestClaimRewrite {
+                scope: "failed fields",
+                apply: |request| {
+                    request.failing_fields.clear();
+                },
+            },
+        ];
+
+        for rewrite in rewrites {
+            let mut fixture = fixture();
+            rewrite_request_claim(&mut fixture, rewrite.apply);
+
+            let report = verify_run(&evidence(&fixture), &contract(), now());
+            assert_eq!(
+                status_of(&report, CheckId::HealRequestFingerprint),
+                CheckStatus::Failed,
+                "coordinated {} rewrite escaped lineage verification",
+                rewrite.scope
+            );
+        }
+    }
+
+    #[test]
+    fn request_verification_requires_the_receipts_collector_identity() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.collector_id = None;
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealRequestFingerprint),
             CheckStatus::Failed
         );
     }
