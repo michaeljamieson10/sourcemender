@@ -212,7 +212,7 @@ fn unreadable_receipt_report(
 }
 
 fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCheck; 2] {
-    let schema = if let Some(problem) = receipt_shape_problem(receipt) {
+    let schema = if let Some(problem) = receipt.shape_problem() {
         VerificationCheck::failed(
             CheckId::ReceiptSchema,
             problem,
@@ -237,59 +237,6 @@ fn verify_receipt(receipt: &RunReceipt, receipt_bytes: &[u8]) -> [VerificationCh
     };
 
     [schema, privacy]
-}
-
-/// Explain the first contradiction in the receipt's own top-level claims.
-fn receipt_shape_problem(receipt: &RunReceipt) -> Option<&'static str> {
-    if receipt.schema_version != crate::receipt::RECEIPT_SCHEMA_VERSION {
-        return Some("schema version is not the one this build reads");
-    }
-    if matches!(receipt.mode, RunMode::Unknown) {
-        return Some("persisted receipts must name live or fixture execution");
-    }
-    if receipt.started_at > receipt.completed_at {
-        return Some("receipt completion time predates the start of the run");
-    }
-
-    let document_state = matches!(
-        receipt.final_state,
-        crate::run::RunState::Accepted
-            | crate::run::RunState::Analyzed
-            | crate::run::RunState::Produced
-            | crate::run::RunState::Exhausted
-    );
-    if receipt.document_fingerprint.is_some() && !document_state {
-        return Some("receipt records a document before the lifecycle could accept one");
-    }
-    if receipt.document_fingerprint.is_none()
-        && matches!(
-            receipt.final_state,
-            crate::run::RunState::Accepted
-                | crate::run::RunState::Analyzed
-                | crate::run::RunState::Produced
-        )
-    {
-        return Some("accepted-or-later receipt is missing its document identity");
-    }
-
-    let analysis_state = matches!(
-        receipt.final_state,
-        crate::run::RunState::Analyzed
-            | crate::run::RunState::Produced
-            | crate::run::RunState::Exhausted
-    );
-    if receipt.analysis.is_some() && !analysis_state {
-        return Some("receipt records analysis before the lifecycle could produce it");
-    }
-    if receipt.analysis.is_none()
-        && matches!(
-            receipt.final_state,
-            crate::run::RunState::Analyzed | crate::run::RunState::Produced
-        )
-    {
-        return Some("analyzed-or-later receipt is missing its analysis identity");
-    }
-    None
 }
 
 fn verify_heal_round_budget(receipt: &RunReceipt) -> VerificationCheck {
@@ -847,7 +794,7 @@ mod tests {
         let mut fixture = fixture();
         let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
         receipt.schema_version = "sourcemender.research-receipt.v999".to_owned();
-        fixture.receipt = receipt.to_canonical_json().unwrap();
+        fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
         let report = verify_run(&evidence(&fixture), &contract(), now());
         assert_eq!(
@@ -876,7 +823,7 @@ mod tests {
 
         for receipt in receipts {
             let mut fixture = fixture();
-            fixture.receipt = receipt.to_canonical_json().unwrap();
+            fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
             let report = verify_run(&evidence(&fixture), &contract(), now());
             assert_eq!(
                 status_of(&report, CheckId::ReceiptSchema),

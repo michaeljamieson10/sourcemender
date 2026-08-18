@@ -48,8 +48,9 @@ contains its hostile-input admission, while the parent module owns domain
 behavior. Shared identities—contract ids, public source origins, and model
 provenance—are admitted by one domain rule and reused by journals, repair
 requests, analyses, and receipts instead of being reinterpreted at each file.
-Every versioned reader names the exact schema it understands; a closed envelope
-does not silently reinterpret a future version.
+Versioned domain artifacts reject unsupported schemas at admission. Proof
+carriers that must diagnose a schema mismatch can remain parseable, but their
+current-schema check cannot pass.
 Receipt encoding performs read-back admission before writing, so a value
 constructed through the public API cannot create an artifact that replay would
 later refuse.

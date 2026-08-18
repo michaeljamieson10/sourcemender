@@ -377,6 +377,49 @@ impl RunReceipt {
         }
     }
 
+    /// Explain the first contradiction in this receipt's top-level claims.
+    pub(crate) fn shape_problem(&self) -> Option<&'static str> {
+        if self.schema_version != RECEIPT_SCHEMA_VERSION {
+            return Some("schema version is not the one this build reads");
+        }
+        if matches!(self.mode, RunMode::Unknown) {
+            return Some("persisted receipts must name live or fixture execution");
+        }
+        if self.started_at > self.completed_at {
+            return Some("receipt completion time predates the start of the run");
+        }
+
+        let document_state = matches!(
+            self.final_state,
+            RunState::Accepted | RunState::Analyzed | RunState::Produced | RunState::Exhausted
+        );
+        if self.document_fingerprint.is_some() && !document_state {
+            return Some("receipt records a document before the lifecycle could accept one");
+        }
+        if self.document_fingerprint.is_none()
+            && matches!(
+                self.final_state,
+                RunState::Accepted | RunState::Analyzed | RunState::Produced
+            )
+        {
+            return Some("accepted-or-later receipt is missing its document identity");
+        }
+
+        let analysis_state = matches!(
+            self.final_state,
+            RunState::Analyzed | RunState::Produced | RunState::Exhausted
+        );
+        if self.analysis.is_some() && !analysis_state {
+            return Some("receipt records analysis before the lifecycle could produce it");
+        }
+        if self.analysis.is_none()
+            && matches!(self.final_state, RunState::Analyzed | RunState::Produced)
+        {
+            return Some("analyzed-or-later receipt is missing its analysis identity");
+        }
+        None
+    }
+
     /// Whether this receipt carries an internally consistent live self-heal claim.
     ///
     /// The claim requires live mode, a failed first verdict, a bounded repair,
@@ -452,6 +495,9 @@ impl RunReceipt {
     /// error if the encoded receipt contains a secret-shaped token or private
     /// filesystem path.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
+        if let Some(problem) = self.shape_problem() {
+            return Err(ReceiptError::InvalidShape(problem.to_owned()));
+        }
         let bytes = serde_json::to_vec_pretty(self)
             .map_err(|error| ReceiptError::Encoding(error.to_string()))?;
         serde_json::from_slice::<Self>(&bytes)
@@ -919,6 +965,13 @@ mod tests {
         receipt.source_commit = Some("a".repeat(persistence::MAX_SOURCE_COMMIT_CHARS + 1));
         assert!(matches!(
             receipt.to_canonical_json().unwrap_err(),
+            ReceiptError::InvalidShape(_)
+        ));
+
+        let mut impossible_state = healed_receipt();
+        impossible_state.final_state = RunState::ValidationFailed;
+        assert!(matches!(
+            impossible_state.to_canonical_json().unwrap_err(),
             ReceiptError::InvalidShape(_)
         ));
     }
