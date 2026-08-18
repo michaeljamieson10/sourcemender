@@ -51,6 +51,7 @@ impl fmt::Display for WorkerProcessError {
 
 impl std::error::Error for WorkerProcessError {}
 
+#[derive(Debug)]
 pub(crate) struct CapturedOutput {
     pub status: ExitStatus,
     pub stdout: Vec<u8>,
@@ -62,79 +63,137 @@ pub(crate) fn run_bounded_capture(
     timeout: Duration,
     output_limit: usize,
 ) -> Result<CapturedOutput, WorkerProcessError> {
+    // Only one bounded worker owns the process-wide signal handler at a time.
     let _lock = PROCESS_LOCK
         .lock()
         .map_err(|_| WorkerProcessError::Wait(std::io::Error::other("process lock poisoned")))?;
+
     prepare_signal_forwarding()?;
+    configure_child(command);
+    let mut child = command.spawn().map_err(WorkerProcessError::Spawn)?;
+    let _active = ActiveProcessGroup::new(&child);
+    let capture = StreamCapture::start(&mut child, output_limit);
+
+    let result = supervise_child(&mut child, timeout, &capture);
+    let (stdout, stderr) = capture.finish()?;
+    let status = result?;
+
+    Ok(CapturedOutput {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
+/// Configure the invariants that must hold before untrusted worker code starts.
+fn configure_child(command: &mut Command) {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(WorkerProcessError::Spawn)?;
-    let _active = ActiveProcessGroup::new(&child);
-    let output_bytes = Arc::new(AtomicUsize::new(0));
-    let output_exceeded = Arc::new(AtomicBool::new(false));
-    let stdout = Arc::new(Mutex::new(Vec::new()));
-    let stderr = Arc::new(Mutex::new(Vec::new()));
-    let stdout_thread = child.stdout.take().map(|reader| {
-        spawn_collector(
-            reader,
-            Arc::clone(&stdout),
-            Arc::clone(&output_bytes),
-            Arc::clone(&output_exceeded),
-            output_limit,
-        )
-    });
-    let stderr_thread = child.stderr.take().map(|reader| {
-        spawn_collector(
-            reader,
-            Arc::clone(&stderr),
-            Arc::clone(&output_bytes),
-            Arc::clone(&output_exceeded),
-            output_limit,
-        )
-    });
+}
 
+/// Wait for exactly one terminal condition: exit, overflow, timeout, or signal.
+fn supervise_child(
+    child: &mut std::process::Child,
+    timeout: Duration,
+    capture: &StreamCapture,
+) -> Result<ExitStatus, WorkerProcessError> {
     let started = Instant::now();
-    let result = loop {
+    loop {
         match child.try_wait().map_err(WorkerProcessError::Wait)? {
-            Some(status) => break Ok(status),
-            None if output_exceeded.load(Ordering::Acquire) => {
-                terminate_tree(&mut child, TERMINATION_GRACE);
+            Some(status) => return Ok(status),
+            None if capture.exceeded_limit() => {
+                terminate_tree(child, TERMINATION_GRACE);
                 let _ = child.wait();
-                break Err(WorkerProcessError::OutputTooLarge(output_limit));
+                return Err(WorkerProcessError::OutputTooLarge(capture.output_limit));
             }
             None if started.elapsed() >= timeout => {
-                terminate_tree(&mut child, TERMINATION_GRACE);
+                terminate_tree(child, TERMINATION_GRACE);
                 let _ = child.wait();
-                break Err(WorkerProcessError::TimedOut(timeout));
+                return Err(WorkerProcessError::TimedOut(timeout));
             }
             None if TERMINATION_REQUESTED.load(Ordering::Acquire) => {
-                terminate_tree(&mut child, TERMINATION_GRACE);
-                break child.wait().map_err(WorkerProcessError::Wait);
+                terminate_tree(child, TERMINATION_GRACE);
+                return child.wait().map_err(WorkerProcessError::Wait);
             }
             None => thread::sleep(POLL_INTERVAL),
         }
-    };
-    if let Some(handle) = stdout_thread {
-        let _ = handle.join();
     }
-    if let Some(handle) = stderr_thread {
-        let _ = handle.join();
+}
+
+/// Owns both pipe readers and their shared output budget.
+struct StreamCapture {
+    stdout: Arc<Mutex<Vec<u8>>>,
+    stderr: Arc<Mutex<Vec<u8>>>,
+    output_exceeded: Arc<AtomicBool>,
+    output_limit: usize,
+    readers: Vec<thread::JoinHandle<()>>,
+}
+
+impl StreamCapture {
+    fn start(child: &mut std::process::Child, output_limit: usize) -> Self {
+        let output_bytes = Arc::new(AtomicUsize::new(0));
+        let output_exceeded = Arc::new(AtomicBool::new(false));
+        let stdout = Arc::new(Mutex::new(Vec::new()));
+        let stderr = Arc::new(Mutex::new(Vec::new()));
+        let mut readers = Vec::with_capacity(2);
+
+        if let Some(reader) = child.stdout.take() {
+            readers.push(spawn_collector(
+                reader,
+                Arc::clone(&stdout),
+                Arc::clone(&output_bytes),
+                Arc::clone(&output_exceeded),
+                output_limit,
+            ));
+        }
+        if let Some(reader) = child.stderr.take() {
+            readers.push(spawn_collector(
+                reader,
+                Arc::clone(&stderr),
+                output_bytes,
+                Arc::clone(&output_exceeded),
+                output_limit,
+            ));
+        }
+
+        Self {
+            stdout,
+            stderr,
+            output_exceeded,
+            output_limit,
+            readers,
+        }
     }
-    if output_exceeded.load(Ordering::Acquire) {
-        return Err(WorkerProcessError::OutputTooLarge(output_limit));
+
+    fn exceeded_limit(&self) -> bool {
+        self.output_exceeded.load(Ordering::Acquire)
     }
-    let status = result?;
-    let stdout = take_output(stdout, "stdout")?;
-    let stderr = take_output(stderr, "stderr")?;
-    Ok(CapturedOutput {
-        status,
-        stdout,
-        stderr,
-    })
+
+    fn finish(self) -> Result<(Vec<u8>, Vec<u8>), WorkerProcessError> {
+        let Self {
+            stdout,
+            stderr,
+            output_exceeded,
+            output_limit,
+            readers,
+        } = self;
+
+        for reader in readers {
+            let _ = reader.join();
+        }
+        if output_exceeded.load(Ordering::Acquire) {
+            return Err(WorkerProcessError::OutputTooLarge(output_limit));
+        }
+
+        Ok((
+            take_output(stdout, "stdout")?,
+            take_output(stderr, "stderr")?,
+        ))
+    }
 }
 
 fn take_output(output: Arc<Mutex<Vec<u8>>>, name: &str) -> Result<Vec<u8>, WorkerProcessError> {
@@ -255,4 +314,52 @@ fn wait_for_exit(child: &mut std::process::Child, grace: Duration) -> bool {
         thread::sleep(POLL_INTERVAL.min(grace));
     }
     child.try_wait().ok().flatten().is_some()
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn shell(script: &str) -> Command {
+        let mut command = Command::new("sh");
+        command.arg("-c").arg(script);
+        command
+    }
+
+    #[test]
+    fn captures_both_streams_and_preserves_the_exit_status() {
+        let captured = run_bounded_capture(
+            &mut shell("printf 'worker output'; printf 'worker warning' >&2; exit 7"),
+            Duration::from_secs(1),
+            1_024,
+        )
+        .unwrap();
+
+        assert_eq!(captured.status.code(), Some(7));
+        assert_eq!(captured.stdout, b"worker output");
+        assert_eq!(captured.stderr, b"worker warning");
+    }
+
+    #[test]
+    fn refuses_combined_output_beyond_the_shared_ceiling() {
+        let error = run_bounded_capture(
+            &mut shell("printf '12345'; printf '67890' >&2"),
+            Duration::from_secs(1),
+            9,
+        )
+        .unwrap_err();
+
+        assert!(matches!(error, WorkerProcessError::OutputTooLarge(9)));
+    }
+
+    #[test]
+    fn terminates_a_worker_that_outlives_its_deadline() {
+        let error =
+            run_bounded_capture(&mut shell("exec sleep 5"), Duration::from_millis(10), 1_024)
+                .unwrap_err();
+
+        assert!(
+            matches!(error, WorkerProcessError::TimedOut(timeout) if timeout == Duration::from_millis(10))
+        );
+    }
 }
