@@ -93,22 +93,32 @@
 //! what survived (`analysis`), and prove afterwards that the persisted workflow
 //! chain is internally consistent and replayable (`receipt`, `verify`, `report`).
 
-mod analysis;
-mod brightdata;
+// Decide what evidence is required and where to collect it.
 mod contract;
 mod discover;
-mod heal;
+
+// Cross the remote boundary, then admit its domain result.
+mod brightdata;
 mod issue;
 mod opportunity;
-mod receipt;
-mod run;
 mod validate;
+
+// Repair a rejected collection without moving the contract.
+mod heal;
+mod run;
+
+// Interpret admitted records, then prove the complete run.
+mod analysis;
+mod receipt;
 mod verify;
+
 // The presentation-only surface has one focused documentation exemption. Keep
 // it narrow so every decision-bearing public API remains enforced at the crate
 // boundary.
 #[allow(missing_docs)]
 mod report;
+
+// Shared deterministic text policy, intentionally not part of the public API.
 mod text;
 
 pub use sourcemender_foundation::{
@@ -116,42 +126,51 @@ pub use sourcemender_foundation::{
     UtcTimestamp,
 };
 
-pub use analysis::{
-    parse_analysis, AnalysisError, AnalysisRequest, RankedOpportunity, ResearchAnalysis,
-    ANALYSIS_SCHEMA_VERSION, DEFAULT_ANALYSIS_TIMEOUT_SECONDS, MAX_ANALYSIS_RESPONSE_BYTES,
-    MAX_RANKED_ENTRIES,
+// Decide what evidence is required and where to collect it.
+pub use contract::{ExtractionContract, FieldName};
+pub use discover::{
+    default_intent, parse_discovery, DiscoveredSource, DiscoveryError, DiscoveryReport,
+    DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES,
 };
+
+// Cross the remote boundary, then admit its domain result.
 pub use brightdata::{
     environment_allowlist, AdapterError, ApprovalDecision, BinarySource, BoundedPrompt,
     CollectorId, HealStatus, Redactor, ResolvedBinary, ScraperName, ScraperOperation, TimeoutClass,
     API_KEY_ENV, BINARY_ENV, CLI_ALIAS, CLI_BINARY, CLI_PACKAGE, MAX_CAPTURED_OUTPUT_BYTES,
     MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS, REDACTION_PLACEHOLDER,
 };
-pub use contract::{ExtractionContract, FieldName};
-pub use discover::{
-    default_intent, parse_discovery, DiscoveredSource, DiscoveryError, DiscoveryReport,
-    DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES,
-};
-pub use heal::{HealProposal, HealRequest};
 pub use issue::{IssueCode, ValidationIssue};
 pub use opportunity::{
     CalendarDate, DateParseError, LocationType, PrizeType, ResearchDocument, ResearchOpportunity,
     SourceEvidence, SourceUrl, UrlProblem, ALLOWED_URL_SCHEMES, SCHEMA_VERSION,
 };
-pub use receipt::{
-    AnalysisIdentity, ApprovalRecord, ArtifactRef, ReceiptError, RunDurations, RunMode, RunReceipt,
-    ValidationSummary, MAX_RECEIPT_BYTES, RECEIPT_SCHEMA_VERSION,
+pub use validate::{
+    validate_document_bytes, validate_payload, ValidationOutcome, ValidationReport,
+    ValidationStatus, MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES, REPORT_SCHEMA_VERSION,
 };
-pub use report::{build_record_diff, render_html, DiffRow, DiffState, RecordDiff, ReportInputs};
+
+// Repair a rejected collection without moving the contract.
+pub use heal::{HealProposal, HealRequest};
 pub use run::{
     PendingApproval, RunError, RunEvent, RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS,
     JOURNAL_SCHEMA_VERSION, MAX_JOURNAL_EVENTS, MAX_JOURNAL_EVENT_DETAIL_CHARS,
 };
-pub use validate::{
-    validate_document_bytes, validate_payload, ValidationOutcome, ValidationReport,
-    ValidationStatus, MAX_PAYLOAD_BYTES, MAX_VALIDATION_ISSUES, REPORT_SCHEMA_VERSION,
+
+// Interpret admitted records, then prove the complete run.
+pub use analysis::{
+    parse_analysis, AnalysisError, AnalysisRequest, RankedOpportunity, ResearchAnalysis,
+    ANALYSIS_SCHEMA_VERSION, DEFAULT_ANALYSIS_TIMEOUT_SECONDS, MAX_ANALYSIS_RESPONSE_BYTES,
+    MAX_RANKED_ENTRIES,
+};
+pub use receipt::{
+    AnalysisIdentity, ApprovalRecord, ArtifactRef, ReceiptError, RunDurations, RunMode, RunReceipt,
+    ValidationSummary, MAX_RECEIPT_BYTES, RECEIPT_SCHEMA_VERSION,
 };
 pub use verify::{
     verify_run, CheckId, CheckStatus, RunEvidence, VerificationCheck, VerificationReport,
     MAX_VERIFICATION_METADATA_BYTES, VERIFICATION_SCHEMA_VERSION,
 };
+
+// Build a human-facing view from already admitted evidence.
+pub use report::{build_record_diff, render_html, DiffRow, DiffState, RecordDiff, ReportInputs};
