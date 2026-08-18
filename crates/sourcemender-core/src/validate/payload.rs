@@ -7,6 +7,20 @@ use super::{json_kind, MAX_PAYLOAD_BYTES};
 use crate::contract::FieldName;
 use crate::issue::{IssueCode, ValidationIssue};
 
+/// Markers that distinguish an access-control page from ordinary HTML.
+const BLOCK_PAGE_MARKERS: [&str; 10] = [
+    "captcha",
+    "are you a robot",
+    "access denied",
+    "403 forbidden",
+    "verify you are human",
+    "unusual traffic",
+    "sign in to continue",
+    "log in to continue",
+    "please enable javascript",
+    "checking your browser",
+];
+
 /// Pull the record list out of whatever envelope the collector used.
 ///
 /// Returns `None` when the payload could not be reduced to records at all; the
@@ -54,76 +68,17 @@ pub(super) fn extract_records(
         return None;
     };
 
+    records_from_value(value, issues)
+}
+
+/// Interpret one parsed JSON value as collector records.
+fn records_from_value(
+    value: Value,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<Vec<Map<String, Value>>> {
     match value {
-        Value::Array(items) => {
-            if items.is_empty() {
-                issues.push(ValidationIssue::new(
-                    IssueCode::ResearchEmptyResult,
-                    "the collector returned an empty list",
-                ));
-                return None;
-            }
-            let mut records = Vec::with_capacity(items.len());
-            for (index, item) in items.into_iter().enumerate() {
-                match item {
-                    Value::Object(map) => {
-                        // Scraper Studio returns one result per input URL. For
-                        // list-shaped extractions that can mean an outer array
-                        // whose item is itself an envelope such as
-                        // `{ "hackathons": [...], "input": {...} }`.
-                        // Reduce that transport layer before treating the item
-                        // as a domain record. The exact live bytes remain
-                        // untouched and fingerprinted; only validation's view
-                        // of the records is normalized.
-                        if let Some(nested) = known_record_envelope(&map) {
-                            let wrapped = Value::Array(nested.clone());
-                            let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
-                            if let Some(mut extracted) = extract_records(&bytes, issues) {
-                                records.append(&mut extracted);
-                            }
-                        } else {
-                            records.push(map);
-                        }
-                    }
-                    other => {
-                        issues.push(ValidationIssue::record(
-                            IssueCode::ResearchUnexpectedShape,
-                            index,
-                            format!("expected an object, found {}", json_kind(&other)),
-                        ));
-                    }
-                }
-            }
-            (!records.is_empty()).then_some(records)
-        }
-        Value::Object(object) => {
-            // A collector may wrap its rows in an envelope. Accept the common
-            // spellings, then fall back to treating the object as one record.
-            if let Some(items) = known_record_envelope(&object) {
-                let wrapped = Value::Array(items.clone());
-                let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
-                return extract_records(&bytes, issues);
-            }
-            if object.is_empty() {
-                issues.push(ValidationIssue::new(
-                    IssueCode::ResearchEmptyResult,
-                    "the collector returned an empty object",
-                ));
-                return None;
-            }
-            let looks_like_record = FieldName::all()
-                .iter()
-                .any(|field| object.contains_key(field.as_str()));
-            if looks_like_record {
-                Some(vec![object])
-            } else {
-                issues.push(ValidationIssue::new(
-                    IssueCode::ResearchUnexpectedShape,
-                    "object is neither a record nor a known record envelope",
-                ));
-                None
-            }
-        }
+        Value::Array(items) => records_from_array(items, issues),
+        Value::Object(object) => records_from_object(object, issues),
         other => {
             issues.push(ValidationIssue::new(
                 IssueCode::ResearchUnexpectedShape,
@@ -131,6 +86,87 @@ pub(super) fn extract_records(
             ));
             None
         }
+    }
+}
+
+/// Interpret a collector result list, unwrapping per-input envelopes in place.
+fn records_from_array(
+    items: Vec<Value>,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<Vec<Map<String, Value>>> {
+    if items.is_empty() {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchEmptyResult,
+            "the collector returned an empty list",
+        ));
+        return None;
+    }
+
+    let mut records = Vec::with_capacity(items.len());
+    for (index, item) in items.into_iter().enumerate() {
+        match item {
+            Value::Object(map) => append_object_records(map, issues, &mut records),
+            other => issues.push(ValidationIssue::record(
+                IssueCode::ResearchUnexpectedShape,
+                index,
+                format!("expected an object, found {}", json_kind(&other)),
+            )),
+        }
+    }
+    (!records.is_empty()).then_some(records)
+}
+
+/// Append either one domain record or the rows inside a per-input envelope.
+fn append_object_records(
+    object: Map<String, Value>,
+    issues: &mut Vec<ValidationIssue>,
+    records: &mut Vec<Map<String, Value>>,
+) {
+    // Scraper Studio returns one result per input URL. For list-shaped
+    // extractions that can mean an outer array whose item is itself an envelope
+    // such as `{ "hackathons": [...], "input": {...} }`. The exact live bytes
+    // remain untouched and fingerprinted; only validation's view is normalized.
+    let Some(nested) = known_record_envelope(&object) else {
+        records.push(object);
+        return;
+    };
+    let wrapped = Value::Array(nested.clone());
+    let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
+    if let Some(mut extracted) = extract_records(&bytes, issues) {
+        records.append(&mut extracted);
+    }
+}
+
+/// Interpret a root object as a known envelope or one domain record.
+fn records_from_object(
+    object: Map<String, Value>,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<Vec<Map<String, Value>>> {
+    // A collector may wrap its rows in an envelope. Accept the common
+    // spellings, then fall back to treating the object as one record.
+    if let Some(items) = known_record_envelope(&object) {
+        let wrapped = Value::Array(items.clone());
+        let bytes = serde_json::to_vec(&wrapped).unwrap_or_default();
+        return extract_records(&bytes, issues);
+    }
+    if object.is_empty() {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchEmptyResult,
+            "the collector returned an empty object",
+        ));
+        return None;
+    }
+    let looks_like_record = FieldName::all()
+        .iter()
+        .any(|field| object.contains_key(field.as_str()));
+    if looks_like_record {
+        Some(vec![object])
+    } else {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            "object is neither a record nor a known record envelope",
+        ));
+        None
     }
 }
 
@@ -166,19 +202,10 @@ fn classify_non_structured(text: &str) -> Option<IssueCode> {
     if !looks_like_html {
         return None;
     }
-    const BLOCK_MARKERS: [&str; 10] = [
-        "captcha",
-        "are you a robot",
-        "access denied",
-        "403 forbidden",
-        "verify you are human",
-        "unusual traffic",
-        "sign in to continue",
-        "log in to continue",
-        "please enable javascript",
-        "checking your browser",
-    ];
-    if BLOCK_MARKERS.iter().any(|marker| lower.contains(marker)) {
+    if BLOCK_PAGE_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
+    {
         return Some(IssueCode::ResearchBlockedPage);
     }
     Some(IssueCode::ResearchHtmlResponse)
