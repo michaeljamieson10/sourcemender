@@ -368,6 +368,21 @@ mod tests {
     }
 
     #[test]
+    fn a_secret_shaped_news_slug_is_not_mutilated() {
+        let redactor = Redactor::default();
+        let news_url = format!(
+            "https://example.com/news/{}{}",
+            "sk-", "group-and-nvidia-partnership"
+        );
+        let credential = format!("{}{}", "sk-live", "A".repeat(20));
+        let redacted = redactor.redact(&format!("source {news_url}; token {credential}"));
+
+        assert!(redacted.contains(&news_url));
+        assert!(!redacted.contains(&credential));
+        assert!(redacted.contains(REDACTION_PLACEHOLDER));
+    }
+
+    #[test]
     fn redaction_leaves_ordinary_text_intact() {
         let redactor = Redactor::default();
         let text = "collector c_mpohus372o5tmid1jk returned 3 records";

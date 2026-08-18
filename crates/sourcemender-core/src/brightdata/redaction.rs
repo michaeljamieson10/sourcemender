@@ -4,6 +4,8 @@
 //! matching catches common tokens that arrived inside third-party output and
 //! were never present in the local environment.
 
+use sourcemender_foundation::secret_prefix_is_inside_url;
+
 use super::API_KEY_ENV;
 
 /// Removes credential-shaped text from anything that will be persisted or shown.
@@ -76,8 +78,9 @@ fn redact_generic_secrets(text: &str) -> String {
     let mut output = String::with_capacity(text.len());
     let mut rest = text;
     'outer: while !rest.is_empty() {
+        let start = text.len() - rest.len();
         for prefix in SECRET_TOKEN_PREFIXES {
-            if rest.starts_with(prefix) {
+            if rest.starts_with(prefix) && !secret_prefix_is_inside_url(text, start) {
                 let token_len = prefix.len()
                     + rest[prefix.len()..]
                         .chars()
