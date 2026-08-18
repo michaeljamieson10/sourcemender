@@ -332,30 +332,27 @@ fn check_timeline(
     let Some(extracted) = timeline.extracted_at else {
         return;
     };
-    let age = now.as_datetime() - extracted.as_datetime();
+    let age_seconds = (now.as_datetime() - extracted.as_datetime()).whole_seconds();
     if let Some(age_limit) = contract.max_extraction_age_seconds {
         let age_limit = i64::try_from(age_limit).unwrap_or(i64::MAX);
-        if age.whole_seconds() > age_limit {
+        if age_seconds > age_limit {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchStaleExtraction,
                 index,
                 FieldName::ExtractedAt.as_str(),
-                format!(
-                    "extracted {} seconds ago; contract allows {age_limit}",
-                    age.whole_seconds()
-                ),
+                format!("extracted {age_seconds} seconds ago; contract allows {age_limit}"),
             ));
         }
     }
     // A timestamp in the future is as untrustworthy as a stale one, and it
     // would sail through any age limit. Checked for every contract, not just
     // those that set a maximum age, because no contract wants it.
-    if age.whole_seconds() < -CLOCK_SKEW_TOLERANCE_SECONDS {
+    if age_seconds < -CLOCK_SKEW_TOLERANCE_SECONDS {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchStaleExtraction,
             index,
             FieldName::ExtractedAt.as_str(),
-            format!("extracted {} seconds in the future", -age.whole_seconds()),
+            format!("extracted {} seconds in the future", -age_seconds),
         ));
     }
 }
