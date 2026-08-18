@@ -450,9 +450,13 @@ impl RunJournal {
 
 fn capitalize(value: &str) -> String {
     let mut chars = value.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().collect::<String>() + chars.as_str()
-    })
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut capitalized = String::with_capacity(value.len());
+    capitalized.extend(first.to_uppercase());
+    capitalized.push_str(chars.as_str());
+    capitalized
 }
 
 #[cfg(test)]
@@ -843,6 +847,13 @@ mod tests {
         assert!(lines
             .iter()
             .any(|line| line.contains("Waiting for your approval")));
+    }
+
+    #[test]
+    fn progress_label_capitalization_handles_empty_and_unicode_text() {
+        assert_eq!(capitalize(""), "");
+        assert_eq!(capitalize("waiting for approval"), "Waiting for approval");
+        assert_eq!(capitalize("ßeta"), "SSeta");
     }
 
     #[test]
