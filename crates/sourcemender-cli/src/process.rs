@@ -480,6 +480,19 @@ mod tests {
     }
 
     #[test]
+    fn preserves_both_streams_at_the_exact_shared_ceiling() {
+        let captured = run_bounded_capture(
+            &mut shell("printf '12345'; printf '67890' >&2"),
+            Duration::from_secs(1),
+            10,
+        )
+        .unwrap();
+
+        assert_eq!(captured.stdout, b"12345");
+        assert_eq!(captured.stderr, b"67890");
+    }
+
+    #[test]
     fn terminates_a_worker_that_outlives_its_deadline() {
         let error =
             run_bounded_capture(&mut shell("exec sleep 5"), Duration::from_millis(10), 1_024)
