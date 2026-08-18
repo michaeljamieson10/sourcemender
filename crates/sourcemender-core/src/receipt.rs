@@ -19,14 +19,14 @@ mod narrative;
 mod persistence;
 mod privacy;
 mod shape;
+mod summary;
 
 pub use duration::RunDurations;
 pub use error::ReceiptError;
+pub use summary::ValidationSummary;
 
 use crate::brightdata::{ApprovalDecision, BinarySource, CollectorId};
-use crate::issue::IssueCode;
 use crate::run::{RunId, RunJournal, RunState, DEFAULT_MAX_HEAL_ROUNDS};
-use crate::validate::{ValidationReport, ValidationStatus};
 
 /// Schema identifier written into each run receipt.
 pub const RECEIPT_SCHEMA_VERSION: &str = "sourcemender.research-receipt.v1";
@@ -69,46 +69,6 @@ impl RunMode {
             Self::Live => "LIVE — real Bright Data Scraper Studio",
             Self::Fixture => "FIXTURE — replayed offline, no Bright Data call",
             Self::Unknown => "UNKNOWN — the receipt does not say",
-        }
-    }
-}
-
-/// A compact, privacy-safe restatement of a validation verdict.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ValidationSummary {
-    /// Pass/fail result of the deterministic gate.
-    pub status: ValidationStatus,
-    /// Extraction contract used for the verdict.
-    #[serde(deserialize_with = "crate::contract::deserialize_contract_id")]
-    pub contract_id: String,
-    /// Number of records observed in the payload.
-    pub record_count: usize,
-    /// SHA-256 identity of the exact payload bytes.
-    pub payload_fingerprint: Fingerprint,
-    /// Codes only. The detail text stays in the per-run validation file.
-    #[serde(deserialize_with = "crate::issue::deserialize_issue_codes")]
-    pub issue_codes: Vec<IssueCode>,
-    /// The fields a repair had to recover, when the failure was field-scoped.
-    #[serde(deserialize_with = "persistence::deserialize_failing_fields")]
-    pub failing_fields: Vec<String>,
-}
-
-impl ValidationSummary {
-    /// Reduce a full validation report to its privacy-safe receipt identity.
-    #[must_use]
-    pub fn from_report(report: &ValidationReport) -> Self {
-        Self {
-            status: report.status,
-            contract_id: report.contract_id.clone(),
-            record_count: report.record_count,
-            payload_fingerprint: report.payload_fingerprint,
-            issue_codes: report.codes(),
-            failing_fields: report
-                .failing_fields()
-                .into_iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
         }
     }
 }
@@ -412,8 +372,9 @@ impl RunReceipt {
 mod tests {
     use super::*;
     use crate::contract::ExtractionContract;
+    use crate::issue::IssueCode;
     use crate::opportunity::SourceUrl;
-    use crate::validate::validate_payload;
+    use crate::validate::{validate_payload, ValidationStatus};
     use serde_json::json;
 
     fn at(value: &str) -> UtcTimestamp {
