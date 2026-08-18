@@ -59,8 +59,10 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
 4. **Approval is a state transition.** The run journal has no legal path from
    validation failure to re-collection that bypasses `AwaitingApproval` and
    `HealApproved`.
-5. **Approval is content-bound.** The decision names the proposal fingerprint;
-   the proposal names both the request and Bright Data response fingerprints.
+5. **Approval is content-bound.** Before review, the journal refuses a proposal
+   whose request fingerprint or collector differs from the repair it recorded.
+   The decision then names that proposal fingerprint; the proposal names both
+   the request and Bright Data response fingerprints.
 6. **Verification distrusts the receipt.** It re-hashes stored artifacts and
    replays both validator verdicts. Missing or unreadable evidence fails when
    the receipt claimed that evidence existed.

@@ -59,7 +59,10 @@ loop.
 The run-state graph has no route from validation failure to re-collection that
 bypasses `awaiting_approval` and `heal_approved`. Approval is bound to the exact
 proposal fingerprint; if the proposal changes after review, the decision is
-stale and refused. The full transition registry is in
+stale and refused. The proposal itself must first match the exact request
+fingerprint and collector already recorded by the journal, so a response from
+another run cannot become reviewable by accident. The full transition registry
+is in
 [`run/state.rs`](../crates/sourcemender-core/src/run/state.rs).
 
 ## How is the success claim proven?
