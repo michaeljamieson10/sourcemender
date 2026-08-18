@@ -71,26 +71,33 @@ impl LocationType {
     /// Normalize common source spellings into the stable location vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
-        let normalized = normalize_location_token(value);
-        match normalized.as_str() {
-            "remote" | "online" | "virtual" => Self::Remote,
-            "in_person" | "onsite" | "on_site" | "offline" | "physical" => Self::InPerson,
-            "hybrid" => Self::Hybrid,
-            _ => Self::Unknown,
+        if equals_any_location_alias(value, &["remote", "online", "virtual"]) {
+            Self::Remote
+        } else if equals_any_location_alias(
+            value,
+            &["in_person", "onsite", "on_site", "offline", "physical"],
+        ) {
+            Self::InPerson
+        } else if equals_any_location_alias(value, &["hybrid"]) {
+            Self::Hybrid
+        } else {
+            Self::Unknown
         }
     }
 }
 
-/// Normalize one source spelling without allocating intermediate strings.
-fn normalize_location_token(value: &str) -> String {
-    value
-        .trim()
-        .chars()
-        .map(|character| match character {
-            '-' | ' ' => '_',
-            character => character.to_ascii_lowercase(),
-        })
-        .collect()
+/// Compare a source spelling with a closed alias without materializing a token.
+fn equals_any_location_alias(value: &str, aliases: &[&str]) -> bool {
+    aliases.iter().any(|alias| {
+        value
+            .trim()
+            .chars()
+            .map(|character| match character {
+                '-' | ' ' => '_',
+                character => character.to_ascii_lowercase(),
+            })
+            .eq(alias.chars())
+    })
 }
 
 /// Primary form in which an opportunity awards its prize.
@@ -542,6 +549,7 @@ mod tests {
             ("Virtual", LocationType::Remote),
             ("in person", LocationType::InPerson),
             ("IN-PERSON", LocationType::InPerson),
+            ("in_person", LocationType::InPerson),
             ("onsite", LocationType::InPerson),
             ("on site", LocationType::InPerson),
             ("on-site", LocationType::InPerson),
@@ -549,6 +557,7 @@ mod tests {
             ("physical", LocationType::InPerson),
             ("hybrid", LocationType::Hybrid),
             ("somewhere", LocationType::Unknown),
+            ("on  site", LocationType::Unknown),
         ];
 
         for (source, expected) in cases {

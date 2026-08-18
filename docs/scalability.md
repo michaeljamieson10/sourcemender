@@ -109,7 +109,8 @@ at the evidence boundary, so a report cannot persist request context that the
 operation adapter itself would have refused. ASCII-only run ids, scraper names,
 collector ids, and public URLs use their byte or character ceilings as scan
 limits rather than walking an arbitrarily long rejected value more than
-necessary.
+necessary. Closed location aliases are compared in place instead of allocating
+a normalized copy proportional to rejected input.
 
 Content identities feed ordered protocol parts directly into SHA-256 instead of
 joining complete title/URL, prompt, repair-field, or proposal-status payloads
