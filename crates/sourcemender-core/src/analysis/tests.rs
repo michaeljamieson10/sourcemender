@@ -84,6 +84,35 @@ fn prompt_truncation_counts_unicode_characters_after_normalizing_space() {
     assert!(!requirements.contains("ignored"));
 }
 
+#[test]
+fn model_prompt_and_persisted_rows_share_one_response_vocabulary() {
+    let request = request();
+    for key in RESPONSE_KEYS.into_iter().chain(RANKED_ENTRY_KEYS) {
+        assert!(
+            request.user_prompt.contains(&format!("\"{key}\"")),
+            "model instructions omitted `{key}`"
+        );
+    }
+
+    let raw = serde_json::to_vec(&json!({
+        "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+        "briefing": "b",
+        "narration": "n"
+    }))
+    .unwrap();
+    let analysis = parse_analysis(&raw, &request, "m", None, at()).unwrap();
+    let row = serde_json::to_value(&analysis.ranked[0]).unwrap();
+    let object = row.as_object().unwrap();
+
+    assert_eq!(object.len(), RANKED_ENTRY_KEYS.len());
+    for key in RANKED_ENTRY_KEYS {
+        assert!(
+            object.contains_key(key),
+            "persisted ranking omitted `{key}`"
+        );
+    }
+}
+
 // Live response admission and model provenance.
 
 #[test]

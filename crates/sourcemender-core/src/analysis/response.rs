@@ -8,7 +8,7 @@ use super::{
     admit_metadata, compare_ranked, validate_ranked_title, AnalysisError, AnalysisRequest,
     RankedOpportunity, ResearchAnalysis, ANALYSIS_SCHEMA_VERSION, MAX_ANALYSIS_RESPONSE_BYTES,
     MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS, MAX_NARRATION_CHARS,
-    MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
+    MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS, RANKED_ENTRY_KEYS, RESPONSE_KEYS, RESPONSE_RANKED_KEY,
 };
 use crate::text::{
     collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded, collapsed_char_count,
@@ -53,17 +53,18 @@ pub fn parse_analysis(
             expected: "an object",
         });
     };
-    let ranked_value = object.remove("ranked");
-    let briefing_value = object.remove("briefing");
-    let narration_value = object.remove("narration");
+    let [ranked_key, briefing_key, narration_key] = RESPONSE_KEYS;
+    let ranked_value = object.remove(ranked_key);
+    let briefing_value = object.remove(briefing_key);
+    let narration_value = object.remove(narration_key);
     // Unknown model-authored members are intentionally ignored, but they need
     // not remain in memory while the admitted fields are normalized.
     drop(object);
 
     let ranked = parse_ranking(ranked_value, &request.permitted_titles)?;
 
-    let briefing = bounded_prose(briefing_value.as_ref(), "briefing", MAX_BRIEFING_CHARS)?;
-    let narration = bounded_prose(narration_value.as_ref(), "narration", MAX_NARRATION_CHARS)?;
+    let briefing = bounded_prose(briefing_value.as_ref(), briefing_key, MAX_BRIEFING_CHARS)?;
+    let narration = bounded_prose(narration_value.as_ref(), narration_key, MAX_NARRATION_CHARS)?;
 
     Ok(ResearchAnalysis {
         schema_version: ANALYSIS_SCHEMA_VERSION.to_owned(),
@@ -84,11 +85,13 @@ fn parse_ranking(
     permitted_titles: &[String],
 ) -> Result<Vec<RankedOpportunity>, AnalysisError> {
     let Some(value) = value else {
-        return Err(AnalysisError::MissingField { field: "ranked" });
+        return Err(AnalysisError::MissingField {
+            field: RESPONSE_RANKED_KEY,
+        });
     };
     let serde_json::Value::Array(ranked_value) = value else {
         return Err(AnalysisError::WrongType {
-            field: "ranked",
+            field: RESPONSE_RANKED_KEY,
             expected: "an array",
         });
     };
@@ -122,7 +125,8 @@ fn parse_ranked_entry(
         field: "each ranked entry",
         expected: "an object",
     })?;
-    let title = required_string(object.get("title"), "title")?;
+    let [title_key, score_key, why_key] = RANKED_ENTRY_KEYS;
+    let title = required_string(object.get(title_key), title_key)?;
     let title = validate_ranked_title(title)?;
     // Cosmetic case/whitespace drift is tolerated; a title the collector never
     // returned is always a hallucination.
@@ -131,10 +135,10 @@ fn parse_ranked_entry(
     // A missing or non-numeric score must not silently become a ranking this
     // code invented.
     let score_value = object
-        .get("score")
-        .ok_or(AnalysisError::MissingField { field: "score" })?;
+        .get(score_key)
+        .ok_or(AnalysisError::MissingField { field: score_key })?;
     let score = score_value.as_u64().ok_or(AnalysisError::WrongType {
-        field: "score",
+        field: score_key,
         expected: "a non-negative integer",
     })?;
     if score > 100 {
@@ -147,7 +151,7 @@ fn parse_ranked_entry(
         title: title.to_owned(),
         actual: score,
     })?;
-    let why = bounded_prose(object.get("why"), "why", MAX_RATIONALE_CHARS)?;
+    let why = bounded_prose(object.get(why_key), why_key, MAX_RATIONALE_CHARS)?;
     let title = canonicalize_ranked_title(title);
 
     Ok(RankedOpportunity { title, score, why })

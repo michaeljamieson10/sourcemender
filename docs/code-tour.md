@@ -160,7 +160,10 @@ defines the admitted artifact plus canonical title, rank, and provenance rules;
 distinguishes missing fields from wrong JSON types and prevents invented
 titles. The request module names its fixed analyst role and closed JSON response
 protocol separately from the one-pass record transcript assembly; a pinned
-request fingerprint makes any byte-level prompt change explicit. Cosmetic title
+request fingerprint makes any byte-level prompt change explicit. The response
+envelope and nested ranking row each have one compile-time-checked key
+vocabulary reused by live admission; a focused test binds those keys to both
+the prompt and the closed persisted row. Cosmetic title
 spacing is collapsed once after title-inventory matching. That inventory is a
 counted multiset: the model cannot rank an uncollected title, and it cannot
 repeat a real title more times than the deterministic document contains it. A

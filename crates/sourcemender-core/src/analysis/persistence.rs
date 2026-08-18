@@ -8,7 +8,8 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 use super::{
     admit_metadata, compare_ranked, validate_ranked_title, RankedOpportunity, ResearchAnalysis,
     ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
-    MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
+    MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS, RANKED_WHY_KEY,
+    RESPONSE_BRIEFING_KEY, RESPONSE_NARRATION_KEY,
 };
 use crate::text::{collapsed_char_count, is_canonical_single_line};
 
@@ -105,21 +106,21 @@ pub(super) fn deserialize_rationale<'de, D>(deserializer: D) -> Result<String, D
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_prose(deserializer, "why", MAX_RATIONALE_CHARS)
+    deserialize_prose(deserializer, RANKED_WHY_KEY, MAX_RATIONALE_CHARS)
 }
 
 fn deserialize_briefing<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_prose(deserializer, "briefing", MAX_BRIEFING_CHARS)
+    deserialize_prose(deserializer, RESPONSE_BRIEFING_KEY, MAX_BRIEFING_CHARS)
 }
 
 fn deserialize_narration<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    deserialize_prose(deserializer, "narration", MAX_NARRATION_CHARS)
+    deserialize_prose(deserializer, RESPONSE_NARRATION_KEY, MAX_NARRATION_CHARS)
 }
 
 fn deserialize_prose<'de, D>(

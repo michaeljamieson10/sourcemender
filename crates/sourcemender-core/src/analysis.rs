@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::MAX_TITLE_CHARS;
-use crate::text::is_canonical_single_line;
+use crate::text::{is_canonical_single_line, is_lowercase_registry_key, strings_are_unique};
 
 mod error;
 mod persistence;
@@ -41,6 +41,38 @@ const MAX_MODEL_REVISION_CHARS: usize = 128;
 pub const MAX_ANALYSIS_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 /// A local model that has not answered in this long is not going to.
 pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
+
+/// Model-response member containing the ranked opportunity array.
+const RESPONSE_RANKED_KEY: &str = "ranked";
+/// Model-response member containing the concise written briefing.
+const RESPONSE_BRIEFING_KEY: &str = "briefing";
+/// Model-response member containing narration-ready prose.
+const RESPONSE_NARRATION_KEY: &str = "narration";
+/// Complete model-authored response envelope understood by the parser.
+const RESPONSE_KEYS: [&str; 3] = [
+    RESPONSE_RANKED_KEY,
+    RESPONSE_BRIEFING_KEY,
+    RESPONSE_NARRATION_KEY,
+];
+/// Ranked-row member naming an admitted opportunity.
+const RANKED_TITLE_KEY: &str = "title";
+/// Ranked-row member carrying the model's bounded score.
+const RANKED_SCORE_KEY: &str = "score";
+/// Ranked-row member explaining the score.
+const RANKED_WHY_KEY: &str = "why";
+/// Complete model-authored member vocabulary for one ranked row.
+const RANKED_ENTRY_KEYS: [&str; 3] = [RANKED_TITLE_KEY, RANKED_SCORE_KEY, RANKED_WHY_KEY];
+
+const _: () = {
+    assert!(strings_are_unique(&RESPONSE_KEYS));
+    assert!(strings_are_unique(&RANKED_ENTRY_KEYS));
+    let mut index = 0;
+    while index < RESPONSE_KEYS.len() {
+        assert!(is_lowercase_registry_key(RESPONSE_KEYS[index]));
+        assert!(is_lowercase_registry_key(RANKED_ENTRY_KEYS[index]));
+        index += 1;
+    }
+};
 
 /// One ranked opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,12 +125,14 @@ fn compare_ranked(left: &RankedOpportunity, right: &RankedOpportunity) -> std::c
 fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
     let title = source.trim();
     if title.is_empty() {
-        return Err(AnalysisError::Blank { field: "title" });
+        return Err(AnalysisError::Blank {
+            field: RANKED_TITLE_KEY,
+        });
     }
     let actual = title.chars().count();
     if actual > MAX_TITLE_CHARS {
         return Err(AnalysisError::TooLong {
-            field: "title",
+            field: RANKED_TITLE_KEY,
             max: MAX_TITLE_CHARS,
             actual,
         });
@@ -107,7 +141,9 @@ fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
         .chars()
         .any(|character| character.is_control() && !character.is_whitespace())
     {
-        return Err(AnalysisError::NonCanonical { field: "title" });
+        return Err(AnalysisError::NonCanonical {
+            field: RANKED_TITLE_KEY,
+        });
     }
     Ok(title)
 }
