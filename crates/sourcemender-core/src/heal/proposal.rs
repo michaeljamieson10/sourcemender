@@ -11,6 +11,14 @@ pub(crate) const MAX_PROPOSAL_STATUS_CHARS: usize = 128;
 /// Maximum operator-facing next-step hint retained in a proposal.
 pub(crate) const MAX_PROPOSAL_NEXT_STEP_CHARS: usize = 512;
 
+/// The first proposal text member that crossed its persistence boundary.
+pub(crate) struct ProposalTextViolation {
+    /// Stable proposal member name used in the refusal.
+    pub(crate) field: &'static str,
+    /// Character ceiling that the member crossed.
+    pub(crate) max_chars: usize,
+}
+
 /// What Bright Data proposed in response to a heal request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,13 +45,20 @@ pub struct HealProposal {
 
 impl HealProposal {
     /// Return the first proposal text member that is not safe to persist or show.
-    pub(crate) fn invalid_text_field(&self) -> Option<(&'static str, usize)> {
+    pub(crate) fn text_violation(&self) -> Option<ProposalTextViolation> {
         if !proposal_text_is_canonical(&self.status, MAX_PROPOSAL_STATUS_CHARS) {
-            return Some(("status", MAX_PROPOSAL_STATUS_CHARS));
+            return Some(ProposalTextViolation {
+                field: "status",
+                max_chars: MAX_PROPOSAL_STATUS_CHARS,
+            });
         }
         self.next_step.as_deref().and_then(|next_step| {
-            (!proposal_text_is_canonical(next_step, MAX_PROPOSAL_NEXT_STEP_CHARS))
-                .then_some(("next_step", MAX_PROPOSAL_NEXT_STEP_CHARS))
+            (!proposal_text_is_canonical(next_step, MAX_PROPOSAL_NEXT_STEP_CHARS)).then_some(
+                ProposalTextViolation {
+                    field: "next_step",
+                    max_chars: MAX_PROPOSAL_NEXT_STEP_CHARS,
+                },
+            )
         })
     }
 

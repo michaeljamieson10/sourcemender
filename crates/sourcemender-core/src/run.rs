@@ -281,8 +281,11 @@ impl RunJournal {
         // never stop at `HealProposed` without its matching approval boundary.
         self.ensure_transition(RunState::HealProposed)?;
         self.ensure_event_capacity(2)?;
-        if let Some((field, max)) = proposal.invalid_text_field() {
-            return Err(RunError::InvalidProposalText { field, max });
+        if let Some(violation) = proposal.text_violation() {
+            return Err(RunError::InvalidProposalText {
+                field: violation.field,
+                max: violation.max_chars,
+            });
         }
         self.check_proposal_lineage(proposal, at)?;
         let proposal_fingerprint = proposal.fingerprint();
