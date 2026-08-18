@@ -247,49 +247,61 @@ fn prize_type_knows_when_hardware_must_be_named() {
 
 #[test]
 fn prize_type_normalizes_every_supported_source_spelling() {
-    let cases = [
-        ("hardware", PrizeType::Hardware),
+    let vocabularies: [(&[&str], PrizeType); 5] = [
+        (&HARDWARE_PRIZE_ALIASES, PrizeType::Hardware),
+        (&CASH_PRIZE_ALIASES, PrizeType::Cash),
+        (&CREDIT_PRIZE_ALIASES, PrizeType::Credits),
+        (&MIXED_PRIZE_ALIASES, PrizeType::Mixed),
+        (&UNKNOWN_PRIZE_ALIASES, PrizeType::Unknown),
+    ];
+    for (aliases, expected) in vocabularies {
+        for alias in aliases {
+            assert_eq!(PrizeType::from_text(alias), expected, "source: {alias:?}");
+        }
+    }
+
+    for (source, expected) in [
         (" DEVICE ", PrizeType::Hardware),
         ("Gpu", PrizeType::Hardware),
-        ("cash", PrizeType::Cash),
         ("Money", PrizeType::Cash),
         ("PRIZE_MONEY", PrizeType::Cash),
-        ("credits", PrizeType::Credits),
         ("Credit", PrizeType::Credits),
         ("CLOUD_CREDITS", PrizeType::Credits),
-        ("mixed", PrizeType::Mixed),
         ("Combination", PrizeType::Mixed),
-        ("", PrizeType::Unknown),
-        ("unknown", PrizeType::Unknown),
         ("None", PrizeType::Unknown),
         ("bragging rights", PrizeType::Other),
-    ];
-
-    for (source, expected) in cases {
+    ] {
         assert_eq!(PrizeType::from_text(source), expected, "source: {source:?}");
     }
 }
 
 #[test]
 fn location_type_normalizes_every_supported_source_spelling() {
-    let cases = [
-        ("remote", LocationType::Remote),
+    let vocabularies: [(&[&str], LocationType); 3] = [
+        (&REMOTE_LOCATION_ALIASES, LocationType::Remote),
+        (&IN_PERSON_LOCATION_ALIASES, LocationType::InPerson),
+        (&HYBRID_LOCATION_ALIASES, LocationType::Hybrid),
+    ];
+    for (aliases, expected) in vocabularies {
+        for alias in aliases {
+            assert_eq!(
+                LocationType::from_text(alias),
+                expected,
+                "source: {alias:?}"
+            );
+        }
+    }
+
+    for (source, expected) in [
         (" ONLINE ", LocationType::Remote),
         ("Virtual", LocationType::Remote),
         ("in person", LocationType::InPerson),
         ("IN-PERSON", LocationType::InPerson),
-        ("in_person", LocationType::InPerson),
-        ("onsite", LocationType::InPerson),
         ("on site", LocationType::InPerson),
         ("on-site", LocationType::InPerson),
-        ("offline", LocationType::InPerson),
-        ("physical", LocationType::InPerson),
-        ("hybrid", LocationType::Hybrid),
         ("somewhere", LocationType::Unknown),
         ("on  site", LocationType::Unknown),
-    ];
-
-    for (source, expected) in cases {
+    ] {
         assert_eq!(
             LocationType::from_text(source),
             expected,
