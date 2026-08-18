@@ -133,6 +133,22 @@ mod tests {
     }
 
     #[test]
+    fn collector_ids_round_trip_through_owned_json_admission() {
+        let collector = CollectorId::parse("c_mp3tuab31lswoxvpws").unwrap();
+        let encoded = serde_json::to_string(&collector).unwrap();
+        let decoded: CollectorId = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(decoded, collector);
+        assert_eq!(encoded, r#""c_mp3tuab31lswoxvpws""#);
+        assert_eq!(
+            serde_json::from_str::<CollectorId>(r#""  c_mp3tuab31lswoxvpws  ""#)
+                .unwrap()
+                .as_str(),
+            collector.as_str()
+        );
+    }
+
+    #[test]
     fn option_shaped_text_never_becomes_a_bare_positional() {
         assert!(BoundedPrompt::description("--name evil").is_err());
         assert!(BoundedPrompt::heal_prompt("-o /etc/passwd").is_err());

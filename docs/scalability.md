@@ -87,6 +87,9 @@ unique. Persisted privacy-safe source origins are length-gated before replay
 constructs a temporary public URL for canonicality checking. Canonical URLs
 reuse the string buffer already owned by the JSON reader instead of copying
 every event, source, and citation URL during typed admission.
+Canonical collector identities follow the same owned-buffer path when durable
+evidence is replayed; the whitespace-tolerant public constructor keeps its
+established normalization behavior.
 
 ## Peak-memory behavior
 

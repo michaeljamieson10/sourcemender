@@ -69,16 +69,21 @@ impl CollectorId {
     /// Returns [`AdapterError::InvalidCollectorId`] unless `value` contains
     /// `c_` followed by 4–64 ASCII alphanumeric characters.
     pub fn parse(value: &str) -> Result<Self, AdapterError> {
+        Self::from_owned(value.to_owned())
+    }
+
+    fn from_owned(value: String) -> Result<Self, AdapterError> {
         let trimmed = value.trim();
-        let invalid = || AdapterError::InvalidCollectorId {
-            value: trimmed.to_owned(),
-        };
-        let rest = trimmed.strip_prefix("c_").ok_or_else(invalid)?;
-        if !(4..=64).contains(&rest.len()) || !rest.bytes().all(|byte| byte.is_ascii_alphanumeric())
-        {
-            return Err(invalid());
+        let valid = collector_id_is_valid(trimmed);
+        let already_canonical = trimmed.len() == value.len();
+        match (valid, already_canonical) {
+            (true, true) => Ok(Self(value)),
+            (false, true) => Err(AdapterError::InvalidCollectorId { value }),
+            (true, false) => Ok(Self(trimmed.to_owned())),
+            (false, false) => Err(AdapterError::InvalidCollectorId {
+                value: trimmed.to_owned(),
+            }),
         }
-        Ok(Self(trimmed.to_owned()))
     }
 
     /// Borrow the validated identifier spelling.
@@ -115,8 +120,14 @@ impl<'de> Deserialize<'de> for CollectorId {
     {
         use serde::de::Error as _;
         let value = String::deserialize(deserializer)?;
-        Self::parse(&value).map_err(D::Error::custom)
+        Self::from_owned(value).map_err(D::Error::custom)
     }
+}
+
+fn collector_id_is_valid(value: &str) -> bool {
+    value.strip_prefix("c_").is_some_and(|suffix| {
+        (4..=64).contains(&suffix.len()) && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    })
 }
 
 /// Bounded free text handed to Bright Data's AI (a description or heal prompt).
