@@ -13,6 +13,8 @@
 //!    for, so a stale decision cannot be replayed against different collector
 //!    state.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
@@ -20,6 +22,7 @@ use crate::brightdata::CollectorId;
 use crate::heal::{HealProposal, HealRequest};
 use crate::opportunity::SourceUrl;
 
+/// Schema identifier written into each durable run journal.
 pub const JOURNAL_SCHEMA_VERSION: &str = "sourcemender.research-run.v1";
 
 /// Repairs allowed per run before the workflow stops and asks for a human.
@@ -91,6 +94,7 @@ impl RunState {
         &ALL_RUN_STATES
     }
 
+    /// Stable spelling persisted in journals and JSON output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -168,6 +172,7 @@ impl RunState {
         }
     }
 
+    /// Whether `next` is a legal direct successor in the lifecycle graph.
     #[must_use]
     pub fn allows(self, next: Self) -> bool {
         self.allowed_next().contains(&next)
@@ -177,24 +182,43 @@ impl RunState {
 /// Why a state change was refused.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RunError {
+    /// The lifecycle graph contains no direct edge between the states.
     #[error("cannot move from {from} to {to}")]
     InvalidTransition {
+        /// Current state spelling.
         from: &'static str,
+        /// Refused successor state spelling.
         to: &'static str,
     },
+    /// The run has already consumed its configured repair budget.
     #[error("the repair budget of {max} round(s) is exhausted")]
-    HealRoundsExhausted { max: u32 },
+    HealRoundsExhausted {
+        /// Maximum repair rounds allowed for the run.
+        max: u32,
+    },
+    /// Approval or rejection was attempted with no pending proposal.
     #[error("no repair is awaiting approval")]
     NoPendingApproval,
+    /// The reviewed proposal fingerprint no longer matches the pending repair.
     #[error(
         "this approval was issued for a different proposal (expected {expected}, got {actual}); \
          the collector state changed since you reviewed it -- re-run the heal and review again"
     )]
-    StaleApproval { expected: String, actual: String },
+    StaleApproval {
+        /// Short fingerprint of the currently pending proposal.
+        expected: String,
+        /// Short fingerprint supplied with the decision.
+        actual: String,
+    },
+    /// Another transition would exceed the bounded event log.
     #[error("the run journal reached its {MAX_JOURNAL_EVENTS} event limit")]
     JournalFull,
+    /// A run identifier was unsafe to use as a directory name.
     #[error("run id {value:?} must be 8-64 characters of lowercase letters, digits, or dashes")]
-    InvalidRunId { value: String },
+    InvalidRunId {
+        /// Refused identifier text.
+        value: String,
+    },
 }
 
 /// A validated run identifier, safe to use as a directory name.
@@ -203,6 +227,7 @@ pub enum RunError {
 pub struct RunId(String);
 
 impl RunId {
+    /// Admit a lowercase, path-safe run identifier.
     pub fn parse(value: &str) -> Result<Self, RunError> {
         let trimmed = value.trim();
         let valid_start = trimmed
@@ -222,6 +247,7 @@ impl RunId {
         Ok(Self(trimmed.to_owned()))
     }
 
+    /// Borrow the validated identifier spelling.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -242,10 +268,15 @@ impl<'de> Deserialize<'de> for RunId {
 /// One durable step in the run's history.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunEvent {
+    /// Zero-based append order within the journal.
     pub sequence: u32,
+    /// State entered by this event.
     pub state: RunState,
+    /// UTC time of the transition.
     pub at: UtcTimestamp,
+    /// Bounded operator-facing reason for the transition.
     pub detail: String,
+    /// Content identity associated with the transition, when applicable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<Fingerprint>,
 }
@@ -253,37 +284,53 @@ pub struct RunEvent {
 /// A repair that has been proposed and is waiting for a decision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PendingApproval {
+    /// Collector whose repair awaits a decision.
     pub collector_id: CollectorId,
+    /// Request the proposal claims to answer.
     pub request_fingerprint: Fingerprint,
+    /// Exact proposal identity the decision must present.
     pub proposal_fingerprint: Fingerprint,
+    /// UTC time at which Bright Data proposed the repair.
     pub proposed_at: UtcTimestamp,
 }
 
 /// The durable record of one collect → validate → (heal → approve) → produce run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunJournal {
+    /// Version of the persisted journal shape.
     pub schema_version: String,
+    /// Path-safe identity of this run.
     pub run_id: RunId,
+    /// Extraction contract used throughout the run.
     pub contract_id: String,
+    /// Custom collector assigned to the run, once known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collector_id: Option<CollectorId>,
     /// Privacy-safe stand-in for the source URL.
     pub source_url_fingerprint: Fingerprint,
     /// `host/first-path-segment` — recognisable on screen, no query string.
     pub source_origin: String,
+    /// Current lifecycle state.
     pub state: RunState,
+    /// Repair rounds already requested and charged to the budget.
     pub heal_rounds: u32,
+    /// Maximum repair rounds allowed for this run.
     pub max_heal_rounds: u32,
     /// True when this run replayed fixtures instead of calling Bright Data.
     pub fixture_mode: bool,
+    /// Content-bound repair proposal waiting for a decision.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_approval: Option<PendingApproval>,
+    /// Bounded append-only transition history.
     pub events: Vec<RunEvent>,
+    /// UTC time at which the journal was created.
     pub created_at: UtcTimestamp,
+    /// UTC time of the most recent transition.
     pub updated_at: UtcTimestamp,
 }
 
 impl RunJournal {
+    /// Create a prepared journal bound to one contract and source identity.
     #[must_use]
     pub fn new(
         run_id: RunId,
