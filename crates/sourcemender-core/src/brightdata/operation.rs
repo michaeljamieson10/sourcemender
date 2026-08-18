@@ -162,10 +162,18 @@ impl ScraperOperation {
     #[must_use]
     pub fn argv(&self) -> Vec<String> {
         let mut args = Vec::with_capacity(self.argv_len());
+        self.append_argv(&mut args);
+        args
+    }
+
+    /// Append the exact operation shape into an already reserved invocation.
+    pub(super) fn append_argv(&self, args: &mut Vec<String>) {
+        let initial_len = args.len();
         match self {
             Self::Version => {
                 args.push("--version".to_owned());
-                return args;
+                debug_assert_eq!(args.len() - initial_len, self.argv_len());
+                return;
             }
             Self::Create {
                 url,
@@ -245,12 +253,11 @@ impl ScraperOperation {
         // Machine-readable output is mandatory: Rust parses this, a human does
         // not read it.
         args.push("--json".to_owned());
-        debug_assert_eq!(args.len(), self.argv_len());
-        args
+        debug_assert_eq!(args.len() - initial_len, self.argv_len());
     }
 
     /// Exact number of entries in this operation's closed argv shape.
-    const fn argv_len(&self) -> usize {
+    pub(super) const fn argv_len(&self) -> usize {
         match self {
             Self::Version => 1,
             Self::Run { sync: false, .. } => 7,

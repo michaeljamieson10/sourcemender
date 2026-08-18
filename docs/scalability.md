@@ -193,8 +193,9 @@ necessary. Closed location aliases are compared in place instead of allocating
 a normalized copy proportional to rejected input.
 
 The closed Bright Data operation enum also knows each exact argv width. Command
-construction reserves that bounded shape once, while the existing exact-argv
-tests keep every entry and its order part of the reviewed protocol.
+construction reserves that bounded shape once and appends it directly after
+any executable prefix, while the existing exact-argv tests keep every entry
+and its order part of the reviewed protocol.
 
 Content identities feed ordered protocol parts directly into SHA-256 instead of
 joining complete title/URL, prompt, repair-field, or proposal-status payloads

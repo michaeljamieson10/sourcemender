@@ -82,8 +82,9 @@ impl ResolvedBinary {
     /// Full argv for an operation, prefix included.
     #[must_use]
     pub fn full_argv(&self, operation: &ScraperOperation) -> Vec<String> {
-        let mut argv = self.prefix_args.clone();
-        argv.extend(operation.argv());
+        let mut argv = Vec::with_capacity(self.prefix_args.len() + operation.argv_len());
+        argv.extend(self.prefix_args.iter().cloned());
+        operation.append_argv(&mut argv);
         argv
     }
 }
