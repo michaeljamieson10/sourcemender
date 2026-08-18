@@ -184,6 +184,24 @@ mod tests {
         assert!(BoundedPrompt::heal_prompt(&"x".repeat(MAX_HEAL_PROMPT_CHARS)).is_ok());
         assert!(BoundedPrompt::heal_prompt(&"x".repeat(MAX_HEAL_PROMPT_CHARS + 1)).is_err());
         assert!(BoundedPrompt::heal_prompt("   ").is_err());
+
+        let overlong_words = "word ".repeat(200);
+        assert_eq!(
+            BoundedPrompt::description(&overlong_words).unwrap_err(),
+            AdapterError::TooLong {
+                field: "scraper description",
+                max: MAX_DESCRIPTION_CHARS,
+                actual: 999,
+            }
+        );
+        let mut overlong_control = "x".repeat(MAX_DESCRIPTION_CHARS + 1);
+        overlong_control.push('\u{1b}');
+        assert_eq!(
+            BoundedPrompt::description(&overlong_control).unwrap_err(),
+            AdapterError::ControlCharacters {
+                field: "scraper description"
+            }
+        );
     }
 
     #[test]

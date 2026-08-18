@@ -5,7 +5,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use super::{MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS};
-use crate::text::collapse_whitespace;
+use crate::text::{collapse_whitespace, collapsed_char_count};
 
 /// Why an operation could not be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -68,8 +68,7 @@ impl CollectorId {
             value: trimmed.to_owned(),
         };
         let rest = trimmed.strip_prefix("c_").ok_or_else(invalid)?;
-        if !(4..=64).contains(&rest.chars().count())
-            || !rest.chars().all(|c| c.is_ascii_alphanumeric())
+        if !(4..=64).contains(&rest.len()) || !rest.bytes().all(|byte| byte.is_ascii_alphanumeric())
         {
             return Err(invalid());
         }
@@ -127,27 +126,32 @@ impl BoundedPrompt {
     /// Returns [`AdapterError`] when the normalized value is blank, too long,
     /// contains control characters, or begins with an option-shaped dash.
     pub fn new(value: &str, field: &'static str, max: usize) -> Result<Self, AdapterError> {
-        let normalized = collapse_whitespace(value);
-        if normalized.is_empty() {
+        let Some(first_word) = value.split_whitespace().next() else {
             return Err(AdapterError::Blank { field });
-        }
+        };
         // Whitespace normalization already removed newlines and tabs; anything
         // still in the control range is hostile.
-        if normalized.chars().any(char::is_control) {
+        if value
+            .split_whitespace()
+            .flat_map(str::chars)
+            .any(char::is_control)
+        {
             return Err(AdapterError::ControlCharacters { field });
         }
         // Same rule as `ScraperName`: a leading dash makes the value
         // indistinguishable from an option once it reaches argv. Bright Data
         // takes these as bare positionals, so the guard belongs here rather than
         // relying on the remote parser.
-        if normalized.starts_with('-') {
-            return Err(AdapterError::InvalidScraperName { value: normalized });
+        if first_word.starts_with('-') {
+            return Err(AdapterError::InvalidScraperName {
+                value: collapse_whitespace(value),
+            });
         }
-        let actual = normalized.chars().count();
+        let actual = collapsed_char_count(value);
         if actual > max {
             return Err(AdapterError::TooLong { field, max, actual });
         }
-        Ok(Self(normalized))
+        Ok(Self(collapse_whitespace(value)))
     }
 
     /// Admit a collector description at Bright Data's 500-character limit.
@@ -209,14 +213,14 @@ impl ScraperName {
         // A leading dash would make the name indistinguishable from a flag once
         // it reaches argv, so names must start with an alphanumeric character.
         let starts_safely = trimmed
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_alphanumeric());
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric);
         if !starts_safely
-            || trimmed.chars().count() > 64
+            || trimmed.len() > 64
             || !trimmed
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
         {
             return Err(AdapterError::InvalidScraperName {
                 value: trimmed.to_owned(),

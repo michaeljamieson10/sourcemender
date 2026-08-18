@@ -115,14 +115,14 @@ impl RunId {
     pub fn parse(value: &str) -> Result<Self, RunError> {
         let trimmed = value.trim();
         let valid_start = trimmed
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+            .as_bytes()
+            .first()
+            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
         if !valid_start
-            || !(8..=64).contains(&trimmed.chars().count())
+            || !(8..=64).contains(&trimmed.len())
             || !trimmed
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
         {
             return Err(RunError::InvalidRunId {
                 value: trimmed.to_owned(),

@@ -52,7 +52,7 @@ impl SourceUrl {
         let trimmed = value.trim();
         let mut character_count = 0_usize;
         let mut contains_forbidden_character = false;
-        for character in trimmed.chars() {
+        for character in trimmed.chars().take(MAX_URL_CHARS + 1) {
             character_count += 1;
             contains_forbidden_character |= character.is_control()
                 || character.is_whitespace()

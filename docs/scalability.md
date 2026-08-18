@@ -66,6 +66,12 @@ directly into that bounded destination. Rejected model prose is counted in a
 non-allocating pass so its exact diagnostic stays intact. A multi-megabyte
 remote string therefore cannot force a same-sized normalized intermediate
 merely to retain a few hundred characters.
+
+Bright Data prompts are likewise measured and safety-checked before their one
+accepted bounded allocation. ASCII-only run ids, scraper names, collector ids,
+and public URLs use their byte or character ceilings as scan limits rather than
+walking an arbitrarily long rejected value more than necessary.
+
 Content identities feed ordered protocol parts directly into SHA-256 instead of
 joining complete title/URL, prompt, or repair-field payloads first.
 
