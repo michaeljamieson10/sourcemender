@@ -38,6 +38,11 @@ Bright Data is the adaptive effect layer, not a decorative API call:
 6. After explicit approval, Bright Data applies the repair and runs the same
    `c_*` Collector ID again; the downstream contract does not change.
 
+Discovery is an optional human-selection aid and never reconfigures a collector
+on its own. The checked-in controlled repair proof begins from an
+operator-selected official page, so it does not claim discovery chose that
+proof source.
+
 SourceMender supplies the trust boundary Bright Data deliberately cannot
 supply for itself: the remote system proposes and executes extraction changes;
 local deterministic Rust decides whether the resulting evidence is acceptable.
