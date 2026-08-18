@@ -705,6 +705,39 @@ mod tests {
         assert!(!report.passed());
     }
 
+    #[test]
+    fn heal_response_metadata_preserves_the_live_adapters_projection() {
+        let cases = [
+            (b"{}".to_vec(), "unknown", None),
+            (b"[]".to_vec(), "unknown", None),
+            (br#"{"status":17,"next_step":[]}"#.to_vec(), "unknown", None),
+            (
+                br#"{"status":"old","status":"done","next_step":"old","next_step":"review"}"#
+                    .to_vec(),
+                "done",
+                Some("review"),
+            ),
+        ];
+
+        for (response, status, next_step) in cases {
+            let mut fixture = fixture();
+            let mut proposal: HealProposal =
+                serde_json::from_slice(&fixture.heal_proposal).unwrap();
+            proposal.response_fingerprint = Fingerprint::sha256(&response);
+            proposal.status = status.to_owned();
+            proposal.next_step = next_step.map(str::to_owned);
+            fixture.heal_response = response;
+            fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
+
+            let report = verify_run(&evidence(&fixture), &contract(), now());
+            assert_eq!(
+                status_of(&report, CheckId::HealResponseFingerprint),
+                CheckStatus::Passed,
+                "status={status:?}, next_step={next_step:?}"
+            );
+        }
+    }
+
     /// Deleting evidence is the easiest tamper there is, so an artifact the
     /// receipt vouches for must fail when it is gone — never quietly downgrade
     /// to "not applicable".
