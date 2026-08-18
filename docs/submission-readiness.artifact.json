@@ -1,0 +1,253 @@
+{
+  "surface": "report",
+  "manifest": {
+    "version": 1,
+    "surface": "report",
+    "title": "SourceMender Submission Readiness",
+    "description": "An evidence-backed readiness check for the Into the Scrape-Verse submission.",
+    "generatedAt": "2026-08-18T02:07:24Z",
+    "charts": [
+      {
+        "id": "readiness_chart",
+        "title": "Submission requirements by status",
+        "subtitle": "Eleven mandatory technical and administrative gates reviewed on August 18, 2026.",
+        "type": "bar",
+        "dataset": "readiness_counts",
+        "sourceId": "submission_readiness_audit",
+        "valueFormat": "number",
+        "encodings": {
+          "x": {
+            "field": "status",
+            "type": "nominal",
+            "label": "Status"
+          },
+          "y": {
+            "field": "count",
+            "type": "quantitative",
+            "label": "Requirements"
+          },
+          "tooltip": [
+            {
+              "field": "share",
+              "type": "quantitative",
+              "label": "Share of reviewed gates",
+              "format": "percent"
+            }
+          ]
+        }
+      }
+    ],
+    "tables": [
+      {
+        "id": "requirement_matrix",
+        "title": "Official requirement matrix",
+        "subtitle": "Mandatory technical and administrative gates reviewed on August 18, 2026.",
+        "dataset": "requirements",
+        "sourceId": "submission_readiness_audit",
+        "defaultSort": {
+          "field": "requirement",
+          "direction": "asc"
+        },
+        "columns": [
+          {
+            "field": "requirement",
+            "label": "Requirement",
+            "type": "text"
+          },
+          {
+            "field": "status",
+            "label": "Status",
+            "type": "text"
+          },
+          {
+            "field": "evidence",
+            "label": "Evidence or remaining gate",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "id": "submission_readiness_audit",
+        "label": "SourceMender submission-readiness audit",
+        "path": "docs/submission-readiness.source-notes.md"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "title",
+        "type": "markdown",
+        "body": "# SourceMender Submission Readiness"
+      },
+      {
+        "id": "executive_summary",
+        "type": "markdown",
+        "sourceId": "submission_readiness_audit",
+        "body": "## Executive Summary\n\n- **The technical package is ready.** SourceMender has a clear README, custom Bright Data Scraper Studio proof, example structured output, a verified 4K demo, reproducible evidence, and the required AI-assistance disclosure.\n- **Two formal gates remain.** The repository is intentionally private, while the rules require a public repository at submission; the official submission form is not yet live.\n- **One owner check remains.** Registration cannot be proven from the repository. The owner should confirm registration, and every member must register individually if this is a team entry.\n- **The honest verdict is ready to submit, not already submitted.** Keep the repository private now, then make it public only with explicit owner approval when the form opens and file the entry by August 23."
+      },
+      {
+        "id": "readiness_visual_intro",
+        "type": "markdown",
+        "sourceId": "submission_readiness_audit",
+        "body": "## Eight of eleven gates are already closed\n\nEight reviewed requirements are complete. The three remaining gates are not missing engineering work: one is the deliberate private-repository instruction, one needs owner confirmation, and one depends on the organizers publishing the submission form. The chart shows the count in each state; the table that follows identifies every requirement and its evidence."
+      },
+      {
+        "id": "readiness_visual",
+        "type": "chart",
+        "chartId": "readiness_chart"
+      },
+      {
+        "id": "technical_finding",
+        "type": "markdown",
+        "sourceId": "submission_readiness_audit",
+        "body": "## The technical eligibility case is complete\n\n**The project uses Scraper Studio as the collection and repair engine, not as a decorative integration.** A custom collector is created from the versioned contract, run against public web data, validated from exact returned bytes, repaired through a bounded approval flow, re-run under the same Collector ID, and verified from preserved evidence.\n\nThe live proof recovered four missing required fields, moving one controlled record from 5 of 9 to 9 of 9 fields, and the repaired chain passed 14 of 14 deterministic checks. The implication is straightforward: judges can inspect both the product story and the evidence that supports it."
+      },
+      {
+        "id": "requirement_table",
+        "type": "table",
+        "tableId": "requirement_matrix"
+      },
+      {
+        "id": "submission_copy",
+        "type": "markdown",
+        "sourceId": "submission_readiness_audit",
+        "body": "## Ready-to-paste submission framing\n\n**Name:** SourceMender\n\n**One-line description:** SourceMender is a deterministic evidence gate for self-healing Bright Data Scraper Studio collectors.\n\n**What it solves:** Web scrapers can keep running while silently returning incomplete data. SourceMender detects missing contracted fields, turns the failures into a bounded Scraper Studio repair request, requires explicit approval, re-runs the same custom collector, and preserves a verifiable before-and-after chain.\n\n**How Bright Data is used:** Scraper Studio creates and runs the custom collector, performs the approved repair, and returns the structured public-web data. SourceMender supplies the contract, validation, approval boundary, evidence preservation, and deterministic verification around that workflow.\n\n**Verified result:** On one controlled live public-page proof, the collector improved from 5 of 9 to 9 of 9 required fields and passed all 14 verification checks after repair."
+      },
+      {
+        "id": "next_steps",
+        "type": "markdown",
+        "sourceId": "submission_readiness_audit",
+        "body": "## Finish the two external gates\n\n1. Confirm that the owner is registered; if this is a team, confirm that every member registered individually and that no one is on another team.\n2. When the official submission form appears, explicitly authorize changing the GitHub repository from private to public.\n3. Submit the repository, 4K demo, project description, example output, and Scraper Studio explanation before submissions close on August 23.\n4. Open the public repository and video in a signed-out browser before filing, then save the submission receipt."
+      },
+      {
+        "id": "further_questions",
+        "type": "markdown",
+        "body": "## One question only the owner can close\n\nHas the individual registration form already been submitted for the owner and, if applicable, every team member? Nothing in the repository can establish that administrative fact."
+      },
+      {
+        "id": "caveats",
+        "type": "markdown",
+        "sourceId": "submission_readiness_audit",
+        "body": "## Caveats that keep the claim credible\n\nThe checked-in evidence proves one controlled live repair on one official public page; it does not prove universal repair success or production-scale reliability. The visible official pages say submissions close August 23 but do not publish an exact closing time or timezone, so the project should submit early and avoid citing a precise time. The optional LinkedIn Daily Bugle post is a prize opportunity, not a core eligibility requirement."
+      }
+    ]
+  },
+  "snapshot": {
+    "version": 1,
+    "generatedAt": "2026-08-18T02:07:24Z",
+    "status": "ready",
+    "datasets": {
+      "readiness_counts": [
+        {
+          "status": "Ready",
+          "count": 8,
+          "share": 0.7272727273,
+          "total_reviewed": 11
+        },
+        {
+          "status": "Private by instruction",
+          "count": 1,
+          "share": 0.0909090909,
+          "total_reviewed": 11
+        },
+        {
+          "status": "Owner confirmation",
+          "count": 1,
+          "share": 0.0909090909,
+          "total_reviewed": 11
+        },
+        {
+          "status": "Form unavailable",
+          "count": 1,
+          "share": 0.0909090909,
+          "total_reviewed": 11
+        }
+      ],
+      "requirements": [
+        {
+          "order": 1,
+          "requirement": "Main work starts after kickoff",
+          "status": "Ready",
+          "evidence": "Git dates: August 17, 2026."
+        },
+        {
+          "order": 2,
+          "requirement": "Custom Scraper Studio collector",
+          "status": "Ready",
+          "evidence": "Collector creation, repair, run, and verification receipts."
+        },
+        {
+          "order": 3,
+          "requirement": "Public web data only",
+          "status": "Ready",
+          "evidence": "Public WeMakeDevs event page."
+        },
+        {
+          "order": 4,
+          "requirement": "Clear README",
+          "status": "Ready",
+          "evidence": "README covers problem, workflow, setup, evidence, and limits."
+        },
+        {
+          "order": 5,
+          "requirement": "Example structured output",
+          "status": "Ready",
+          "evidence": "Accepted live JSON is linked and excerpted."
+        },
+        {
+          "order": 6,
+          "requirement": "Demo video",
+          "status": "Ready",
+          "evidence": "6:32 YouTube demo with processed 2160p."
+        },
+        {
+          "order": 7,
+          "requirement": "Explain Scraper Studio use",
+          "status": "Ready",
+          "evidence": "README and video show the complete workflow."
+        },
+        {
+          "order": 8,
+          "requirement": "Disclose AI assistance",
+          "status": "Ready",
+          "evidence": "README contains the required disclosure."
+        },
+        {
+          "order": 9,
+          "requirement": "Public source repository",
+          "status": "Pending by instruction",
+          "evidence": "Private until explicit owner approval."
+        },
+        {
+          "order": 10,
+          "requirement": "Participant registration",
+          "status": "Owner confirmation needed",
+          "evidence": "External owner/team-member confirmation required."
+        },
+        {
+          "order": 11,
+          "requirement": "Official submission form",
+          "status": "Not yet available",
+          "evidence": "Organizer has not published the form yet."
+        }
+      ]
+    },
+    "accessIssues": []
+  },
+  "sources": [
+    {
+      "id": "submission_readiness_audit",
+      "path": "docs/submission-readiness.source-notes.md",
+      "label": "SourceMender submission-readiness audit",
+      "description": "Reconciles official competition requirements with the reviewed repository, live evidence, test results, and 4K demo status.",
+      "query": {
+        "engine": "sqlite",
+        "language": "sql",
+        "description": "Counts the eleven reviewed requirement rows by their audited readiness status.",
+        "executed_at": "2026-08-18T02:10:42Z",
+        "sql": "WITH requirement_status(status) AS (VALUES ('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Private by instruction'),('Owner confirmation'),('Form unavailable')) SELECT status, COUNT(*) AS count, CAST(COUNT(*) AS REAL) / (SELECT COUNT(*) FROM requirement_status) AS share, (SELECT COUNT(*) FROM requirement_status) AS total_reviewed FROM requirement_status GROUP BY status ORDER BY count DESC, status;"
+      }
+    }
+  ]
+}

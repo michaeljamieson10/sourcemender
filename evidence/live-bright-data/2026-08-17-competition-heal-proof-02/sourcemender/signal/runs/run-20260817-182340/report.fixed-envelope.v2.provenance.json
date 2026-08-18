@@ -1,0 +1,31 @@
+{
+  "schema_version": "sourcemender.report-variant-provenance.v1",
+  "created_at": "2026-08-18T02:03:16Z",
+  "reason": "Correct the report-only interpretation of Bright Data's per-input hackathons envelope so the visual diff reflects the already-verified repair evidence.",
+  "relationship": {
+    "original_report": "report.html",
+    "original_report_sha256": "abec2e42468c0436bc3f3f06ffe57edd7dcf8061b081b3c3914669b73f69ba25",
+    "candidate_report": "report.fixed-envelope.v2.html",
+    "candidate_report_sha256": "c9f275b626e665d0b3aff0f448791044ee24b3f6a60d3f12ad60bd3db0981d9d",
+    "original_preserved": true
+  },
+  "source_evidence": {
+    "collect_1_sha256": "9b424f9f91a3e8fedba95bece19406be4471f870325e58a6562cfeb83fc5ae93",
+    "collect_2_sha256": "be84370c99c4f30fdf55e734f7ccf5825cea3a95b611e9adb9250d8364639f5c",
+    "receipt_sha256": "abda95e7b77cb9d00d68d7dd876549421f5f3fceb6491e31c07d1a92906e4a9b",
+    "verification_sha256": "e22d3e0abc753bef94ded3658087fdf45d4c67fbb163bb05f6bed0a27ef2f836"
+  },
+  "render": {
+    "renderer": "sourcemender signal report",
+    "source_run": "run-20260817-182340",
+    "records_accepted": 1,
+    "fields_repaired": 4,
+    "checks_verified": "14/14",
+    "source_evidence_modified": false
+  },
+  "preview": {
+    "path": "docs/assets/2026-08-18-live-report-v2-hero.png",
+    "sha256": "548416da374f70e73030a3edf018fda325f81d192e274c66d5204d049b32f721",
+    "viewport": "1440x900"
+  }
+}

@@ -18,6 +18,8 @@ The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
 
+![SourceMender live Bright Data repair report showing four fields repaired and fourteen checks verified](docs/assets/2026-08-18-live-report-v2-hero.png)
+
 ## Verified live evidence
 
 The repository includes a preserved August 17, 2026 Bright Data run against the
@@ -31,6 +33,52 @@ See the [live-evidence guide](evidence/live-bright-data/README.md),
 [reproducible metrics](evidence/live-bright-data/metrics.json), and
 [claim ledger](evidence/live-bright-data/claims.json). The claim ledger marks
 the limits of this evidence, including what the project does not claim.
+
+## How Bright Data Scraper Studio is used
+
+Bright Data Scraper Studio is the collection and repair engine at the center of
+the project:
+
+1. `sourcemender signal source create` turns the versioned field contract into
+   a custom Scraper Studio collector.
+2. `sourcemender signal collect` or `signal run` invokes that Collector ID and
+   receives structured JSON from the public page.
+3. SourceMender validates the exact returned bytes and blocks incomplete data.
+4. `sourcemender signal heal` converts the named validation failures into a
+   bounded repair request for Scraper Studio.
+5. The proposed repair is fingerprinted and held for explicit approval. Once
+   approved, the same Collector ID is run again and the complete evidence chain
+   is replayed by `sourcemender signal verify`.
+
+The live proof used custom collector `c_msxk8bqf29gzigb16j`. Its preserved
+[creation response](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/source-create-response.json),
+[approved repair](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/approval-response.json),
+and [14-check verification](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/verification.json)
+are checked in.
+
+## Example structured output
+
+The approved live re-collection produced the complete
+[accepted document](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json).
+The same run also produced a self-contained
+[HTML evidence report](evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/report.fixed-envelope.v2.html).
+One exact excerpt is:
+
+```json
+{
+  "title": "Into the Scrape-Verse",
+  "organizer": "WeMakeDevs with Bright Data",
+  "prize_type": "mixed",
+  "hardware_prize": "NVIDIA DGX Spark, Apple iPad, Keychron Keyboard",
+  "source_evidence": [
+    {
+      "field": "title",
+      "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+      "source_excerpt": "Into the Scrape-Verse"
+    }
+  ]
+}
+```
 
 ## Quick start
 
@@ -59,11 +107,50 @@ target/release/sourcemender signal run \
 
 target/release/sourcemender signal verify \
   --project-dir /tmp/sourcemender-demo
+
+target/release/sourcemender signal report \
+  --project-dir /tmp/sourcemender-demo \
+  --out /tmp/sourcemender-demo/report.html
 ```
 
 Fixture runs are permanently labelled as fixture evidence. Live runs resolve
 the official Bright Data CLI, clear the ambient environment, forward only an
 allowlist, bound runtime and output, and redact credentials before persistence.
+
+For a live custom collector, authenticate Bright Data and initialize a project
+without `--fixtures` or an existing Collector ID:
+
+```bash
+npx -p @brightdata/cli bdata login
+
+target/release/sourcemender signal doctor --json
+
+target/release/sourcemender signal init \
+  --project-dir /tmp/sourcemender-live \
+  --url https://www.wemakedevs.org/hackathons/scrape-verse
+
+target/release/sourcemender signal source create \
+  --project-dir /tmp/sourcemender-live \
+  --name sourcemender-live
+
+target/release/sourcemender signal run \
+  --project-dir /tmp/sourcemender-live
+```
+
+If the run stops at the approval boundary, review the proposed Scraper Studio
+repair before applying it, then prove the repaired result from stored bytes:
+
+```bash
+target/release/sourcemender signal approve \
+  --project-dir /tmp/sourcemender-live
+
+target/release/sourcemender signal verify \
+  --project-dir /tmp/sourcemender-live
+
+target/release/sourcemender signal report \
+  --project-dir /tmp/sourcemender-live \
+  --out /tmp/sourcemender-live/report.html
+```
 
 ## Architecture
 
@@ -74,6 +161,14 @@ allowlist, bound runtime and output, and redact credentials before persistence.
 
 The deterministic core performs no network access, subprocess execution, or
 ambient clock reads. See [docs/architecture.md](docs/architecture.md).
+
+## Development checks
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
 
 ## AI assistance
 

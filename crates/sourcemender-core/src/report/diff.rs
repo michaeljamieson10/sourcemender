@@ -240,27 +240,44 @@ fn cell(value: Option<&Value>) -> Option<String> {
 
 fn records(raw: &[u8]) -> Option<Vec<Map<String, Value>>> {
     let value: Value = serde_json::from_slice(raw).ok()?;
+    let mut output = Vec::new();
+    collect_records(value, &mut output);
+    (!output.is_empty()).then_some(output)
+}
+
+/// Unwrap the same explicit Scraper Studio envelopes accepted by validation.
+///
+/// Live per-input responses have the shape `[{ "hackathons": [...],
+/// "input": {...} }]`. Recursing only through known envelope keys prevents a
+/// record's `source_evidence` array from being mistaken for another record set.
+fn collect_records(value: Value, output: &mut Vec<Map<String, Value>>) {
     match value {
-        Value::Array(items) => Some(
-            items
-                .into_iter()
-                .filter_map(|item| item.as_object().cloned())
-                .collect(),
-        ),
+        Value::Array(items) => {
+            for item in items {
+                collect_records(item, output);
+            }
+        }
         Value::Object(object) => {
-            for key in ["records", "data", "results", "items", "rows"] {
+            for key in [
+                "data",
+                "results",
+                "records",
+                "items",
+                "rows",
+                "events",
+                "hackathons",
+                "opportunities",
+            ] {
                 if let Some(Value::Array(items)) = object.get(key) {
-                    return Some(
-                        items
-                            .iter()
-                            .filter_map(|item| item.as_object().cloned())
-                            .collect(),
-                    );
+                    for item in items.clone() {
+                        collect_records(item, output);
+                    }
+                    return;
                 }
             }
-            Some(vec![object])
+            output.push(object);
         }
-        _ => None,
+        _ => {}
     }
 }
 
@@ -344,6 +361,46 @@ mod tests {
         let diff = build_record_diff(&before(), &after(), &contract()).unwrap();
         assert_eq!(diff.title, "Into the Scrape-Verse");
         assert_eq!(diff.after_record_count, 2);
+    }
+
+    #[test]
+    fn live_per_input_envelopes_show_the_real_repair() {
+        let wrap = |record: Value| {
+            serde_json::to_vec(&json!([{
+                "hackathons": [record],
+                "input": {"url": "https://www.wemakedevs.org/hackathons/scrape-verse"}
+            }]))
+            .unwrap()
+        };
+        let before = wrap(json!({
+            "title": "Into the Scrape-Verse",
+            "organizer": "WeMakeDevs",
+            "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "extracted_at": "2026-08-17T11:59:00Z"
+        }));
+        let after = wrap(json!({
+            "title": "Into the Scrape-Verse",
+            "organizer": "WeMakeDevs",
+            "event_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "source_url": "https://www.wemakedevs.org/hackathons/scrape-verse",
+            "extracted_at": "2026-08-17T12:14:00Z",
+            "submission_deadline": "2026-08-23T23:59:59Z",
+            "prize_type": "hardware",
+            "hardware_prize": "NVIDIA DGX Spark",
+            "source_evidence": [{
+                "field": "hardware_prize",
+                "source_url": "https://example.com/rules",
+                "source_excerpt": "DGX"
+            }]
+        }));
+
+        let diff = build_record_diff(&before, &after, &contract()).unwrap();
+        assert_eq!(diff.title, "Into the Scrape-Verse");
+        assert_eq!(diff.repaired_count, 4);
+        assert_eq!(row(&diff, "hardware_prize").state, DiffState::Repaired);
+        assert_eq!(row(&diff, "source_evidence").state, DiffState::Repaired);
+        assert!(diff.nothing_lost());
     }
 
     #[test]
