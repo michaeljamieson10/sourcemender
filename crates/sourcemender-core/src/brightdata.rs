@@ -380,6 +380,15 @@ mod tests {
         assert!(redacted.contains(&news_url));
         assert!(!redacted.contains(&credential));
         assert!(redacted.contains(REDACTION_PLACEHOLDER));
+
+        let query_secret = format!(
+            "https://example.com/news?token={}{}",
+            "sk-live",
+            "B".repeat(20)
+        );
+        let redacted_query = redactor.redact(&query_secret);
+        assert!(!redacted_query.contains("sk-live"));
+        assert!(redacted_query.contains(REDACTION_PLACEHOLDER));
     }
 
     #[test]

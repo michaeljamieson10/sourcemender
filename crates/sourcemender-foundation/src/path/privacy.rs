@@ -2,11 +2,11 @@
 
 /// True when a secret-shaped prefix match at byte `start` sits inside a URL.
 ///
-/// The enclosing whitespace/quote-bounded token must contain `://` before the
-/// match. News-citation slugs like `https://…/news/sk-group-and-nvidia-…`
-/// are dictionary words, not credentials; every privacy scanner that hunts
-/// prefixed keys (`sk-`, `ghp_`, …) applies this same exemption so a legitimate
-/// source URL never rejects an artifact while bare keys are still caught.
+/// The match must be in the URL path, after the authority and before any query
+/// or fragment. News-citation slugs like
+/// `https://…/news/sk-group-and-nvidia-…` are dictionary words, not
+/// credentials. Query values, fragments, userinfo, and bare keys receive no
+/// exemption.
 #[must_use]
 pub fn secret_prefix_is_inside_url(value: &str, start: usize) -> bool {
     let token_start = value[..start]
@@ -17,7 +17,15 @@ pub fn secret_prefix_is_inside_url(value: &str, start: usize) -> bool {
                 || matches!(character, '"' | '\'' | '`' | '(' | '[' | '<' | ',' | ';')
         })
         .map_or(0, |(index, character)| index + character.len_utf8());
-    value[token_start..start].contains("://")
+    let before_match = &value[token_start..start];
+    let Some((_, after_scheme)) = before_match.split_once("://") else {
+        return false;
+    };
+    let Some(path_start) = after_scheme.find('/') else {
+        return false;
+    };
+    let path_before_match = &after_scheme[path_start..];
+    !path_before_match.contains(['?', '#'])
 }
 
 /// Blank every complete, valid canonical asset route so the classifier never

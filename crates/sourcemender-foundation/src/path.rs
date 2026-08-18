@@ -181,6 +181,28 @@ mod tests {
     }
 
     #[test]
+    fn only_url_path_slugs_receive_the_secret_prefix_exemption() {
+        fn classified_as_url(value: &str) -> bool {
+            let start = value.find("sk-").expect("test input contains the prefix");
+            secret_prefix_is_inside_url(value, start)
+        }
+
+        assert!(classified_as_url(
+            "https://example.com/news/sk-group-and-nvidia-partnership"
+        ));
+        assert!(!classified_as_url(
+            "https://example.com/news?token=sk-liveAAAAAAAAAAAAAAAA"
+        ));
+        assert!(!classified_as_url(
+            "https://example.com/news#sk-liveAAAAAAAAAAAAAAAA"
+        ));
+        assert!(!classified_as_url(
+            "https://sk-liveAAAAAAAAAAAAAAAA@example.com/news"
+        ));
+        assert!(!classified_as_url("token sk-liveAAAAAAAAAAAAAAAA"));
+    }
+
+    #[test]
     fn accepts_canonical_project_path() {
         let path = ProjectRelativePath::new("sourcemender/build/report.json").unwrap();
         assert_eq!(path.as_str(), "sourcemender/build/report.json");

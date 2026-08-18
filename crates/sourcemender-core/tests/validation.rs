@@ -239,6 +239,21 @@ fn a_credential_shaped_slug_inside_a_url_is_not_a_credential() {
 }
 
 #[test]
+fn a_credential_shaped_url_query_is_still_refused() {
+    let mut record = complete_record();
+    record["source_url"] = json!(format!(
+        "https://example.com/news?token={}{}",
+        "sk-live",
+        "A".repeat(20)
+    ));
+    assert_rejected_with(
+        &payload(&[record]),
+        &strict(),
+        IssueCode::ResearchSecretLeak,
+    );
+}
+
+#[test]
 fn a_private_absolute_path_in_the_payload_is_refused() {
     let mut record = complete_record();
     record["eligibility_summary"] = json!("See /home/operator/secrets/rules.txt");
