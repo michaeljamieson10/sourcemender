@@ -308,6 +308,45 @@ mod tests {
     }
 
     #[test]
+    fn scalar_rows_are_rejected_without_hiding_valid_candidates() {
+        let report = parse(&json!([
+            7,
+            {"url": "https://example.com/x", "title": "Good"}
+        ]))
+        .unwrap();
+
+        assert_eq!(report.sources.len(), 1);
+        assert_eq!(report.rejected, 1);
+    }
+
+    #[test]
+    fn blank_titles_receive_a_stable_origin_aware_fallback() {
+        let report = parse(&json!([
+            {"url": "https://example.com/events/one", "title": "  "}
+        ]))
+        .unwrap();
+
+        assert_eq!(report.sources[0].title, "(untitled page)");
+        assert_eq!(report.sources[0].origin(), "example.com/events");
+    }
+
+    #[test]
+    fn admitted_sources_stop_at_the_human_review_ceiling() {
+        let rows = (0..MAX_DISCOVERED_SOURCES + 5)
+            .map(|index| {
+                json!({
+                    "url": format!("https://site{index}.example/events"),
+                    "title": format!("Candidate {index}")
+                })
+            })
+            .collect::<Vec<_>>();
+        let report = parse(&Value::Array(rows)).unwrap();
+
+        assert_eq!(report.sources.len(), MAX_DISCOVERED_SOURCES);
+        assert_eq!(report.rejected, 0);
+    }
+
+    #[test]
     fn ten_pages_of_one_site_count_as_one_source() {
         let report = parse(&json!([
             {"url": "https://example.com/events/one", "title": "One"},
@@ -382,6 +421,10 @@ mod tests {
         );
         assert_eq!(
             parse(&json!("a string")).unwrap_err(),
+            DiscoveryError::UnexpectedShape
+        );
+        assert_eq!(
+            parse(&json!({"unknown": []})).unwrap_err(),
             DiscoveryError::UnexpectedShape
         );
         assert!(matches!(
