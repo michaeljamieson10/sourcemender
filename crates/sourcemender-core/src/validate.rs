@@ -79,7 +79,10 @@ fn validate_records(
     // Carry each record's index in the *payload* alongside its normalized form.
     // Reporting a position in the surviving subset would name a different record
     // than the one the collector actually sent whenever an earlier record failed.
-    let mut normalized: Vec<(usize, ResearchOpportunity)> = Vec::new();
+    let normalized_capacity = records
+        .as_ref()
+        .map_or(0, |records| records.len().min(contract.max_records));
+    let mut normalized = Vec::with_capacity(normalized_capacity);
     if let Some(records) = records {
         check_record_count(record_count, contract, &mut issues);
         // Beyond the contract's ceiling the run is already rejected, so further

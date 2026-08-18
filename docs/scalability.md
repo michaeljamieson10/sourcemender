@@ -125,7 +125,8 @@ temporary serialized view only to preserve the established byte count and
 fingerprint; the complete original envelope is privacy-scanned before the move,
 and no second JSON tree is parsed.
 Typed survivors retain their original payload indices while duplicate checks
-run. They are projected into a downstream document only after the complete
+run, and their storage reserves only the number of records this contract will
+examine. They are projected into a downstream document only after the complete
 verdict passes, so a rejected collection does not allocate a second record
 vector that can never be returned.
 Canonical document fingerprints stream serializer bytes directly into SHA-256.
