@@ -23,6 +23,31 @@
 //! transport. Keeping the decision logic here means the whole gate — including
 //! the exact arguments that would be handed to Bright Data — is testable
 //! without spawning a process or spending a credit.
+//!
+//! # Minimal deterministic validation
+//!
+//! The core accepts explicit bytes, a versioned contract, and an explicit UTC
+//! instant. It performs no network, model, filesystem, or ambient-clock work:
+//!
+//! ```
+//! use sourcemender_core::{
+//!     validate_payload, ExtractionContract, UtcTimestamp, ValidationStatus,
+//! };
+//!
+//! let payload = br#"[{
+//!   "title": "Example Hackathon",
+//!   "organizer": "Example Org",
+//!   "event_url": "https://example.com/event",
+//!   "source_url": "https://example.com/rules",
+//!   "extracted_at": "2026-08-17T11:59:00Z"
+//! }]"#;
+//! let now = UtcTimestamp::parse("2026-08-17T12:00:00Z")?;
+//! let outcome = validate_payload(payload, &ExtractionContract::baseline(), now);
+//!
+//! assert_eq!(outcome.report.status, ValidationStatus::Passed);
+//! assert_eq!(outcome.document.expect("passing validation admits a document").records.len(), 1);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 //! The modules follow the shape of one run, in order: describe what is
 //! acceptable (`contract`), find sources (`discover`), talk to Bright Data
