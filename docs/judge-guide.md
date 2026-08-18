@@ -196,7 +196,8 @@ make submission-check
 
 For a faster offline edit loop, `make check` runs formatting, Clippy, all debug
 tests, and warning-free API documentation. `submission-check` adds release-mode,
-Rust 1.88, dependency-policy, and current-advisory verification.
+warning-free Rust 1.88 tests and doctests, dependency-policy, and
+current-advisory verification.
 
 The codebase rejects unsafe Rust, undocumented public APIs, undocumented public
 failure contracts, unreachable exports, panic-style escape hatches in the
