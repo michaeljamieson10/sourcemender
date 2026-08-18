@@ -121,11 +121,11 @@ impl SourceUrl {
     /// not enough to leak a query string.
     #[must_use]
     pub fn display_origin(&self) -> String {
-        let (authority, first_segment) = self.display_origin_parts();
-        let segment_bytes = first_segment.map_or(0, |segment| segment.len() + 1);
-        let mut origin = String::with_capacity(authority.len() + segment_bytes);
-        origin.push_str(authority);
-        if let Some(segment) = first_segment {
+        let parts = self.display_origin_parts();
+        let segment_bytes = parts.first_segment.map_or(0, |segment| segment.len() + 1);
+        let mut origin = String::with_capacity(parts.authority.len() + segment_bytes);
+        origin.push_str(parts.authority);
+        if let Some(segment) = parts.first_segment {
             origin.push('/');
             origin.push_str(segment);
         }
@@ -134,9 +134,9 @@ impl SourceUrl {
 
     /// Append the privacy-safe origin without allocating a stand-alone label.
     pub(crate) fn write_display_origin(&self, output: &mut impl fmt::Write) -> fmt::Result {
-        let (authority, first_segment) = self.display_origin_parts();
-        fmt::Write::write_str(output, authority)?;
-        if let Some(segment) = first_segment {
+        let parts = self.display_origin_parts();
+        fmt::Write::write_str(output, parts.authority)?;
+        if let Some(segment) = parts.first_segment {
             fmt::Write::write_char(output, '/')?;
             fmt::Write::write_str(output, segment)?;
         }
@@ -154,13 +154,20 @@ impl SourceUrl {
     }
 
     /// Borrow the two slices that make up the privacy-safe projection.
-    fn display_origin_parts(&self) -> (&str, Option<&str>) {
+    fn display_origin_parts(&self) -> DisplayOriginParts<'_> {
         display_origin_parts(self.as_str())
     }
 }
 
+/// Borrowed components of the privacy-safe source label.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DisplayOriginParts<'a> {
+    authority: &'a str,
+    first_segment: Option<&'a str>,
+}
+
 /// Borrow the URL slices that form its privacy-safe display projection.
-fn display_origin_parts(value: &str) -> (&str, Option<&str>) {
+fn display_origin_parts(value: &str) -> DisplayOriginParts<'_> {
     let rest = value.split_once("://").map_or("", |(_, rest)| rest);
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let path = rest
@@ -170,18 +177,21 @@ fn display_origin_parts(value: &str) -> (&str, Option<&str>) {
         .next()
         .unwrap_or_default();
     let first_segment = path.split('/').find(|segment| !segment.is_empty());
-    (authority, first_segment)
+    DisplayOriginParts {
+        authority,
+        first_segment,
+    }
 }
 
 /// Compare a stored origin with the URL projection without building that label.
 fn display_origin_matches(value: &str, expected: &str) -> bool {
-    let (authority, first_segment) = display_origin_parts(value);
-    match first_segment {
+    let parts = display_origin_parts(value);
+    match parts.first_segment {
         Some(segment) => expected
-            .strip_prefix(authority)
+            .strip_prefix(parts.authority)
             .and_then(|suffix| suffix.strip_prefix('/'))
             .is_some_and(|suffix| suffix == segment),
-        None => expected == authority,
+        None => expected == parts.authority,
     }
 }
 
