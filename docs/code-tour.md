@@ -151,7 +151,10 @@ request is built.
 
 ### 4. A receipt is a claim until replay succeeds
 
-`verify_run()` is intentionally readable in evidence order:
+[`receipt/claim.rs`](../crates/sourcemender-core/src/receipt/claim.rs) owns the
+conservative pre-replay predicate: it may describe a coherent live recovery,
+but it cannot make that recovery verified. `verify_run()` is the authority and
+is intentionally readable in evidence order:
 
 ```text
 receipt
