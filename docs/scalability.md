@@ -73,7 +73,9 @@ For `n` records and `f` known fields, validation is approximately `O(n × f)`;
 duplicate detection adds expected `O(n)` hash-index work. Both dimensions are
 bounded: the shipped contracts allow at most 500 records, and the schema currently defines 18 fields.
 The validator stops examining records at the contract ceiling once an excess
-has already made the run fail.
+has already made the run fail. Per-field and cross-field rules share one copied
+view of the record, index, and contract rather than reconstructing or cloning
+that context; only the bounded diagnostic collection is passed mutably.
 
 Validation, repair-request construction, journal transitions, receipt encoding,
 and verification are pure local work. They need no model, network, credential,
