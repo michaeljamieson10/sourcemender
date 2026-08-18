@@ -163,6 +163,11 @@ impl SourceUrl {
         display_origin_matches(self.as_str(), expected)
     }
 
+    /// Compare two privacy-safe origin projections without allocating either.
+    pub(crate) fn shares_display_origin(&self, other: &Self) -> bool {
+        self.display_origin_parts() == other.display_origin_parts()
+    }
+
     /// Borrow the two slices that make up the privacy-safe projection.
     fn display_origin_parts(&self) -> (&str, Option<&str>) {
         display_origin_parts(self.as_str())

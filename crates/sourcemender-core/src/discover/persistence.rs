@@ -1,6 +1,5 @@
 //! Structural admission for discovery reports read back from disk.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::Deserialize;
@@ -67,8 +66,11 @@ impl<'de> Deserialize<'de> for DiscoveryReport {
 }
 
 fn has_unique_origins(sources: &[DiscoveredSource]) -> bool {
-    let mut origins = BTreeSet::new();
-    sources.iter().all(|source| origins.insert(source.origin()))
+    sources.iter().enumerate().all(|(index, source)| {
+        sources[..index]
+            .iter()
+            .all(|prior| !prior.url.shares_display_origin(&source.url))
+    })
 }
 
 fn is_canonically_ranked(sources: &[DiscoveredSource]) -> bool {

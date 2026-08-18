@@ -482,6 +482,12 @@ mod tests {
         assert_eq!(output, "source: example.com/hackathons");
         assert!(url.display_origin_matches("example.com/hackathons"));
         assert!(!url.display_origin_matches("example.com/final"));
+        assert!(url.shares_display_origin(
+            &SourceUrl::parse("https://example.com/hackathons/another").unwrap()
+        ));
+        assert!(!url.shares_display_origin(
+            &SourceUrl::parse("https://example.com/events/another").unwrap()
+        ));
         assert_eq!(
             output.strip_prefix("source: ").unwrap(),
             url.display_origin()

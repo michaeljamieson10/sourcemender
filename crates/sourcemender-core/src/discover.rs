@@ -11,8 +11,6 @@
 //! structured. Discovery informs a human choice; it never silently
 //! reconfigures a collector.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
@@ -130,7 +128,6 @@ pub fn parse_discovery(
     let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
 
     let mut sources = Vec::with_capacity(rows.len().min(MAX_DISCOVERED_SOURCES));
-    let mut seen_origins = BTreeSet::new();
     let mut rejected = 0_usize;
     for row in rows {
         let Some(object) = row.as_object() else {
@@ -145,7 +142,10 @@ pub fn parse_discovery(
             continue;
         };
         // One entry per origin: ten pages of the same site is one source.
-        if !seen_origins.insert(url.display_origin()) {
+        if sources
+            .iter()
+            .any(|source: &DiscoveredSource| source.url.shares_display_origin(&url))
+        {
             rejected += 1;
             continue;
         }
