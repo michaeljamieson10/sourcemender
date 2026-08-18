@@ -44,7 +44,9 @@ not need the network, credentials, Bright Data credits, or a running model.
 
 1. **Bright Data access is an allowlist.** `ScraperOperation` is a closed enum.
    It constructs argv entries directly; no shell command string or arbitrary
-   subcommand escape hatch exists.
+   subcommand escape hatch exists. Validated inputs, operation semantics,
+   executable resolution, redaction, and process supervision live in separate
+   modules, so widening one policy cannot silently widen the others.
 2. **Validation fails by name.** The validator owns 26 stable failure codes and
    bounds payload size, record count, field size, URLs, evidence count, and the
    number of issues it will retain.
