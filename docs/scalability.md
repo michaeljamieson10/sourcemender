@@ -214,6 +214,9 @@ Privacy scanning borrows both the bounded raw payload and its already parsed
 JSON tree, catching encoded strings without allocating a second decoded tree or
 lowercase copies. Malformed JSON still receives the raw scan before refusal. It
 allocates a scrubbed view only when a project-artifact route actually appears.
+Once both reportable findings—a credential shape and a private path—have been
+established, decoded-tree traversal stops because later nodes cannot change
+either boundary's fixed diagnostic precedence.
 Receipt replay applies the same shared string/key traversal after raw-byte
 scanning. Its extra decoded tree remains inside the verifier's separate 4 MiB
 structured-evidence ceiling, and keeps newly added receipt fields behind the
