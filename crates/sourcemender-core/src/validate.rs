@@ -269,13 +269,23 @@ pub fn validate_document_bytes(
         return failed(issues);
     }
 
-    let Ok(mut value) = serde_json::from_slice::<Value>(raw) else {
+    let Ok(text) = std::str::from_utf8(raw) else {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchNotJson,
+            "persisted document is not valid UTF-8",
+        ));
+        return failed(issues);
+    };
+    let Ok(mut value) = serde_json::from_str::<Value>(text) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchNotJson,
             "persisted document is not valid JSON",
         ));
         return failed(issues);
     };
+    // Scan the complete envelope, not only `records`: provenance metadata or
+    // an unknown top-level member must not become a place to hide private data.
+    payload::scan_for_leaks(text, &mut issues);
     let Some(object) = value.as_object_mut() else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
@@ -323,6 +333,25 @@ pub fn validate_document_bytes(
             return failed(issues);
         }
     }
+    let collected_at = match object.get("collected_at").and_then(Value::as_str) {
+        Some(value) => match UtcTimestamp::parse(value) {
+            Ok(timestamp) => timestamp,
+            Err(_) => {
+                issues.push(ValidationIssue::new(
+                    IssueCode::ResearchUnexpectedShape,
+                    "document collected_at is not an RFC 3339 UTC timestamp",
+                ));
+                return failed(issues);
+            }
+        },
+        None => {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchUnexpectedShape,
+                "document has no collected_at timestamp",
+            ));
+            return failed(issues);
+        }
+    };
     let records_value = object.remove("records").unwrap_or(Value::Null);
     let Ok(payload) = serde_json::to_string(&records_value) else {
         issues.push(ValidationIssue::new(
@@ -336,14 +365,18 @@ pub fn validate_document_bytes(
     let records =
         payload::extract_records_from_serialized_value(records_value, &payload, &mut issues);
     drop(payload);
-    validate_records(
+    let mut outcome = validate_records(
         records,
         payload_bytes,
         payload_fingerprint,
         issues,
         contract,
         now,
-    )
+    );
+    if let Some(document) = outcome.document.as_mut() {
+        document.collected_at = collected_at;
+    }
+    outcome
 }
 
 fn check_record_count(

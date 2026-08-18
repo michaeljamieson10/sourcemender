@@ -808,6 +808,62 @@ fn a_persisted_document_must_match_the_requested_contract() {
 }
 
 #[test]
+fn a_persisted_document_must_carry_a_valid_collection_time() {
+    for collected_at in [None, Some("not-a-timestamp")] {
+        let mut document = json!({
+            "schema_version": "sourcemender.research-opportunity.v1",
+            "contract_id": strict().contract_id,
+            "records": [complete_record()]
+        });
+        if let Some(collected_at) = collected_at {
+            document["collected_at"] = json!(collected_at);
+        }
+
+        let outcome =
+            validate_document_bytes(&serde_json::to_vec(&document).unwrap(), &strict(), now());
+        assert_eq!(outcome.report.status, ValidationStatus::Failed);
+        assert!(outcome.report.issues[0].detail.contains("collected_at"));
+    }
+}
+
+#[test]
+fn revalidation_preserves_the_document_collection_time() {
+    let collected_at = UtcTimestamp::parse("2026-08-17T11:59:30Z").unwrap();
+    let mut document = validate_payload(&payload(&[complete_record()]), &strict(), now())
+        .document
+        .unwrap();
+    document.collected_at = collected_at;
+
+    let outcome = validate_document_bytes(&document.to_canonical_json().unwrap(), &strict(), now());
+    assert_eq!(outcome.report.validated_at, now());
+    assert_eq!(outcome.document.unwrap().collected_at, collected_at);
+}
+
+#[test]
+fn privacy_scanning_covers_the_complete_document_envelope() {
+    for (field, leaked) in [
+        ("debug_path", "/home/operator/private/source"),
+        ("debug_token", "sk-liveABCDEFGHIJKLMNOP"),
+    ] {
+        let mut document = serde_json::to_value(
+            validate_payload(&payload(&[complete_record()]), &strict(), now())
+                .document
+                .unwrap(),
+        )
+        .unwrap();
+        document[field] = json!(leaked);
+
+        let outcome =
+            validate_document_bytes(&serde_json::to_vec(&document).unwrap(), &strict(), now());
+        assert_eq!(outcome.report.status, ValidationStatus::Failed);
+        assert!(outcome.report.codes().iter().any(|code| matches!(
+            code,
+            IssueCode::ResearchPrivatePath | IssueCode::ResearchSecretLeak
+        )));
+    }
+}
+
+#[test]
 fn an_oversized_persisted_document_is_refused_before_parsing() {
     let raw = vec![b' '; sourcemender_core::MAX_PAYLOAD_BYTES + 1];
     let outcome = validate_document_bytes(&raw, &strict(), now());

@@ -72,12 +72,12 @@ pub(super) fn extract_records(
 }
 
 /// Admit a value whose exact serialized bytes have already crossed the outer
-/// document boundary.
+/// document boundary and whose full envelope was privacy-scanned.
 ///
 /// Persisted-document validation needs the encoded form for the established
-/// byte-count, fingerprint, and privacy protocol, but it already owns the
-/// parsed `Value`. Reusing that value avoids building a second JSON tree while
-/// retaining the same checks the ordinary payload path applies after parsing.
+/// byte-count and fingerprint protocol, but it already owns the parsed `Value`.
+/// Reusing that value avoids building a second JSON tree while retaining the
+/// same shape checks the ordinary payload path applies after parsing.
 pub(super) fn extract_records_from_serialized_value(
     value: Value,
     encoded: &str,
@@ -93,7 +93,6 @@ pub(super) fn extract_records_from_serialized_value(
         ));
         return None;
     }
-    scan_for_leaks(encoded, issues);
     records_from_value(value, issues)
 }
 
@@ -255,7 +254,7 @@ const fn non_structured_detail(code: IssueCode) -> &'static str {
 }
 
 /// Refuse to persist a payload that carries credential-shaped or private text.
-fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
+pub(super) fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
     if let Some(prefix) = crate::brightdata::secret_prefix_outside_url(text) {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchSecretLeak,

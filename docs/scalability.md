@@ -51,8 +51,9 @@ JSON parser, and the repository does not claim otherwise. After that single
 parse, known collector-envelope arrays move into record admission instead of
 being cloned, serialized, and parsed again. Persisted-document revalidation
 also moves its already-parsed `records` subtree into admission. It retains one
-temporary serialized view only to preserve the established byte count,
-fingerprint, and privacy scan; it does not parse a second JSON tree.
+temporary serialized view only to preserve the established byte count and
+fingerprint; the complete original envelope is privacy-scanned before the move,
+and no second JSON tree is parsed.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an
