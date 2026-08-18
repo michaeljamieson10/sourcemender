@@ -33,8 +33,8 @@ release-test:
 	$(CARGO) test --locked --workspace --all-targets --release
 
 msrv-test:
-	rustup run $(MSRV) $(CARGO) test --locked --workspace --all-targets
-	rustup run $(MSRV) $(CARGO) test --locked --workspace --doc
+	RUSTFLAGS='-D warnings' rustup run $(MSRV) $(CARGO) test --locked --workspace --all-targets
+	RUSTDOCFLAGS='-D warnings' rustup run $(MSRV) $(CARGO) test --locked --workspace --doc
 
 docs:
 	RUSTDOCFLAGS='-D warnings' $(CARGO) doc --locked --workspace --no-deps
