@@ -611,6 +611,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn proposal_hints_outside_the_legacy_fingerprint_still_bind_to_the_response() {
+        let mut fixture = fixture();
+        let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
+        proposal.next_step = Some("apply a different change".to_owned());
+        // Historical compatibility keeps next_step outside proposal.fingerprint().
+        // The response check must therefore bind it to the hashed envelope.
+        fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealProposalFingerprint),
+            CheckStatus::Passed
+        );
+        assert_eq!(
+            status_of(&report, CheckId::HealResponseFingerprint),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
     /// Deleting evidence is the easiest tamper there is, so an artifact the
     /// receipt vouches for must fail when it is gone — never quietly downgrade
     /// to "not applicable".

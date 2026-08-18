@@ -3,6 +3,7 @@
 //! Parsed evidence keeps absence distinct from unreadable or deleted data, so
 //! a claimed artifact can never degrade into a harmless skipped check.
 
+use serde_json::Value;
 use sourcemender_foundation::Fingerprint;
 
 use super::{CheckId, RunEvidence, VerificationCheck, MAX_VERIFICATION_METADATA_BYTES};
@@ -188,16 +189,26 @@ fn verify_heal_response(
     match (proposal, response) {
         (Evidence::Present(proposal), Some(bytes)) => {
             let actual = Fingerprint::sha256(bytes);
-            if actual == proposal.response_fingerprint {
-                VerificationCheck::passed(CheckId::HealResponseFingerprint, actual.short(16))
-            } else {
-                VerificationCheck::failed(
+            if actual != proposal.response_fingerprint {
+                return VerificationCheck::failed(
                     CheckId::HealResponseFingerprint,
                     "the stored Bright Data response is not the one the proposal summarises",
                     proposal.response_fingerprint.short(16),
                     actual.short(16),
-                )
+                );
             }
+            if let Err(mismatch) = verify_response_metadata(bytes, proposal) {
+                return VerificationCheck::failed(
+                    CheckId::HealResponseFingerprint,
+                    mismatch.detail,
+                    mismatch.expected,
+                    mismatch.actual,
+                );
+            }
+            VerificationCheck::passed(
+                CheckId::HealResponseFingerprint,
+                format!("{}; status and next step match", actual.short(16)),
+            )
         }
         (Evidence::Present(_), None) => VerificationCheck::failed(
             CheckId::HealResponseFingerprint,
@@ -211,6 +222,48 @@ fn verify_heal_response(
             "this run received no proposal",
         ),
     }
+}
+
+/// Bind proposal text outside the legacy fingerprint to its hashed response.
+fn verify_response_metadata(
+    response: &[u8],
+    proposal: &HealProposal,
+) -> Result<(), ResponseMismatch> {
+    let value: Value = serde_json::from_slice(response).map_err(|_| ResponseMismatch {
+        detail: "the hashed Bright Data response is not readable JSON",
+        expected: "the JSON envelope used to create the proposal".to_owned(),
+        actual: "unreadable".to_owned(),
+    })?;
+    let status = value
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown");
+    if proposal.status != status {
+        return Err(ResponseMismatch {
+            detail: "the proposal status differs from the hashed Bright Data response",
+            expected: status.to_owned(),
+            actual: proposal.status.clone(),
+        });
+    }
+    let next_step = value.get("next_step").and_then(Value::as_str);
+    if proposal.next_step.as_deref() != next_step {
+        return Err(ResponseMismatch {
+            detail: "the proposal next step differs from the hashed Bright Data response",
+            expected: option_text(next_step),
+            actual: option_text(proposal.next_step.as_deref()),
+        });
+    }
+    Ok(())
+}
+
+fn option_text(value: Option<&str>) -> String {
+    value.unwrap_or("(absent)").to_owned()
+}
+
+struct ResponseMismatch {
+    detail: &'static str,
+    expected: String,
+    actual: String,
 }
 
 fn verify_heal_proposal(

@@ -21,6 +21,7 @@ not claim distributed production throughput.
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition or oversized persisted log |
 | Journal event detail | 4,096 characters | `run::MAX_JOURNAL_EVENT_DETAIL_CHARS` | Refuse the transition or persisted event |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
+| Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
 | Model identity / immutable revision | 256 / 128 characters | `analysis::parse_analysis` | Refuse before persistence |

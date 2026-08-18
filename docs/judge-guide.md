@@ -74,6 +74,7 @@ checks over the stored artifacts:
 - both complete validation reports reproduce deterministically at their
   original recorded instants;
 - request, response, proposal, and approval fingerprints form one chain;
+- proposal status and next-step text match that exact hashed Bright Data response;
 - the repair stayed within its configured round budget;
 - the final document came from the admitted repaired payload;
 - the contract stayed stable; and

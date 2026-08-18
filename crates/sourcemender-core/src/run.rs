@@ -89,6 +89,14 @@ pub enum RunError {
         /// Collector named by the proposal.
         actual: String,
     },
+    /// Bright Data proposal text was blank, unsafe for a terminal, or oversized.
+    #[error("repair proposal {field} must be one printable line of at most {max} characters")]
+    InvalidProposalText {
+        /// Proposal member that failed admission.
+        field: &'static str,
+        /// Character ceiling for that member.
+        max: usize,
+    },
     /// A malformed journal reached `heal_requested` without its request identity.
     #[error("the journal has no fingerprint for its pending repair request")]
     HealRequestIdentityMissing,
@@ -373,9 +381,10 @@ impl RunJournal {
     ///
     /// Returns [`RunError::ProposalRequestMismatch`] or
     /// [`RunError::ProposalCollectorMismatch`] when the proposal does not answer
-    /// the repair this journal requested. Returns a transition error if the
-    /// journal cannot enter both [`RunState::HealProposed`] and
-    /// [`RunState::AwaitingApproval`].
+    /// the repair this journal requested, or [`RunError::InvalidProposalText`]
+    /// when status or next-step text is not bounded and terminal-safe. Returns
+    /// a transition error if the journal cannot enter both
+    /// [`RunState::HealProposed`] and [`RunState::AwaitingApproval`].
     pub fn propose_heal(
         &mut self,
         proposal: &HealProposal,
@@ -386,6 +395,9 @@ impl RunJournal {
         // never stop at `HealProposed` without its matching approval boundary.
         self.ensure_transition(RunState::HealProposed)?;
         self.ensure_event_capacity(2)?;
+        if let Some((field, max)) = proposal.invalid_text_field() {
+            return Err(RunError::InvalidProposalText { field, max });
+        }
         self.check_proposal_lineage(proposal)?;
         self.transition(
             RunState::HealProposed,
@@ -606,8 +618,8 @@ mod tests {
         }
     }
 
-    /// Drive a journal to the point where a repair is awaiting approval.
-    fn awaiting_approval() -> (RunJournal, HealProposal) {
+    /// Drive a journal to the point where a repair request awaits a proposal.
+    fn awaiting_proposal() -> (RunJournal, HealRequest) {
         let mut journal = journal();
         journal
             .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
@@ -624,6 +636,12 @@ mod tests {
         journal
             .request_heal(&request, at("2026-08-17T12:01:00Z"))
             .unwrap();
+        (journal, request)
+    }
+
+    /// Drive a journal to the point where a repair is awaiting approval.
+    fn awaiting_approval() -> (RunJournal, HealProposal) {
+        let (mut journal, request) = awaiting_proposal();
         let proposal = proposal(&request, b"response-bytes");
         journal
             .propose_heal(&proposal, at("2026-08-17T12:10:00Z"))
@@ -868,22 +886,7 @@ mod tests {
 
     #[test]
     fn a_proposal_must_answer_the_recorded_request_and_collector() {
-        let mut journal = journal();
-        journal
-            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
-            .unwrap();
-        journal
-            .transition(
-                RunState::ValidationFailed,
-                at("2026-08-17T12:00:31Z"),
-                "hardware_prize missing",
-                None,
-            )
-            .unwrap();
-        let request = heal_request();
-        journal
-            .request_heal(&request, at("2026-08-17T12:01:00Z"))
-            .unwrap();
+        let (mut journal, request) = awaiting_proposal();
         let before = journal.clone();
 
         let mut wrong_request = proposal(&request, b"response-bytes");
@@ -905,6 +908,38 @@ mod tests {
             RunError::ProposalCollectorMismatch { .. }
         ));
         assert_eq!(journal, before, "a refused proposal must be atomic");
+    }
+
+    #[test]
+    fn a_proposal_with_unsafe_presentation_text_is_refused_atomically() {
+        let (mut journal, request) = awaiting_proposal();
+        let before = journal.clone();
+
+        let mut unsafe_status = proposal(&request, b"response-bytes");
+        unsafe_status.status = "awaiting\napproval".to_owned();
+        assert_eq!(
+            journal
+                .propose_heal(&unsafe_status, at("2026-08-17T12:10:00Z"))
+                .unwrap_err(),
+            RunError::InvalidProposalText {
+                field: "status",
+                max: crate::heal::MAX_PROPOSAL_STATUS_CHARS,
+            }
+        );
+        assert_eq!(journal, before);
+
+        let mut long_hint = proposal(&request, b"response-bytes");
+        long_hint.next_step = Some("x".repeat(crate::heal::MAX_PROPOSAL_NEXT_STEP_CHARS + 1));
+        assert!(matches!(
+            journal
+                .propose_heal(&long_hint, at("2026-08-17T12:10:00Z"))
+                .unwrap_err(),
+            RunError::InvalidProposalText {
+                field: "next_step",
+                ..
+            }
+        ));
+        assert_eq!(journal, before);
     }
 
     #[test]
