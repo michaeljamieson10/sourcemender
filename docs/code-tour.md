@@ -84,6 +84,11 @@ There is no edge from failure, request, or proposal directly to re-collection.
 `RunJournal::approve()` also rejects a decision whose proposal fingerprint no
 longer matches the pending proposal.
 
+Before a repair round is spent, `RunJournal::request_heal()` binds the request
+to the journal's contract, public-source fingerprint, collector, and run-time
+window. A request assembled from another run is therefore refused before it can
+mutate the journal or reach Bright Data.
+
 Persisted journals do not bypass those rules on resume. The focused
 [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs) boundary
 replays the event sequence through the same transition graph and checks the

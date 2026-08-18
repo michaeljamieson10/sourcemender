@@ -26,6 +26,7 @@ not claim distributed production throughput.
 | Journal event detail | 4,096 characters | `run::MAX_JOURNAL_EVENT_DETAIL_CHARS` | Refuse the transition or persisted event |
 | Receipt artifact references | 64 unique paths | `receipt::persistence` | Refuse excess or duplicate paths during replay |
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
+| Repair request lineage | Same contract, source, collector, and run-time window | `run::RunJournal::request_heal` | Refuse atomically before spending a round or starting remote work |
 | Proposal status / next-step hint | 128 / 512 characters | `heal::HealProposal`, `run::propose_heal` | Refuse before journal mutation |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |

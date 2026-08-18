@@ -54,6 +54,8 @@ may adapt, but acceptance criteria remain stable. One repair round is allowed
 by default, so failure stops instead of becoming an unbounded credit-burning
 loop. A repair cannot even be requested unless the persisted verdict uses the
 current schema, names at least one issue, and matches the selected contract.
+The run journal then rechecks that request's contract, source, collector, and
+timestamp before spending the round or making a remote repair call.
 
 ## Where does human control live?
 

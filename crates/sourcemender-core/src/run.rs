@@ -59,6 +59,12 @@ pub enum RunError {
         /// Maximum repair rounds allowed for the run.
         max: u32,
     },
+    /// A repair request names evidence or timing outside this run.
+    #[error("repair request does not belong to this run: {reason}")]
+    HealRequestMismatch {
+        /// Stable explanation of the mismatched lineage member.
+        reason: &'static str,
+    },
     /// Approval or rejection was attempted with no pending proposal.
     #[error("no repair is awaiting approval")]
     NoPendingApproval,
@@ -353,6 +359,7 @@ impl RunJournal {
         request: &HealRequest,
         at: UtcTimestamp,
     ) -> Result<(), RunError> {
+        self.ensure_heal_request_lineage(request, at)?;
         if self.heal_rounds >= self.max_heal_rounds {
             return Err(RunError::HealRoundsExhausted {
                 max: self.max_heal_rounds,
@@ -372,6 +379,32 @@ impl RunJournal {
         // if we later reject the proposal.
         self.heal_rounds += 1;
         self.collector_id = Some(request.collector_id.clone());
+        Ok(())
+    }
+
+    /// Refuse a repair assembled from another run before spending its budget.
+    fn ensure_heal_request_lineage(
+        &self,
+        request: &HealRequest,
+        at: UtcTimestamp,
+    ) -> Result<(), RunError> {
+        let mismatch = |reason| RunError::HealRequestMismatch { reason };
+        if request.contract_id != self.contract_id {
+            return Err(mismatch("contract identity differs"));
+        }
+        if request.verify_url.fingerprint() != self.source_url_fingerprint {
+            return Err(mismatch("verification URL differs"));
+        }
+        if self
+            .collector_id
+            .as_ref()
+            .is_some_and(|collector| collector != &request.collector_id)
+        {
+            return Err(mismatch("collector identity differs"));
+        }
+        if request.requested_at < self.created_at || request.requested_at > at {
+            return Err(mismatch("request time falls outside the run"));
+        }
         Ok(())
     }
 
@@ -882,6 +915,51 @@ mod tests {
         assert_eq!(journal.state, RunState::AwaitingApproval);
         assert!(journal.state.is_paused());
         assert!(journal.pending_approval.is_some());
+    }
+
+    #[test]
+    fn a_repair_request_must_belong_to_the_current_run() {
+        let mut prepared = journal();
+        prepared.collector_id = Some(collector());
+        prepared
+            .transition(RunState::Collected, at("2026-08-17T12:00:30Z"), "ran", None)
+            .unwrap();
+        prepared
+            .transition(
+                RunState::ValidationFailed,
+                at("2026-08-17T12:00:31Z"),
+                "failed",
+                None,
+            )
+            .unwrap();
+
+        let mut requests = Vec::new();
+        let mut wrong_contract = heal_request();
+        wrong_contract.contract_id = "opportunity-baseline".to_owned();
+        requests.push(wrong_contract);
+
+        let mut wrong_source = heal_request();
+        wrong_source.verify_url = SourceUrl::parse("https://example.com/other").unwrap();
+        requests.push(wrong_source);
+
+        let mut wrong_collector = heal_request();
+        wrong_collector.collector_id = CollectorId::parse("c_anothercollector01").unwrap();
+        requests.push(wrong_collector);
+
+        let mut future = heal_request();
+        future.requested_at = at("2026-08-17T12:01:01Z");
+        requests.push(future);
+
+        for request in requests {
+            let mut journal = prepared.clone();
+            assert!(matches!(
+                journal
+                    .request_heal(&request, at("2026-08-17T12:01:00Z"))
+                    .unwrap_err(),
+                RunError::HealRequestMismatch { .. }
+            ));
+            assert_eq!(journal, prepared, "a refused request must be atomic");
+        }
     }
 
     #[test]
