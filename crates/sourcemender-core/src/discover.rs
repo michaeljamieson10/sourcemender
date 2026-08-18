@@ -205,13 +205,13 @@ fn bounded_text(value: &str, max: usize) -> String {
         .collect()
 }
 
-fn extract_rows(value: &Value) -> Option<Vec<Value>> {
+fn extract_rows(value: &Value) -> Option<&[Value]> {
     match value {
-        Value::Array(items) => Some(items.clone()),
+        Value::Array(items) => Some(items.as_slice()),
         Value::Object(object) => {
             for key in ["results", "data", "items", "sources", "rows"] {
                 if let Some(Value::Array(items)) = object.get(key) {
-                    return Some(items.clone());
+                    return Some(items.as_slice());
                 }
             }
             None
