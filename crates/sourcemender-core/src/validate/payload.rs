@@ -8,7 +8,15 @@ use crate::contract::{FieldName, MAX_CONTRACT_RECORDS};
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::text::{
     char_prefix, contains_ascii_case_insensitive, starts_with_ascii_case_insensitive,
+    strings_are_unique,
 };
+
+/// Maximum Unicode scalar values inspected when classifying an HTML response.
+///
+/// Access-control markers belong near the start of a response. Bounding this
+/// scan keeps classification work independent of an attacker-controlled page's
+/// full length while retaining the exact historical 4 Ki-character policy.
+const HTML_INSPECTION_CHARS: usize = 4_096;
 
 /// Markers that distinguish an access-control page from ordinary HTML.
 const BLOCK_PAGE_MARKERS: [&str; 10] = [
@@ -23,6 +31,8 @@ const BLOCK_PAGE_MARKERS: [&str; 10] = [
     "please enable javascript",
     "checking your browser",
 ];
+
+const _: () = assert!(strings_are_unique(&BLOCK_PAGE_MARKERS));
 
 /// Pull the record list out of whatever envelope the collector used.
 ///
@@ -240,13 +250,11 @@ fn take_known_record_envelope(object: &mut Map<String, Value>) -> Option<Vec<Val
 
 /// Recognise the "success page instead of data" family of failures.
 fn classify_non_structured(text: &str) -> Option<IssueCode> {
-    const INSPECTION_CHARS: usize = 4_096;
-
     let trimmed = text.trim_start();
     if !trimmed.starts_with('<') {
         return None;
     }
-    let head = char_prefix(trimmed, INSPECTION_CHARS);
+    let head = char_prefix(trimmed, HTML_INSPECTION_CHARS);
     let looks_like_html = starts_with_ascii_case_insensitive(head, "<!doctype html")
         || starts_with_ascii_case_insensitive(head, "<html")
         || contains_ascii_case_insensitive(head, "<body");
@@ -296,5 +304,40 @@ pub(super) fn scan_for_leaks(
             IssueCode::ResearchPrivatePath,
             "payload contains a private absolute filesystem path",
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_registered_access_control_marker_classifies_a_block_page() {
+        for marker in BLOCK_PAGE_MARKERS {
+            let page = format!("<html><body>{marker}</body></html>");
+            assert_eq!(
+                classify_non_structured(&page),
+                Some(IssueCode::ResearchBlockedPage),
+                "marker: {marker}"
+            );
+        }
+    }
+
+    #[test]
+    fn block_page_classification_obeys_its_inspection_budget() {
+        let marker = BLOCK_PAGE_MARKERS[0];
+        let prefix = "<html>";
+        let inside_padding = HTML_INSPECTION_CHARS - prefix.len() - marker.len();
+        let inside = format!("{prefix}{}{marker}", "x".repeat(inside_padding));
+        assert_eq!(
+            classify_non_structured(&inside),
+            Some(IssueCode::ResearchBlockedPage)
+        );
+
+        let outside = format!("{prefix}{}{marker}", "x".repeat(inside_padding + 1));
+        assert_eq!(
+            classify_non_structured(&outside),
+            Some(IssueCode::ResearchHtmlResponse)
+        );
     }
 }
