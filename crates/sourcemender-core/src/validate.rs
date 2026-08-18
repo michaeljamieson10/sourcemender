@@ -276,8 +276,8 @@ pub fn validate_document_bytes(
         }
         Some(_) => {}
     }
-    let records = object.get("records").cloned().unwrap_or(Value::Null);
-    let Ok(payload) = serde_json::to_vec(&records) else {
+    let records = object.get("records").unwrap_or(&Value::Null);
+    let Ok(payload) = serde_json::to_vec(records) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "persisted records could not be normalized as JSON",

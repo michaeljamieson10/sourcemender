@@ -235,7 +235,7 @@ impl RunJournal {
     ) -> Result<(), RunError> {
         self.ensure_transition(next)?;
         self.ensure_event_capacity(1)?;
-        let sequence = u32::try_from(self.events.len()).unwrap_or(u32::MAX);
+        let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
             state: next,
