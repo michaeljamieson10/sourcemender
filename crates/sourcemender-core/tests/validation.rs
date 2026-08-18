@@ -360,6 +360,38 @@ fn a_required_field_of_the_wrong_type_is_rejected() {
 }
 
 #[test]
+fn every_typed_reader_rejects_the_wrong_json_kind() {
+    let mut record = complete_record();
+    record["event_url"] = json!(false);
+    record["announcement_date"] = json!([]);
+    record["submission_deadline"] = json!(42);
+    record["team_minimum"] = json!("one");
+    record["estimated_prize_value_usd"] = json!("5000");
+    record["requirements_summary"] = json!({"text": "not a string"});
+
+    let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+    for (field, code) in [
+        (FieldName::EventUrl, IssueCode::ResearchFieldType),
+        (FieldName::AnnouncementDate, IssueCode::ResearchFieldType),
+        (FieldName::SubmissionDeadline, IssueCode::ResearchFieldType),
+        (FieldName::TeamMinimum, IssueCode::ResearchFieldType),
+        (
+            FieldName::EstimatedPrizeValueUsd,
+            IssueCode::ResearchPrizeValueInvalid,
+        ),
+        (FieldName::RequirementsSummary, IssueCode::ResearchFieldType),
+    ] {
+        assert!(
+            report
+                .issues
+                .iter()
+                .any(|issue| issue.code == code && issue.field.as_deref() == Some(field.as_str())),
+            "missing {code} for {field}"
+        );
+    }
+}
+
+#[test]
 fn an_overlong_field_is_bounded() {
     let mut record = complete_record();
     record["title"] = json!("x".repeat(5_000));
@@ -368,6 +400,18 @@ fn an_overlong_field_is_bounded() {
         &strict(),
         IssueCode::ResearchFieldTooLong,
     );
+}
+
+#[test]
+fn an_overlong_optional_field_is_still_rejected() {
+    let mut record = complete_record();
+    record["location_name"] = json!("x".repeat(5_000));
+
+    let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+    assert!(report.issues.iter().any(|issue| {
+        issue.code == IssueCode::ResearchFieldTooLong
+            && issue.field.as_deref() == Some(FieldName::LocationName.as_str())
+    }));
 }
 
 // --- URLs ------------------------------------------------------------------
@@ -394,6 +438,22 @@ fn a_disallowed_url_scheme_is_reported_separately_from_a_malformed_url() {
     );
 }
 
+#[test]
+fn an_overlong_url_is_reported_without_retaining_it() {
+    let mut record = complete_record();
+    record["event_url"] = json!(format!("https://example.com/{}", "x".repeat(3_000)));
+
+    let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+    let issue = report
+        .issues
+        .iter()
+        .find(|issue| issue.field.as_deref() == Some(FieldName::EventUrl.as_str()))
+        .expect("event URL failure is reported");
+    assert_eq!(issue.code, IssueCode::ResearchUrlMalformed);
+    assert!(issue.detail.contains("bounded length"));
+    assert!(!issue.detail.contains("https://"));
+}
+
 // --- dates -----------------------------------------------------------------
 
 #[test]
@@ -416,6 +476,32 @@ fn a_malformed_deadline_timestamp_is_rejected() {
         &strict(),
         IssueCode::ResearchDateMalformed,
     );
+}
+
+#[test]
+fn blank_required_urls_and_timestamps_are_named_as_empty() {
+    let mut record = complete_record();
+    for field in [
+        FieldName::EventUrl,
+        FieldName::SourceUrl,
+        FieldName::SubmissionDeadline,
+        FieldName::ExtractedAt,
+    ] {
+        record[field.as_str()] = json!("   ");
+    }
+
+    let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+    for field in [
+        FieldName::EventUrl,
+        FieldName::SourceUrl,
+        FieldName::SubmissionDeadline,
+        FieldName::ExtractedAt,
+    ] {
+        assert!(report.issues.iter().any(|issue| {
+            issue.code == IssueCode::ResearchFieldEmpty
+                && issue.field.as_deref() == Some(field.as_str())
+        }));
+    }
 }
 
 #[test]
@@ -582,6 +668,19 @@ fn malformed_source_attribution_stays_bound_to_the_evidence_field() {
         .codes()
         .contains(&IssueCode::ResearchUrlSchemeDisallowed));
     assert_eq!(outcome.report.failing_fields(), [FieldName::SourceEvidence]);
+}
+
+#[test]
+fn an_excessive_evidence_list_is_rejected_as_one_bounded_field() {
+    let mut record = complete_record();
+    let citation = record["source_evidence"][0].clone();
+    record["source_evidence"] = json!(vec![citation; 33]);
+
+    let report = validate_payload(&payload(&[record]), &strict(), now()).report;
+    assert!(report.issues.iter().any(|issue| {
+        issue.code == IssueCode::ResearchFieldTooLong
+            && issue.field.as_deref() == Some(FieldName::SourceEvidence.as_str())
+    }));
 }
 
 // --- result-set rules ------------------------------------------------------
