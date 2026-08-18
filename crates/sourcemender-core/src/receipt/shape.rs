@@ -24,18 +24,18 @@ pub(super) fn problem(receipt: &RunReceipt) -> Option<&'static str> {
     if !crate::opportunity::source_origin_is_canonical(&receipt.source_origin) {
         return Some("receipt source origin is not the canonical public projection");
     }
-    if let Some(problem) = receipt
-        .initial_validation
-        .as_ref()
-        .and_then(validation_problem)
-        .or_else(|| {
-            receipt
-                .final_validation
-                .as_ref()
-                .and_then(validation_problem)
-        })
+    // Preserve evidence order: diagnose the initial verdict before the repaired
+    // one, because it is the first claim a reviewer encounters in the receipt.
+    for summary in [
+        receipt.initial_validation.as_ref(),
+        receipt.final_validation.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
     {
-        return Some(problem);
+        if let Some(problem) = validation_problem(summary) {
+            return Some(problem);
+        }
     }
     if let Some(problem) = repair_problem(receipt) {
         return Some(problem);
