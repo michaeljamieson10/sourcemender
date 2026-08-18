@@ -34,6 +34,28 @@ pub(super) enum EvidenceState {
     Present,
 }
 
+/// Whether the receipt says this evidence artifact must exist.
+///
+/// Keeping the claim as a named state prevents a positional `bool` from
+/// obscuring the fail-closed branch at verification call sites.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ReceiptClaim {
+    /// The receipt carries no identity for this artifact.
+    Unclaimed,
+    /// The receipt records an identity that the artifact must prove.
+    Recorded,
+}
+
+impl ReceiptClaim {
+    pub(super) const fn from_recorded(recorded: bool) -> Self {
+        if recorded {
+            Self::Recorded
+        } else {
+            Self::Unclaimed
+        }
+    }
+}
+
 impl<T> Evidence<T> {
     pub(super) const fn state(&self) -> EvidenceState {
         match self {
@@ -47,30 +69,30 @@ impl<T> Evidence<T> {
     pub(super) fn unusable(
         &self,
         id: CheckId,
-        claimed: bool,
+        claim: ReceiptClaim,
         nothing_to_check: &str,
     ) -> VerificationCheck {
-        unusable_evidence(id, self.state(), claimed, nothing_to_check)
+        unusable_evidence(id, self.state(), claim, nothing_to_check)
     }
 }
 
-/// `claimed` is whether the receipt records an identity for this artifact. A
+/// `claim` records whether the receipt names an identity for this artifact. A
 /// receipt that names something it can no longer show is not "not applicable" —
 /// it is a claim that failed to verify.
 pub(super) fn unusable_evidence(
     id: CheckId,
     state: EvidenceState,
-    claimed: bool,
+    claim: ReceiptClaim,
     nothing_to_check: &str,
 ) -> VerificationCheck {
-    match state {
-        EvidenceState::Unreadable => VerificationCheck::failed(
+    match (state, claim) {
+        (EvidenceState::Unreadable, _) => VerificationCheck::failed(
             id,
             "the stored evidence could not be parsed",
             "a readable artifact",
             "unreadable",
         ),
-        EvidenceState::Absent if claimed => VerificationCheck::failed(
+        (EvidenceState::Absent, ReceiptClaim::Recorded) => VerificationCheck::failed(
             id,
             "the receipt records this identity but the artifact is missing",
             "the artifact on disk",

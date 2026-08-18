@@ -1,6 +1,6 @@
 //! Proof that a repair request came from this run's recorded rejection.
 
-use super::evidence::Evidence;
+use super::evidence::{Evidence, ReceiptClaim};
 use crate::heal::HealRequest;
 use crate::receipt::RunReceipt;
 use crate::text::comma_separated;
@@ -37,7 +37,7 @@ pub(super) fn verify_heal_request(
         }
         (parsed, recorded) => parsed.unusable(
             CheckId::HealRequestFingerprint,
-            recorded.is_some(),
+            ReceiptClaim::from_recorded(recorded.is_some()),
             "this run requested no repair",
         ),
     }

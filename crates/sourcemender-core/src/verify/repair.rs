@@ -13,7 +13,7 @@ use crate::receipt::{ApprovalRecord, RunReceipt};
 mod evidence;
 mod request;
 
-use evidence::{first_unusable, unusable_evidence, Evidence};
+use evidence::{first_unusable, unusable_evidence, Evidence, ReceiptClaim};
 use request::verify_heal_request;
 
 pub(super) fn verify_repair_chain(
@@ -29,7 +29,7 @@ pub(super) fn verify_repair_chain(
         verify_heal_response(
             &proposal,
             evidence.heal_response,
-            receipt.heal_proposal_fingerprint.is_some(),
+            ReceiptClaim::from_recorded(receipt.heal_proposal_fingerprint.is_some()),
         ),
         verify_heal_proposal(&proposal, receipt.heal_proposal_fingerprint),
         verify_proposal_answers_request(&request, &proposal, receipt),
@@ -44,9 +44,9 @@ pub(super) fn verify_repair_chain(
 fn verify_heal_response(
     proposal: &Evidence<HealProposal>,
     response: Option<&[u8]>,
-    claimed: bool,
+    claim: ReceiptClaim,
 ) -> VerificationCheck {
-    if !claimed {
+    if claim == ReceiptClaim::Unclaimed {
         return VerificationCheck::skipped(
             CheckId::HealResponseFingerprint,
             "this run received no proposal",
@@ -87,7 +87,7 @@ fn verify_heal_response(
         ),
         (parsed, _) => parsed.unusable(
             CheckId::HealResponseFingerprint,
-            claimed,
+            claim,
             "this run received no proposal",
         ),
     }
@@ -160,7 +160,7 @@ fn verify_heal_proposal(
         }
         (parsed, recorded) => parsed.unusable(
             CheckId::HealProposalFingerprint,
-            recorded.is_some(),
+            ReceiptClaim::from_recorded(recorded.is_some()),
             "this run received no proposal",
         ),
     }
@@ -172,9 +172,10 @@ fn verify_proposal_answers_request(
     proposal: &Evidence<HealProposal>,
     receipt: &RunReceipt,
 ) -> VerificationCheck {
-    let claimed =
-        receipt.heal_request_fingerprint.is_some() || receipt.heal_proposal_fingerprint.is_some();
-    if !claimed {
+    let claim = ReceiptClaim::from_recorded(
+        receipt.heal_request_fingerprint.is_some() || receipt.heal_proposal_fingerprint.is_some(),
+    );
+    if claim == ReceiptClaim::Unclaimed {
         return VerificationCheck::skipped(
             CheckId::HealProposalAnswersRequest,
             "this run has no request/proposal pair",
@@ -221,7 +222,7 @@ fn verify_proposal_answers_request(
         (request, proposal) => unusable_evidence(
             CheckId::HealProposalAnswersRequest,
             first_unusable(request.state(), proposal.state()),
-            claimed,
+            claim,
             "this run has no request/proposal pair",
         ),
     }
@@ -294,7 +295,7 @@ fn verify_approval_binding(
         (approval, proposal, recorded) => unusable_evidence(
             CheckId::ApprovalBinding,
             first_unusable(approval.state(), proposal.state()),
-            recorded.is_some(),
+            ReceiptClaim::from_recorded(recorded.is_some()),
             "this run approved nothing",
         ),
     }
