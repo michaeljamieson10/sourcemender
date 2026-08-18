@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
 use crate::contract::ExtractionContract;
 use crate::issue::{IssueCode, ValidationIssue};
@@ -183,18 +183,18 @@ pub fn validate_document_bytes(
         return rejected_document(raw.len(), fingerprint, issues, contract, now);
     };
 
-    let Ok(payload) = serde_json::to_string(&records_value) else {
+    let mut payload_identity = FingerprintWriter::new();
+    if serde_json::to_writer(&mut payload_identity, &records_value).is_err() {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchUnexpectedShape,
             "persisted records could not be normalized as JSON",
         ));
         return rejected_document(raw.len(), fingerprint, issues, contract, now);
-    };
-    let payload_fingerprint = Fingerprint::sha256(payload.as_bytes());
-    let payload_bytes = payload.len();
+    }
+    let payload_bytes = payload_identity.bytes_written();
+    let payload_fingerprint = payload_identity.finish();
     let records =
-        payload::extract_records_from_serialized_value(records_value, &payload, &mut issues);
-    drop(payload);
+        payload::extract_records_from_serialized_value(records_value, payload_bytes, &mut issues);
     let mut outcome = validate_records(
         records,
         payload_bytes,

@@ -17,13 +17,19 @@ pub struct Fingerprint([u8; 32]);
 ///
 /// Use this when bytes already flow through [`Write`] and retaining the whole
 /// payload solely to call [`Fingerprint::sha256`] would duplicate memory.
-pub struct FingerprintWriter(Sha256);
+pub struct FingerprintWriter {
+    digest: Sha256,
+    bytes_written: usize,
+}
 
 impl FingerprintWriter {
     /// Start an empty SHA-256 stream.
     #[must_use]
     pub fn new() -> Self {
-        Self(Sha256::new())
+        Self {
+            digest: Sha256::new(),
+            bytes_written: 0,
+        }
     }
 
     /// Start the established `namespace + "\\n" + payload` protocol.
@@ -37,7 +43,15 @@ impl FingerprintWriter {
 
     /// Add exact bytes to the digest without an intermediate buffer.
     pub fn update(&mut self, bytes: impl AsRef<[u8]>) {
-        self.0.update(bytes.as_ref());
+        let bytes = bytes.as_ref();
+        self.digest.update(bytes);
+        self.bytes_written = self.bytes_written.saturating_add(bytes.len());
+    }
+
+    /// Number of bytes admitted to this digest stream.
+    #[must_use]
+    pub const fn bytes_written(&self) -> usize {
+        self.bytes_written
     }
 
     /// Add a fingerprint's canonical lowercase hexadecimal spelling.
@@ -56,7 +70,7 @@ impl FingerprintWriter {
     /// Finish the stream and return its exact digest.
     #[must_use]
     pub fn finish(self) -> Fingerprint {
-        Fingerprint(self.0.finalize().into())
+        Fingerprint(self.digest.finalize().into())
     }
 }
 
@@ -317,6 +331,7 @@ mod tests {
         writer.write_all(b"canonical ").unwrap();
         writer.write_all(b"stream").unwrap();
 
+        assert_eq!(writer.bytes_written(), b"canonical stream".len());
         assert_eq!(writer.finish(), Fingerprint::sha256(b"canonical stream"));
     }
 
