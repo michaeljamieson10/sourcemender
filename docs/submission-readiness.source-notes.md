@@ -56,7 +56,7 @@ on the competition page at the audit time.
   were filled and the semantic payload was stable after excluding the volatile
   extraction timestamp.
 - One independent post-heal collection passed in 1.635 seconds.
-- The full Rust workspace passed 238 tests with zero failures.
+- The full Rust workspace test gate passed with zero failures.
 - Formatting and clippy checks passed with warnings denied.
 - Offline fixture reproduction and clean-archive evidence recomputation passed.
 - The tracked repository and full Git history passed secret-shape and repository-
