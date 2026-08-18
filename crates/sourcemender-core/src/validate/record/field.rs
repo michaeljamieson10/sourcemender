@@ -171,12 +171,8 @@ pub(super) fn url_field(
         Some(Value::String(value)) => match SourceUrl::parse(value) {
             Ok(url) => Some(url),
             Err(problem) => {
-                let code = match problem {
-                    UrlProblem::SchemeDisallowed => IssueCode::ResearchUrlSchemeDisallowed,
-                    UrlProblem::Malformed | UrlProblem::TooLong => IssueCode::ResearchUrlMalformed,
-                };
                 issues.push(ValidationIssue::field(
-                    code,
+                    url_problem_code(problem),
                     index,
                     field.as_str(),
                     match problem {
@@ -379,9 +375,28 @@ pub(super) fn evidence_field(
     contract: &ExtractionContract,
     issues: &mut Vec<ValidationIssue>,
 ) -> Vec<SourceEvidence> {
+    let Some(entries) = evidence_entries(record, index, contract, issues) else {
+        return Vec::new();
+    };
+    let mut evidence = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if let Some(parsed) = parse_evidence_entry(entry, index, issues) {
+            evidence.push(parsed);
+        }
+    }
+    evidence
+}
+
+/// Admit the bounded list before individual citations are interpreted.
+fn evidence_entries<'a>(
+    record: &'a Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<&'a [Value]> {
     let field = FieldName::SourceEvidence;
     let required = contract.requires(field);
-    let raw = match record.get(field.as_str()) {
+    let entries = match record.get(field.as_str()) {
         None | Some(Value::Null) => {
             if required {
                 issues.push(ValidationIssue::field(
@@ -395,9 +410,9 @@ pub(super) fn evidence_field(
                     ),
                 ));
             }
-            return Vec::new();
+            return None;
         }
-        Some(Value::Array(items)) => items,
+        Some(Value::Array(items)) => items.as_slice(),
         Some(other) => {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchFieldType,
@@ -405,10 +420,10 @@ pub(super) fn evidence_field(
                 field.as_str(),
                 format!("expected a list, found {}", json_kind(other)),
             ));
-            return Vec::new();
+            return None;
         }
     };
-    if raw.is_empty() {
+    if entries.is_empty() {
         if required {
             issues.push(ValidationIssue::field(
                 IssueCode::ResearchSourceEvidenceMissing,
@@ -417,77 +432,90 @@ pub(super) fn evidence_field(
                 "evidence list is empty",
             ));
         }
-        return Vec::new();
+        return None;
     }
-    if raw.len() > MAX_EVIDENCE_ENTRIES {
+    if entries.len() > MAX_EVIDENCE_ENTRIES {
         issues.push(ValidationIssue::field(
             IssueCode::ResearchFieldTooLong,
             index,
             field.as_str(),
             format!(
                 "{} entries exceeds the {MAX_EVIDENCE_ENTRIES} limit",
-                raw.len()
+                entries.len()
             ),
         ));
-        return Vec::new();
+        return None;
     }
-    let mut evidence = Vec::with_capacity(raw.len());
-    for entry in raw {
-        let Some(object) = entry.as_object() else {
+    Some(entries)
+}
+
+/// Parse one field-level citation after its containing list was admitted.
+fn parse_evidence_entry(
+    entry: &Value,
+    index: usize,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<SourceEvidence> {
+    let field = FieldName::SourceEvidence;
+    let Some(object) = entry.as_object() else {
+        issues.push(ValidationIssue::field(
+            IssueCode::ResearchFieldType,
+            index,
+            field.as_str(),
+            "each evidence entry must be an object",
+        ));
+        return None;
+    };
+    // Bounded by the schema rather than by a length: an entry citing a field
+    // this build does not know is evidence for nothing.
+    let cited_field = object
+        .get("field")
+        .and_then(Value::as_str)
+        .and_then(FieldName::from_wire)
+        .map(FieldName::as_str)
+        .unwrap_or_default();
+    let excerpt = object
+        .get("source_excerpt")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let url = object
+        .get("source_url")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if cited_field.trim().is_empty() || excerpt.trim().is_empty() {
+        issues.push(ValidationIssue::field(
+            IssueCode::ResearchSourceEvidenceMissing,
+            index,
+            field.as_str(),
+            "an evidence entry names no field or carries no excerpt",
+        ));
+        return None;
+    }
+    match SourceUrl::parse(url) {
+        Ok(source_url) => Some(SourceEvidence {
+            field: cited_field.to_owned(),
+            source_url,
+            source_excerpt: excerpt.chars().take(MAX_EXCERPT_CHARS).collect(),
+        }),
+        // Tagged with the contract field, not the sub-path: `failing_fields`
+        // matches issue fields against `FieldName`, and a sub-path it cannot
+        // recognise is dropped — which turns a heal request for a broken
+        // evidence URL into a false "no usable structured data" complaint.
+        Err(problem) => {
             issues.push(ValidationIssue::field(
-                IssueCode::ResearchFieldType,
-                index,
-                field.as_str(),
-                "each evidence entry must be an object",
-            ));
-            continue;
-        };
-        // Bounded by the schema rather than by a length: an entry citing a field
-        // this build does not know is evidence for nothing.
-        let cited_field = object
-            .get("field")
-            .and_then(Value::as_str)
-            .and_then(FieldName::from_wire)
-            .map(FieldName::as_str)
-            .unwrap_or_default();
-        let excerpt = object
-            .get("source_excerpt")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let url = object
-            .get("source_url")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        if cited_field.trim().is_empty() || excerpt.trim().is_empty() {
-            issues.push(ValidationIssue::field(
-                IssueCode::ResearchSourceEvidenceMissing,
-                index,
-                field.as_str(),
-                "an evidence entry names no field or carries no excerpt",
-            ));
-            continue;
-        }
-        match SourceUrl::parse(url) {
-            Ok(parsed) => evidence.push(SourceEvidence {
-                field: cited_field.to_owned(),
-                source_url: parsed,
-                source_excerpt: excerpt.chars().take(MAX_EXCERPT_CHARS).collect(),
-            }),
-            // Tagged with the contract field, not the sub-path: `failing_fields`
-            // matches issue fields against `FieldName`, and a sub-path it cannot
-            // recognise is dropped — which turns a heal request for a broken
-            // evidence URL into a false "the scraper returns no usable structured
-            // data" complaint.
-            Err(problem) => issues.push(ValidationIssue::field(
-                match problem {
-                    UrlProblem::SchemeDisallowed => IssueCode::ResearchUrlSchemeDisallowed,
-                    UrlProblem::Malformed | UrlProblem::TooLong => IssueCode::ResearchUrlMalformed,
-                },
+                url_problem_code(problem),
                 index,
                 field.as_str(),
                 "an evidence entry cites an unusable URL (source_url)",
-            )),
+            ));
+            None
         }
     }
-    evidence
+}
+
+/// Stable validation code for each rejected public URL category.
+const fn url_problem_code(problem: UrlProblem) -> IssueCode {
+    match problem {
+        UrlProblem::SchemeDisallowed => IssueCode::ResearchUrlSchemeDisallowed,
+        UrlProblem::Malformed | UrlProblem::TooLong => IssueCode::ResearchUrlMalformed,
+    }
 }

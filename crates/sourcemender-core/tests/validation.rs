@@ -505,6 +505,34 @@ fn a_record_without_source_attribution_is_rejected() {
     );
 }
 
+#[test]
+fn malformed_source_attribution_stays_bound_to_the_evidence_field() {
+    let mut wrong_list_type = complete_record();
+    wrong_list_type["source_evidence"] = json!("citation");
+    assert_rejected_with(
+        &payload(&[wrong_list_type]),
+        &strict(),
+        IssueCode::ResearchFieldType,
+    );
+
+    let mut wrong_entry_type = complete_record();
+    wrong_entry_type["source_evidence"] = json!([42]);
+    assert_rejected_with(
+        &payload(&[wrong_entry_type]),
+        &strict(),
+        IssueCode::ResearchFieldType,
+    );
+
+    let mut unsafe_url = complete_record();
+    unsafe_url["source_evidence"][0]["source_url"] = json!("file:///tmp/private.txt");
+    let outcome = validate_payload(&payload(&[unsafe_url]), &strict(), now());
+    assert!(outcome
+        .report
+        .codes()
+        .contains(&IssueCode::ResearchUrlSchemeDisallowed));
+    assert_eq!(outcome.report.failing_fields(), [FieldName::SourceEvidence]);
+}
+
 // --- result-set rules ------------------------------------------------------
 
 #[test]
