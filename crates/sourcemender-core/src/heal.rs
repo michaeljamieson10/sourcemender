@@ -75,25 +75,22 @@ impl HealRequest {
         if report.status.passed() {
             return Ok(None);
         }
+        let invalid_diagnosis = |reason| AdapterError::InvalidRepairDiagnosis { reason };
         if report.schema_version != crate::validate::REPORT_SCHEMA_VERSION {
-            return Err(AdapterError::InvalidRepairDiagnosis {
-                reason: "validation schema is not supported",
-            });
+            return Err(invalid_diagnosis("validation schema is not supported"));
         }
         if report.contract_id != contract.contract_id {
-            return Err(AdapterError::InvalidRepairDiagnosis {
-                reason: "verdict contract does not match the requested repair contract",
-            });
+            return Err(invalid_diagnosis(
+                "verdict contract does not match the requested repair contract",
+            ));
         }
         if report.issues.is_empty() {
-            return Err(AdapterError::InvalidRepairDiagnosis {
-                reason: "failed verdict carries no named issue",
-            });
+            return Err(invalid_diagnosis("failed verdict carries no named issue"));
         }
         if report.validated_at > requested_at {
-            return Err(AdapterError::InvalidRepairDiagnosis {
-                reason: "validation verdict is newer than the repair request",
-            });
+            return Err(invalid_diagnosis(
+                "validation verdict is newer than the repair request",
+            ));
         }
         let diagnosis = report.diagnosis();
         let prompt = BoundedPrompt::heal_prompt_from_string(build_prompt(
