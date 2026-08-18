@@ -86,7 +86,10 @@ pub struct ValidationReport {
 }
 
 impl ValidationReport {
-    /// Distinct issue codes, most severe first by declaration order.
+    /// Distinct issue codes in deterministic first-occurrence order.
+    ///
+    /// Preserving the validator's staged issue order keeps the first diagnosis
+    /// aligned with the earliest actionable failure in the payload.
     #[must_use]
     pub fn codes(&self) -> Vec<IssueCode> {
         let mut seen = Vec::new();
