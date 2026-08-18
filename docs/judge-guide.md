@@ -196,7 +196,9 @@ make submission-check
 ```
 
 For a faster offline edit loop, `make check` runs formatting, Clippy, all debug
-tests, and warning-free API documentation. `submission-check` adds release-mode,
+tests, and warning-free public plus internal Rust documentation. The generated
+private-item pages make the invariant registries and hostile-input gates
+browsable without widening the crate's supported API. `submission-check` adds release-mode,
 warning-free Rust 1.88 tests and doctests, dependency-policy, and
 current-advisory verification.
 

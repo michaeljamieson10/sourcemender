@@ -65,6 +65,9 @@ replays the checked-in proof set, and
 [`layering.rs`](../crates/sourcemender-core/tests/layering.rs) compile-audits
 dependency direction, effect isolation, reviewer links, numeric claims, and a
 proof-backed row for every equally weighted judging criterion.
+`make docs` renders public and private Rust items with warnings denied, so the
+module-level design notes and internal policy registries are browsable as one
+linked reference without making them part of the supported public API.
 
 The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,
