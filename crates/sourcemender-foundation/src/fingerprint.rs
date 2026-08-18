@@ -45,10 +45,12 @@ impl FingerprintWriter {
     /// Protocols that historically hash the displayed digest can retain those
     /// exact bytes without materializing a 64-byte `String` first.
     pub fn update_hex(&mut self, fingerprint: Fingerprint) {
-        for byte in fingerprint.0 {
-            self.update([HEX_DIGITS[usize::from(byte >> 4)]]);
-            self.update([HEX_DIGITS[usize::from(byte & 0x0f)]]);
+        let mut encoded = [0_u8; Fingerprint::HEX_LEN];
+        for (index, byte) in fingerprint.0.into_iter().enumerate() {
+            encoded[index * 2] = HEX_DIGITS[usize::from(byte >> 4)];
+            encoded[index * 2 + 1] = HEX_DIGITS[usize::from(byte & 0x0f)];
         }
+        self.update(encoded);
     }
 
     /// Finish the stream and return its exact digest.
