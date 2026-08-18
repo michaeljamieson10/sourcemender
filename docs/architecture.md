@@ -88,7 +88,10 @@ environment access from every other core module, including grouped or direct
    The field and diagnosis registries are indexed for constant-time lookup,
    with compile-time proofs that each metadata row still matches its enum
    declaration, has a unique canonical ASCII identity, and still has machine-
-   and human-readable meaning. Shipped contract profiles likewise cannot compile
+   and human-readable meaning. Human-facing labels and explanations are also
+   pairwise unique across the contract, field, diagnosis, run-state, execution-
+   mode, and verification registries, so two concepts cannot become
+   presentation aliases. Shipped contract profiles likewise cannot compile
    with duplicate ids, empty fields, duplicate requirements, inverted record
    bounds, or a zero freshness window. Replayed custom contracts also reject
    invalid record ranges and zero freshness windows before validation can use

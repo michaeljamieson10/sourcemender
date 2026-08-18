@@ -264,6 +264,10 @@ const _: () = {
                 RUN_STATE_SPECS[prior].wire_name,
                 RUN_STATE_SPECS[index].wire_name
             ));
+            assert!(!strings_equal(
+                RUN_STATE_SPECS[prior].summary,
+                RUN_STATE_SPECS[index].summary
+            ));
             prior += 1;
         }
         index += 1;

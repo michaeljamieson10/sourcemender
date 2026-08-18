@@ -161,6 +161,10 @@ const _: () = {
                 ISSUE_SPECS[prior].wire_name,
                 ISSUE_SPECS[index].wire_name
             ));
+            assert!(!strings_equal(
+                ISSUE_SPECS[prior].summary,
+                ISSUE_SPECS[index].summary
+            ));
             prior += 1;
         }
         index += 1;

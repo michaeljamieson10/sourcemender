@@ -68,6 +68,9 @@ proof-backed row for every equally weighted judging criterion.
 `make docs` renders public and private Rust items with warnings denied, so the
 module-level design notes and internal policy registries are browsable as one
 linked reference without making them part of the supported public API.
+Those registries prove both stable machine spellings and distinct human
+explanations at compile time; adding a concept with an ambiguous demo label is
+a build failure rather than a presentation surprise.
 
 The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,

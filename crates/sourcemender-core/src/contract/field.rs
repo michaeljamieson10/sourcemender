@@ -195,6 +195,10 @@ const _: () = {
                 FIELD_SPECS[prior].wire_name,
                 FIELD_SPECS[index].wire_name
             ));
+            assert!(!strings_equal(
+                FIELD_SPECS[prior].description,
+                FIELD_SPECS[index].description
+            ));
             prior += 1;
         }
         index += 1;

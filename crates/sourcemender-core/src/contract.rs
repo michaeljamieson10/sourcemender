@@ -111,6 +111,10 @@ const _: () = {
                 CONTRACT_SPECS[prior_spec_index].contract_id,
                 spec.contract_id
             ));
+            assert!(!strings_equal(
+                CONTRACT_SPECS[prior_spec_index].label,
+                spec.label
+            ));
             prior_spec_index += 1;
         }
 

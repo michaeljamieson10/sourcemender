@@ -102,6 +102,10 @@ const _: () = {
                 RUN_MODE_SPECS[prior].wire_name,
                 RUN_MODE_SPECS[index].wire_name
             ));
+            assert!(!strings_equal(
+                RUN_MODE_SPECS[prior].banner,
+                RUN_MODE_SPECS[index].banner
+            ));
             prior += 1;
         }
         index += 1;

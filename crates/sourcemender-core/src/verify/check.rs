@@ -148,6 +148,10 @@ const _: () = {
                 CHECK_SPECS[prior].proof_label,
                 CHECK_SPECS[index].proof_label
             ));
+            assert!(!strings_equal(
+                CHECK_SPECS[prior].title,
+                CHECK_SPECS[index].title
+            ));
             prior += 1;
         }
         index += 1;
