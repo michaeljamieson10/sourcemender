@@ -786,6 +786,21 @@ fn a_persisted_document_from_a_future_schema_is_refused() {
 }
 
 #[test]
+fn an_oversized_persisted_document_is_refused_before_parsing() {
+    let raw = vec![b' '; sourcemender_core::MAX_PAYLOAD_BYTES + 1];
+    let outcome = validate_document_bytes(&raw, &strict(), now());
+
+    assert_eq!(outcome.report.payload_bytes, raw.len());
+    assert_eq!(outcome.report.record_count, 0);
+    assert_eq!(outcome.report.issues.len(), 1);
+    assert_eq!(
+        outcome.report.issues[0].code,
+        IssueCode::ResearchUnexpectedShape
+    );
+    assert!(outcome.report.issues[0].detail.contains("bounded limit"));
+}
+
+#[test]
 fn a_well_formed_persisted_document_revalidates() {
     let document = validate_payload(&payload(&[complete_record()]), &strict(), now())
         .document

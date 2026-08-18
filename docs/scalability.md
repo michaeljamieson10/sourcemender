@@ -9,7 +9,7 @@ not claim distributed production throughput.
 
 | Resource | Bound | Enforced in | Failure behavior |
 | --- | ---: | --- | --- |
-| Raw validation payload | 16 MiB | `validate::MAX_PAYLOAD_BYTES` | Reject before JSON parsing |
+| Raw collector payload or persisted document | 16 MiB | `validate::MAX_PAYLOAD_BYTES` | Reject before JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |

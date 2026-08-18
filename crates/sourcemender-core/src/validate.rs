@@ -257,6 +257,17 @@ pub fn validate_document_bytes(
         document: None,
     };
 
+    if raw.len() > MAX_PAYLOAD_BYTES {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            format!(
+                "persisted document is {} bytes; the bounded limit is {MAX_PAYLOAD_BYTES}",
+                raw.len()
+            ),
+        ));
+        return failed(issues);
+    }
+
     let Ok(mut value) = serde_json::from_slice::<Value>(raw) else {
         issues.push(ValidationIssue::new(
             IssueCode::ResearchNotJson,
