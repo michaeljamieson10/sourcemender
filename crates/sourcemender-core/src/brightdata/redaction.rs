@@ -118,7 +118,7 @@ fn redact_generic_secrets(text: &str) -> String {
 }
 
 /// Byte length of the credential alphabet immediately after a bearer header.
-pub(crate) fn bearer_credential_len(after_header: &str) -> usize {
+fn bearer_credential_len(after_header: &str) -> usize {
     after_header
         .chars()
         .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
