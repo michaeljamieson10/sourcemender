@@ -25,6 +25,20 @@ impl FingerprintWriter {
         Self(Sha256::new())
     }
 
+    /// Start the established `namespace + "\\n" + payload` protocol.
+    #[must_use]
+    pub fn namespaced(namespace: &str) -> Self {
+        let mut writer = Self::new();
+        writer.update(namespace);
+        writer.update(b"\n");
+        writer
+    }
+
+    /// Add exact bytes to the digest without an intermediate buffer.
+    pub fn update(&mut self, bytes: impl AsRef<[u8]>) {
+        self.0.update(bytes.as_ref());
+    }
+
     /// Finish the stream and return its exact digest.
     #[must_use]
     pub fn finish(self) -> Fingerprint {
@@ -40,7 +54,7 @@ impl Default for FingerprintWriter {
 
 impl Write for FingerprintWriter {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.update(bytes);
+        self.update(bytes);
         Ok(bytes.len())
     }
 
@@ -269,6 +283,17 @@ mod tests {
         writer.write_all(b"stream").unwrap();
 
         assert_eq!(writer.finish(), Fingerprint::sha256(b"canonical stream"));
+    }
+
+    #[test]
+    fn namespaced_writer_retains_the_established_protocol() {
+        let mut writer = FingerprintWriter::namespaced("observation");
+        writer.update(b"{\"domain\":\"audio\"}");
+
+        assert_eq!(
+            writer.finish(),
+            Fingerprint::sha256_namespaced("observation", b"{\"domain\":\"audio\"}")
+        );
     }
 
     #[test]

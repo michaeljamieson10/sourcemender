@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
-use crate::text::{collapse_whitespace_ascii_lowercase, equals_any_ascii_case};
+use crate::text::equals_any_ascii_case;
 
 mod date;
 mod persistence;
@@ -238,14 +238,30 @@ impl ResearchOpportunity {
     /// revisions, so they are deliberately excluded from identity.
     #[must_use]
     pub fn identity(&self) -> Fingerprint {
-        let normalized_title = collapse_whitespace_ascii_lowercase(&self.title);
-        let url = self
-            .event_url
-            .as_str()
-            .trim_end_matches('/')
-            .to_ascii_lowercase();
-        let identity_parts: [&[u8]; 3] = [normalized_title.as_bytes(), b"\n", url.as_bytes()];
-        Fingerprint::sha256_namespaced_parts("research-opportunity", identity_parts)
+        let mut writer = FingerprintWriter::namespaced("research-opportunity");
+        update_collapsed_ascii_lowercase(&mut writer, &self.title);
+        writer.update(b"\n");
+        update_ascii_lowercase(&mut writer, self.event_url.as_str().trim_end_matches('/'));
+        writer.finish()
+    }
+}
+
+/// Feed a whitespace-collapsed, ASCII-lowercase view into an existing digest.
+fn update_collapsed_ascii_lowercase(writer: &mut FingerprintWriter, value: &str) {
+    for (index, word) in value.split_whitespace().enumerate() {
+        if index != 0 {
+            writer.update(b" ");
+        }
+        update_ascii_lowercase(writer, word);
+    }
+}
+
+/// Feed an ASCII-lowercase view while preserving every non-ASCII scalar.
+fn update_ascii_lowercase(writer: &mut FingerprintWriter, value: &str) {
+    let mut encoded = [0_u8; 4];
+    for character in value.chars() {
+        let lowered = character.to_ascii_lowercase();
+        writer.update(lowered.encode_utf8(&mut encoded).as_bytes());
     }
 }
 
@@ -588,8 +604,10 @@ mod tests {
 
     #[test]
     fn identity_retains_the_established_fingerprint_protocol() {
-        let opportunity = sample();
-        let normalized_title = collapse_whitespace_ascii_lowercase(&opportunity.title);
+        let mut opportunity = sample();
+        opportunity.title = "  ÉCLAIR\u{2003}GPU Challenge  ".to_owned();
+        opportunity.event_url = SourceUrl::parse("https://example.com/Event/Final/").unwrap();
+        let normalized_title = crate::text::collapse_whitespace_ascii_lowercase(&opportunity.title);
         let url = opportunity
             .event_url
             .as_str()
