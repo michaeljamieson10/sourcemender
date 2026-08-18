@@ -3,6 +3,43 @@
 use serde::{Deserialize, Serialize};
 
 use super::{ScraperOperation, API_KEY_ENV, CLI_BINARY, CLI_PACKAGE};
+use crate::text::strings_equal;
+
+/// Complete ambient environment admitted across the Bright Data boundary.
+const WORKER_ENVIRONMENT_ALLOWLIST: [&str; 10] = [
+    API_KEY_ENV,
+    // Executable and credential-store discovery.
+    "PATH",
+    "HOME",
+    "XDG_CONFIG_HOME",
+    // npx needs a writable cache and temp directory.
+    "TMPDIR",
+    "NPM_CONFIG_CACHE",
+    // Deterministic, machine-readable output.
+    "NO_COLOR",
+    "CI",
+    // Text handling.
+    "LANG",
+    "LC_ALL",
+];
+
+// Environment policy is a set even though its stable declaration order is
+// useful to reviewers. Refuse an accidental duplicate while compiling.
+const _: () = {
+    let mut index = 0;
+    while index < WORKER_ENVIRONMENT_ALLOWLIST.len() {
+        assert!(!WORKER_ENVIRONMENT_ALLOWLIST[index].is_empty());
+        let mut prior = 0;
+        while prior < index {
+            assert!(!strings_equal(
+                WORKER_ENVIRONMENT_ALLOWLIST[prior],
+                WORKER_ENVIRONMENT_ALLOWLIST[index]
+            ));
+            prior += 1;
+        }
+        index += 1;
+    }
+};
 
 /// How the Bright Data executable was located.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,20 +136,5 @@ impl ResolvedBinary {
 /// of argv, where `ps` would expose it to any local user.
 #[must_use]
 pub const fn environment_allowlist() -> &'static [&'static str] {
-    &[
-        API_KEY_ENV,
-        // Executable and credential-store discovery.
-        "PATH",
-        "HOME",
-        "XDG_CONFIG_HOME",
-        // npx needs a writable cache and temp directory.
-        "TMPDIR",
-        "NPM_CONFIG_CACHE",
-        // Deterministic, machine-readable output.
-        "NO_COLOR",
-        "CI",
-        // Text handling.
-        "LANG",
-        "LC_ALL",
-    ]
+    &WORKER_ENVIRONMENT_ALLOWLIST
 }
