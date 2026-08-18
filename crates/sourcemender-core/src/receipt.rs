@@ -72,14 +72,17 @@ pub struct ValidationSummary {
     /// Pass/fail result of the deterministic gate.
     pub status: ValidationStatus,
     /// Extraction contract used for the verdict.
+    #[serde(deserialize_with = "persistence::deserialize_contract_id")]
     pub contract_id: String,
     /// Number of records observed in the payload.
     pub record_count: usize,
     /// SHA-256 identity of the exact payload bytes.
     pub payload_fingerprint: Fingerprint,
     /// Codes only. The detail text stays in the per-run validation file.
+    #[serde(deserialize_with = "persistence::deserialize_issue_codes")]
     pub issue_codes: Vec<IssueCode>,
     /// The fields a repair had to recover, when the failure was field-scoped.
+    #[serde(deserialize_with = "persistence::deserialize_failing_fields")]
     pub failing_fields: Vec<String>,
 }
 
@@ -813,6 +816,35 @@ mod tests {
             "path": format!("outputs/{}", "x".repeat(505))
         }]);
         assert!(serde_json::from_value::<RunReceipt>(long_path).is_err());
+    }
+
+    #[test]
+    fn persisted_validation_summaries_use_the_registered_vocabulary() {
+        let receipt = serde_json::to_value(healed_receipt()).unwrap();
+
+        let mut duplicate_code = receipt.clone();
+        let code = duplicate_code["initial_validation"]["issue_codes"][0].clone();
+        duplicate_code["initial_validation"]["issue_codes"]
+            .as_array_mut()
+            .unwrap()
+            .push(code);
+        assert!(serde_json::from_value::<RunReceipt>(duplicate_code).is_err());
+
+        let mut duplicate_field = receipt.clone();
+        let field = duplicate_field["initial_validation"]["failing_fields"][0].clone();
+        duplicate_field["initial_validation"]["failing_fields"]
+            .as_array_mut()
+            .unwrap()
+            .push(field);
+        assert!(serde_json::from_value::<RunReceipt>(duplicate_field).is_err());
+
+        let mut unknown_field = receipt.clone();
+        unknown_field["initial_validation"]["failing_fields"] = json!(["future_field"]);
+        assert!(serde_json::from_value::<RunReceipt>(unknown_field).is_err());
+
+        let mut long_contract = receipt;
+        long_contract["initial_validation"]["contract_id"] = json!("x".repeat(129));
+        assert!(serde_json::from_value::<RunReceipt>(long_contract).is_err());
     }
 
     #[test]

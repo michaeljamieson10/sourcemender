@@ -15,6 +15,7 @@ not claim distributed production throughput.
 | Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
 | Validation diagnostics | 1,024 | `validate::MAX_VALIDATION_ISSUES` | Keep the earliest deterministic failures |
 | Diagnostic field / detail | 128 / 240 characters | `issue::ValidationIssue` | Normalize and truncate before persistence |
+| Receipt diagnosis | 26 codes / 18 fields | `receipt::persistence` | Refuse unknown or duplicate vocabulary during replay |
 | Unknown-field examples per record | 32 | `validate::record` | Preserve room for actionable known-field failures |
 | Records in shipped contracts | 1–500 | `ExtractionContract` | Reject collapse or excess; validate at most the contract ceiling |
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
