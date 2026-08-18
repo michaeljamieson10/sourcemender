@@ -79,7 +79,8 @@ limits rather than walking an arbitrarily long rejected value more than
 necessary.
 
 Content identities feed ordered protocol parts directly into SHA-256 instead of
-joining complete title/URL, prompt, or repair-field payloads first.
+joining complete title/URL, prompt, repair-field, or proposal-status payloads
+first.
 
 Those choices keep transient memory proportional to the admitted payload and
 its bounded normalized result. A future streaming parser could lower the

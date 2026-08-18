@@ -195,16 +195,18 @@ impl HealProposal {
     /// must not silently apply to a different one produced later.
     #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
-        Fingerprint::sha256_namespaced(
-            "research-heal-proposal",
-            format!(
-                "{}\n{}\n{}\n{}",
-                self.collector_id.as_str(),
-                self.status,
-                self.request_fingerprint.to_hex(),
-                self.response_fingerprint.to_hex()
-            ),
-        )
+        let request = self.request_fingerprint.to_hex();
+        let response = self.response_fingerprint.to_hex();
+        let parts: [&[u8]; 7] = [
+            self.collector_id.as_str().as_bytes(),
+            b"\n",
+            self.status.as_bytes(),
+            b"\n",
+            request.as_bytes(),
+            b"\n",
+            response.as_bytes(),
+        ];
+        Fingerprint::sha256_namespaced_parts("research-heal-proposal", parts)
     }
 }
 
@@ -407,5 +409,29 @@ mod tests {
         let mut later = base.clone();
         later.proposed_at = UtcTimestamp::parse("2026-08-17T14:00:00Z").unwrap();
         assert_eq!(base.fingerprint(), later.fingerprint());
+    }
+
+    #[test]
+    fn proposal_fingerprints_retain_the_established_wire_protocol() {
+        let proposal = HealProposal {
+            collector_id: collector(),
+            status: "awaiting_approval".to_owned(),
+            next_step: None,
+            response_fingerprint: Fingerprint::sha256(b"response"),
+            request_fingerprint: Fingerprint::sha256(b"request"),
+            proposed_at: now(),
+        };
+        let legacy_payload = format!(
+            "{}\n{}\n{}\n{}",
+            proposal.collector_id.as_str(),
+            proposal.status,
+            proposal.request_fingerprint.to_hex(),
+            proposal.response_fingerprint.to_hex()
+        );
+
+        assert_eq!(
+            proposal.fingerprint(),
+            Fingerprint::sha256_namespaced("research-heal-proposal", legacy_payload)
+        );
     }
 }
