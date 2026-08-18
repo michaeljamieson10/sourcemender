@@ -201,9 +201,11 @@ requirements text uses the shared whitespace normalizer to append its retained
 prefix in place, so constructing a prompt does not create one short-lived
 excerpt allocation per record.
 
-Privacy scanning borrows ordinary payload text and performs ASCII policy-token
-matching without lowercase copies. It allocates a scrubbed view only when a
-project-artifact route actually appears. Filesystem-token admission checks the
+Privacy scanning borrows both the bounded raw payload and its already parsed
+JSON tree, catching encoded strings without allocating a second decoded tree or
+lowercase copies. Malformed JSON still receives the raw scan before refusal. It
+allocates a scrubbed view only when a project-artifact route actually appears.
+Filesystem-token admission checks the
 second Unicode scalar directly and scans home-path separators once rather than
 recounting a long rejected token. Canonical project-artifact routes scan percent-encoded
 path syntax in one pass, and invalid UTF-8 offsets at the URL-slug exemption

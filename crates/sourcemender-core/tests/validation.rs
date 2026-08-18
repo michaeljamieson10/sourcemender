@@ -323,6 +323,60 @@ fn a_private_absolute_path_in_the_payload_is_refused() {
 }
 
 #[test]
+fn json_escapes_cannot_hide_credentials_or_private_paths() {
+    let mut secret_record = complete_record();
+    secret_record["requirements_summary"] =
+        json!(format!("Use sk-live{} to authenticate.", "X".repeat(20)));
+    let secret_raw = String::from_utf8(payload(&[secret_record]))
+        .unwrap()
+        .replace("sk-live", "\\u0073k-live");
+    assert_rejected_with(
+        secret_raw.as_bytes(),
+        &strict(),
+        IssueCode::ResearchSecretLeak,
+    );
+
+    let mut path_record = complete_record();
+    path_record["eligibility_summary"] = json!("See /home/operator/private/rules.txt");
+    let path_raw = String::from_utf8(payload(&[path_record]))
+        .unwrap()
+        .replace("/home", "\\u002fhome");
+    assert_rejected_with(
+        path_raw.as_bytes(),
+        &strict(),
+        IssueCode::ResearchPrivatePath,
+    );
+}
+
+#[test]
+fn malformed_json_is_still_scanned_before_its_parse_failure() {
+    let raw = format!(r#"{{"title":"sk-live{}"#, "X".repeat(20));
+
+    assert_eq!(
+        codes(raw.as_bytes(), &strict()),
+        [IssueCode::ResearchSecretLeak, IssueCode::ResearchNotJson]
+    );
+}
+
+#[test]
+fn decoded_secret_detection_keeps_precedence_over_an_escaped_private_path() {
+    let mut record = complete_record();
+    record["eligibility_summary"] = json!(format!(
+        "Use sk-live{} from /home/operator/private/rules.txt",
+        "X".repeat(20)
+    ));
+    let raw = String::from_utf8(payload(&[record]))
+        .unwrap()
+        .replace("sk-live", "\\u0073k-live")
+        .replace("/home", "\\u002fhome");
+
+    assert_eq!(
+        codes(raw.as_bytes(), &strict()),
+        [IssueCode::ResearchSecretLeak]
+    );
+}
+
+#[test]
 fn credential_detection_keeps_precedence_over_private_path_detection() {
     let mut record = complete_record();
     record["eligibility_summary"] = json!(format!(
@@ -1069,6 +1123,24 @@ fn privacy_scanning_covers_the_complete_document_envelope() {
             IssueCode::ResearchPrivatePath | IssueCode::ResearchSecretLeak
         )));
     }
+
+    let mut document = serde_json::to_value(
+        validate_payload(&payload(&[complete_record()]), &strict(), now())
+            .document
+            .unwrap(),
+    )
+    .unwrap();
+    document["debug_token"] = json!(format!("sk-live{}", "X".repeat(20)));
+    let escaped = String::from_utf8(serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .replace("sk-live", "\\u0073k-live");
+    let outcome = validate_document_bytes(escaped.as_bytes(), &strict(), now());
+
+    assert_eq!(outcome.report.status, ValidationStatus::Failed);
+    assert!(outcome
+        .report
+        .codes()
+        .contains(&IssueCode::ResearchSecretLeak));
 }
 
 #[test]

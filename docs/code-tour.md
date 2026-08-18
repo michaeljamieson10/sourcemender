@@ -70,7 +70,9 @@ The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,
 `record/field.rs` parses each typed value, while `issue/code.rs` registers every
 stable machine-readable rejection identity and `issue.rs` attaches record and
-field context. Contract requiredness applies at those typed readers too: a
+field context. Payload privacy scans cover both the raw envelope and decoded
+JSON keys and strings, so Unicode escapes cannot hide credential or private-path
+shapes. Contract requiredness applies at those typed readers too: a
 required key must contain meaningful text or a recognized vocabulary value,
 not merely exist as a blank or unknown JSON string. That issue boundary also
 bounds operator text and redacts recognized credential or private-path shapes

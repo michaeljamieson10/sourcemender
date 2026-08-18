@@ -61,15 +61,18 @@ pub(super) fn extract_records(
         issues.push(ValidationIssue::new(code, non_structured_detail(code)));
         return None;
     }
-    scan_for_leaks(text, issues);
-
-    let Ok(value) = serde_json::from_str::<Value>(text) else {
-        issues.push(ValidationIssue::new(
-            IssueCode::ResearchNotJson,
-            "payload did not parse as JSON",
-        ));
-        return None;
+    let value = match serde_json::from_str::<Value>(text) {
+        Ok(value) => value,
+        Err(_) => {
+            scan_for_leaks(text, None, issues);
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchNotJson,
+                "payload did not parse as JSON",
+            ));
+            return None;
+        }
     };
+    scan_for_leaks(text, Some(&value), issues);
 
     records_from_value(value, issues)
 }
@@ -272,18 +275,66 @@ const fn non_structured_detail(code: IssueCode) -> &'static str {
 }
 
 /// Refuse to persist a payload that carries credential-shaped or private text.
-pub(super) fn scan_for_leaks(text: &str, issues: &mut Vec<ValidationIssue>) {
-    if let Some(prefix) = crate::brightdata::secret_prefix_outside_url(text) {
-        issues.push(ValidationIssue::new(
-            IssueCode::ResearchSecretLeak,
-            format!("payload contains a `{prefix}` credential-shaped token"),
-        ));
-        return;
+///
+/// Raw text covers malformed JSON. The decoded tree closes the equivalent
+/// valid-JSON path where `\u` escapes hide a prefix or absolute path until
+/// after parsing.
+pub(super) fn scan_for_leaks(
+    text: &str,
+    decoded: Option<&Value>,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    let mut scan = LeakScan::default();
+    scan.inspect_text(text);
+    if let Some(value) = decoded {
+        scan.inspect_value(value);
     }
-    if contains_private_path(text) {
-        issues.push(ValidationIssue::new(
-            IssueCode::ResearchPrivatePath,
-            "payload contains a private absolute filesystem path",
-        ));
+    scan.report(issues);
+}
+
+#[derive(Default)]
+struct LeakScan {
+    secret_prefix: Option<&'static str>,
+    private_path: bool,
+}
+
+impl LeakScan {
+    fn inspect_text(&mut self, text: &str) {
+        if self.secret_prefix.is_none() {
+            self.secret_prefix = crate::brightdata::secret_prefix_outside_url(text);
+        }
+        self.private_path |= contains_private_path(text);
+    }
+
+    fn inspect_value(&mut self, value: &Value) {
+        match value {
+            Value::String(text) => self.inspect_text(text),
+            Value::Array(items) => {
+                for item in items {
+                    self.inspect_value(item);
+                }
+            }
+            Value::Object(object) => {
+                for (key, value) in object {
+                    self.inspect_text(key);
+                    self.inspect_value(value);
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+
+    fn report(self, issues: &mut Vec<ValidationIssue>) {
+        if let Some(prefix) = self.secret_prefix {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchSecretLeak,
+                format!("payload contains a `{prefix}` credential-shaped token"),
+            ));
+        } else if self.private_path {
+            issues.push(ValidationIssue::new(
+                IssueCode::ResearchPrivatePath,
+                "payload contains a private absolute filesystem path",
+            ));
+        }
     }
 }
