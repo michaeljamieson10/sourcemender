@@ -25,6 +25,18 @@ pub(super) enum StopReason {
     TerminationRequested,
 }
 
+/// Concurrent stop observations collected during one supervision poll.
+///
+/// Named fields keep the priority function auditable when several conditions
+/// become visible together.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct StopObservations {
+    pub(super) capture_failed: bool,
+    pub(super) output_limit: Option<usize>,
+    pub(super) timed_out: Option<Duration>,
+    pub(super) termination_requested: bool,
+}
+
 pub(super) fn prepare_signal_forwarding() -> Result<(), WorkerProcessError> {
     TERMINATION_REQUESTED.store(false, Ordering::Release);
     SIGNAL_HANDLER
@@ -59,12 +71,13 @@ pub(super) fn supervise_child(
             return Ok(status);
         }
 
-        if let Some(reason) = select_stop_reason(
-            capture.failed(),
-            capture.exceeded_limit().then_some(capture.output_limit()),
-            (started.elapsed() >= timeout).then_some(timeout),
-            TERMINATION_REQUESTED.load(Ordering::Acquire),
-        ) {
+        let observations = StopObservations {
+            capture_failed: capture.failed(),
+            output_limit: capture.exceeded_limit().then_some(capture.output_limit()),
+            timed_out: (started.elapsed() >= timeout).then_some(timeout),
+            termination_requested: TERMINATION_REQUESTED.load(Ordering::Acquire),
+        };
+        if let Some(reason) = select_stop_reason(observations) {
             return stop_child(child, reason);
         }
 
@@ -77,19 +90,14 @@ pub(super) fn supervise_child(
 /// Capture integrity wins over size, size wins over time, and all three win
 /// over an operator signal. This keeps the most specific primary failure while
 /// still guaranteeing that every stop path terminates the complete tree.
-pub(super) const fn select_stop_reason(
-    capture_failed: bool,
-    output_limit: Option<usize>,
-    timed_out: Option<Duration>,
-    termination_requested: bool,
-) -> Option<StopReason> {
-    if capture_failed {
+pub(super) const fn select_stop_reason(observations: StopObservations) -> Option<StopReason> {
+    if observations.capture_failed {
         Some(StopReason::CaptureFailed)
-    } else if let Some(limit) = output_limit {
+    } else if let Some(limit) = observations.output_limit {
         Some(StopReason::OutputTooLarge(limit))
-    } else if let Some(timeout) = timed_out {
+    } else if let Some(timeout) = observations.timed_out {
         Some(StopReason::TimedOut(timeout))
-    } else if termination_requested {
+    } else if observations.termination_requested {
         Some(StopReason::TerminationRequested)
     } else {
         None

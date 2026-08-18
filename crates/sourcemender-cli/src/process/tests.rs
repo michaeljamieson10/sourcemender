@@ -143,23 +143,40 @@ fn a_broken_wait_handle_fails_closed_instead_of_leaving_pipe_readers_blocked() {
 
 #[test]
 fn supervision_reports_the_most_specific_concurrent_stop_reason() {
-    use super::supervision::{select_stop_reason, StopReason};
+    use super::supervision::{select_stop_reason, StopObservations, StopReason};
 
     assert_eq!(
-        select_stop_reason(true, Some(9), Some(Duration::from_secs(1)), true),
+        select_stop_reason(StopObservations {
+            capture_failed: true,
+            output_limit: Some(9),
+            timed_out: Some(Duration::from_secs(1)),
+            termination_requested: true,
+        }),
         Some(StopReason::CaptureFailed)
     );
     assert_eq!(
-        select_stop_reason(false, Some(9), Some(Duration::from_secs(1)), true),
+        select_stop_reason(StopObservations {
+            output_limit: Some(9),
+            timed_out: Some(Duration::from_secs(1)),
+            termination_requested: true,
+            ..StopObservations::default()
+        }),
         Some(StopReason::OutputTooLarge(9))
     );
     assert_eq!(
-        select_stop_reason(false, None, Some(Duration::from_secs(1)), true),
+        select_stop_reason(StopObservations {
+            timed_out: Some(Duration::from_secs(1)),
+            termination_requested: true,
+            ..StopObservations::default()
+        }),
         Some(StopReason::TimedOut(Duration::from_secs(1)))
     );
     assert_eq!(
-        select_stop_reason(false, None, None, true),
+        select_stop_reason(StopObservations {
+            termination_requested: true,
+            ..StopObservations::default()
+        }),
         Some(StopReason::TerminationRequested)
     );
-    assert_eq!(select_stop_reason(false, None, None, false), None);
+    assert_eq!(select_stop_reason(StopObservations::default()), None);
 }
