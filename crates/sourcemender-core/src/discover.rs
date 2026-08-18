@@ -301,6 +301,26 @@ mod tests {
     }
 
     #[test]
+    fn admitted_discovery_reports_round_trip_without_wire_changes() {
+        let report = parse(&json!([
+            {
+                "url": "https://example.com/a",
+                "title": "Alpha",
+                "snippet": "Official rules",
+                "relevance": 95
+            },
+            {"url": "https://example.org/b", "title": "Beta", "relevance": 40}
+        ]))
+        .unwrap();
+
+        let encoded = serde_json::to_vec(&report).unwrap();
+        let decoded: DiscoveryReport = serde_json::from_slice(&encoded).unwrap();
+
+        assert_eq!(decoded, report);
+        assert_eq!(serde_json::to_vec(&decoded).unwrap(), encoded);
+    }
+
+    #[test]
     fn persisted_reports_reapply_source_and_request_bounds() {
         let report = parse(&json!([
             {"url": "https://example.com/a", "title": "Alpha", "relevance": 95},
