@@ -183,63 +183,7 @@ pub fn parse_analysis(
         .as_object()
         .ok_or(AnalysisError::MissingField { field: "ranked" })?;
 
-    let ranked_value = object
-        .get("ranked")
-        .and_then(serde_json::Value::as_array)
-        .ok_or(AnalysisError::MissingField { field: "ranked" })?;
-    if ranked_value.is_empty() {
-        return Err(AnalysisError::EmptyRanking);
-    }
-    if ranked_value.len() > MAX_RANKED_ENTRIES {
-        return Err(AnalysisError::TooManyRanked {
-            actual: ranked_value.len(),
-        });
-    }
-
-    let mut ranked = Vec::with_capacity(ranked_value.len());
-    for entry in ranked_value {
-        let title = entry
-            .get("title")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default()
-            .trim()
-            .to_owned();
-        if title.is_empty() {
-            return Err(AnalysisError::Blank { field: "title" });
-        }
-        // Titles are compared after whitespace and case normalization so a
-        // cosmetic difference is not treated as a hallucination, but an
-        // opportunity the collector never returned always is.
-        if !request
-            .permitted_titles
-            .iter()
-            .any(|permitted| normalize_title(permitted) == normalize_title(&title))
-        {
-            return Err(AnalysisError::HallucinatedTitle { title });
-        }
-        // A missing or non-numeric score used to become 0, which is a ranking
-        // this code invented rather than one the model returned.
-        let score = entry
-            .get("score")
-            .and_then(serde_json::Value::as_u64)
-            .ok_or(AnalysisError::MissingField { field: "score" })?;
-        if score > 100 {
-            return Err(AnalysisError::ScoreOutOfRange {
-                title,
-                actual: score,
-            });
-        }
-        // The rationale is the model's justification; an empty one is not a
-        // ranking anyone can review, so it gets the same treatment as the other
-        // prose fields.
-        let why = bounded_prose(entry.get("why"), "why", MAX_RATIONALE_CHARS)?;
-        ranked.push(RankedOpportunity {
-            title,
-            score: u32::try_from(score).unwrap_or(0),
-            why,
-        });
-    }
-    ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
+    let ranked = parse_ranking(object.get("ranked"), &request.permitted_titles)?;
 
     let briefing = bounded_prose(object.get("briefing"), "briefing", MAX_BRIEFING_CHARS)?;
     let narration = bounded_prose(object.get("narration"), "narration", MAX_NARRATION_CHARS)?;
@@ -254,6 +198,75 @@ pub fn parse_analysis(
         request_fingerprint: request.fingerprint(),
         response_fingerprint: Fingerprint::sha256(raw),
         analyzed_at,
+    })
+}
+
+/// Parse and deterministically order the model's ranking.
+fn parse_ranking(
+    value: Option<&serde_json::Value>,
+    permitted_titles: &[String],
+) -> Result<Vec<RankedOpportunity>, AnalysisError> {
+    let ranked_value = value
+        .and_then(serde_json::Value::as_array)
+        .ok_or(AnalysisError::MissingField { field: "ranked" })?;
+    if ranked_value.is_empty() {
+        return Err(AnalysisError::EmptyRanking);
+    }
+    if ranked_value.len() > MAX_RANKED_ENTRIES {
+        return Err(AnalysisError::TooManyRanked {
+            actual: ranked_value.len(),
+        });
+    }
+
+    let mut ranked = Vec::with_capacity(ranked_value.len());
+    for entry in ranked_value {
+        ranked.push(parse_ranked_entry(entry, permitted_titles)?);
+    }
+    ranked.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
+    Ok(ranked)
+}
+
+/// Validate one model-authored ranking against the collected title allowlist.
+fn parse_ranked_entry(
+    entry: &serde_json::Value,
+    permitted_titles: &[String],
+) -> Result<RankedOpportunity, AnalysisError> {
+    let title = entry
+        .get("title")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    if title.is_empty() {
+        return Err(AnalysisError::Blank { field: "title" });
+    }
+    // Cosmetic case/whitespace drift is tolerated; a title the collector never
+    // returned is always a hallucination.
+    if !permitted_titles
+        .iter()
+        .any(|permitted| normalize_title(permitted) == normalize_title(&title))
+    {
+        return Err(AnalysisError::HallucinatedTitle { title });
+    }
+
+    // A missing or non-numeric score must not silently become a ranking this
+    // code invented.
+    let score = entry
+        .get("score")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or(AnalysisError::MissingField { field: "score" })?;
+    if score > 100 {
+        return Err(AnalysisError::ScoreOutOfRange {
+            title,
+            actual: score,
+        });
+    }
+    let why = bounded_prose(entry.get("why"), "why", MAX_RATIONALE_CHARS)?;
+
+    Ok(RankedOpportunity {
+        title,
+        score: u32::try_from(score).unwrap_or(0),
+        why,
     })
 }
 
