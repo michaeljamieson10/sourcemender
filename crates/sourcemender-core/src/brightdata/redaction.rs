@@ -20,6 +20,12 @@ pub struct Redactor {
 
 /// The replacement written in place of any redacted value.
 pub const REDACTION_PLACEHOLDER: &str = "[redacted]";
+/// Shorter exact values are too ambiguous to redact without damaging prose.
+const MIN_EXACT_SECRET_CHARS: usize = 8;
+/// Minimum credential characters accepted after a recognized token prefix.
+const MIN_PREFIXED_SECRET_CHARS: usize = 9;
+/// Minimum credential characters accepted after a `Bearer ` header.
+const MIN_BEARER_SECRET_CHARS: usize = 8;
 
 impl Redactor {
     /// Build a redactor from the process environment.
@@ -38,7 +44,9 @@ impl Redactor {
     /// shred unrelated text without protecting anything.
     pub fn add_secret(&mut self, value: &str) {
         let trimmed = value.trim();
-        if trimmed.chars().count() >= 8 && !self.secrets.iter().any(|secret| secret == trimmed) {
+        if trimmed.chars().count() >= MIN_EXACT_SECRET_CHARS
+            && !self.secrets.iter().any(|secret| secret == trimmed)
+        {
             self.secrets.push(trimmed.to_owned());
         }
     }
@@ -145,7 +153,7 @@ fn redact_generic_secrets(text: &str) -> String {
                         .map(char::len_utf8)
                         .sum::<usize>();
                 // A bare prefix with nothing after it is not a token.
-                if token_len > prefix.len() + 8 {
+                if token_len >= prefix.len() + MIN_PREFIXED_SECRET_CHARS {
                     output.push_str(REDACTION_PLACEHOLDER);
                     rest = &rest[token_len..];
                     continue 'outer;
@@ -158,7 +166,7 @@ fn redact_generic_secrets(text: &str) -> String {
             // those would leave unparseable evidence behind. The dot is here
             // because a JWT carries two.
             let token_len = bearer_credential_len(after);
-            if token_len >= 8 {
+            if token_len >= MIN_BEARER_SECRET_CHARS {
                 output.push_str("Bearer ");
                 output.push_str(REDACTION_PLACEHOLDER);
                 rest = &after[token_len..];
@@ -195,7 +203,9 @@ pub(crate) fn secret_prefix_outside_url(text: &str) -> Option<&'static str> {
         while let Some(offset) = text[from..].find(prefix) {
             let start = from + offset;
             let after_prefix = start + prefix.len();
-            if prefix == "Bearer " && bearer_credential_len(&text[after_prefix..]) < 8 {
+            if prefix == "Bearer "
+                && bearer_credential_len(&text[after_prefix..]) < MIN_BEARER_SECRET_CHARS
+            {
                 from = after_prefix;
                 continue;
             }
