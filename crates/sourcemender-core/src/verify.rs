@@ -112,8 +112,8 @@ pub fn verify_run(
 
 fn unreadable_receipt_report(
     now: UtcTimestamp,
-    detail: impl Into<String>,
-    actual: impl Into<String>,
+    detail: impl AsRef<str>,
+    actual: impl AsRef<str>,
 ) -> VerificationReport {
     VerificationReport {
         schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
@@ -569,6 +569,33 @@ mod tests {
             CheckStatus::Failed
         );
         assert!(!report.passed());
+    }
+
+    #[test]
+    fn response_metadata_mismatches_are_bounded_at_the_comparison_row() {
+        let mut fixture = fixture();
+        let response = serde_json::to_vec(&json!({
+            "status": "x".repeat(1_000_000),
+            "next_step": "review and approve"
+        }))
+        .unwrap();
+        let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
+        proposal.response_fingerprint = Fingerprint::sha256(&response);
+        fixture.heal_response = response;
+        fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        let check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::HealResponseFingerprint)
+            .expect("the response proof obligation is registered");
+
+        assert_eq!(check.status, CheckStatus::Failed);
+        assert!(check
+            .expected
+            .as_deref()
+            .is_some_and(|value| value.chars().count() <= 512 && value.ends_with('…')));
     }
 
     /// Deleting evidence is the easiest tamper there is, so an artifact the

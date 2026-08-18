@@ -212,13 +212,8 @@ fn verify_heal_response(
                     actual.short(16),
                 );
             }
-            if let Err(mismatch) = verify_response_metadata(bytes, proposal) {
-                return VerificationCheck::failed(
-                    CheckId::HealResponseFingerprint,
-                    mismatch.detail,
-                    mismatch.expected,
-                    mismatch.actual,
-                );
+            if let Err(check) = verify_response_metadata(bytes, proposal) {
+                return check;
             }
             VerificationCheck::passed(
                 CheckId::HealResponseFingerprint,
@@ -243,42 +238,41 @@ fn verify_heal_response(
 fn verify_response_metadata(
     response: &[u8],
     proposal: &HealProposal,
-) -> Result<(), ResponseMismatch> {
-    let value: Value = serde_json::from_slice(response).map_err(|_| ResponseMismatch {
-        detail: "the hashed Bright Data response is not readable JSON",
-        expected: "the JSON envelope used to create the proposal".to_owned(),
-        actual: "unreadable".to_owned(),
+) -> Result<(), VerificationCheck> {
+    let value: Value = serde_json::from_slice(response).map_err(|_| {
+        VerificationCheck::failed(
+            CheckId::HealResponseFingerprint,
+            "the hashed Bright Data response is not readable JSON",
+            "the JSON envelope used to create the proposal",
+            "unreadable",
+        )
     })?;
     let status = value
         .get("status")
         .and_then(Value::as_str)
         .unwrap_or("unknown");
     if proposal.status != status {
-        return Err(ResponseMismatch {
-            detail: "the proposal status differs from the hashed Bright Data response",
-            expected: status.to_owned(),
-            actual: proposal.status.clone(),
-        });
+        return Err(VerificationCheck::failed(
+            CheckId::HealResponseFingerprint,
+            "the proposal status differs from the hashed Bright Data response",
+            status,
+            &proposal.status,
+        ));
     }
     let next_step = value.get("next_step").and_then(Value::as_str);
     if proposal.next_step.as_deref() != next_step {
-        return Err(ResponseMismatch {
-            detail: "the proposal next step differs from the hashed Bright Data response",
-            expected: option_text(next_step),
-            actual: option_text(proposal.next_step.as_deref()),
-        });
+        return Err(VerificationCheck::failed(
+            CheckId::HealResponseFingerprint,
+            "the proposal next step differs from the hashed Bright Data response",
+            option_text(next_step),
+            option_text(proposal.next_step.as_deref()),
+        ));
     }
     Ok(())
 }
 
-fn option_text(value: Option<&str>) -> String {
-    value.unwrap_or("(absent)").to_owned()
-}
-
-struct ResponseMismatch {
-    detail: &'static str,
-    expected: String,
-    actual: String,
+fn option_text(value: Option<&str>) -> &str {
+    value.unwrap_or("(absent)")
 }
 
 fn verify_heal_proposal(

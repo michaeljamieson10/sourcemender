@@ -215,7 +215,7 @@ impl<'de> Deserialize<'de> for VerificationCheck {
 }
 
 impl VerificationCheck {
-    pub(super) fn passed(id: CheckId, detail: impl Into<String>) -> Self {
+    pub(super) fn passed(id: CheckId, detail: impl AsRef<str>) -> Self {
         Self {
             id,
             title: id.title().to_owned(),
@@ -228,9 +228,9 @@ impl VerificationCheck {
 
     pub(super) fn failed(
         id: CheckId,
-        detail: impl Into<String>,
-        expected: impl Into<String>,
-        actual: impl Into<String>,
+        detail: impl AsRef<str>,
+        expected: impl AsRef<str>,
+        actual: impl AsRef<str>,
     ) -> Self {
         Self {
             id,
@@ -242,7 +242,7 @@ impl VerificationCheck {
         }
     }
 
-    pub(super) fn skipped(id: CheckId, detail: impl Into<String>) -> Self {
+    pub(super) fn skipped(id: CheckId, detail: impl AsRef<str>) -> Self {
         Self {
             id,
             title: id.title().to_owned(),
@@ -279,9 +279,8 @@ impl VerificationCheck {
 }
 
 /// Normalize remote or persisted text into one bounded terminal-safe line.
-fn bounded_check_text(value: impl Into<String>, max: usize) -> String {
-    let value = value.into();
-    bounded_single_line(&value, max, "(empty)")
+fn bounded_check_text(value: impl AsRef<str>, max: usize) -> String {
+    bounded_single_line(value.as_ref(), max, "(empty)")
 }
 
 fn text_is_canonical(value: &str, max: usize) -> bool {

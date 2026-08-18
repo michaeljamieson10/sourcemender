@@ -117,7 +117,9 @@ a normalized copy proportional to rejected input.
 
 Content identities feed ordered protocol parts directly into SHA-256 instead of
 joining complete title/URL, prompt, repair-field, or proposal-status payloads
-first.
+first. Verification mismatches likewise normalize borrowed response metadata
+straight into their 512-character comparison cells rather than copying a whole
+remote field only to truncate it.
 
 Those choices keep transient memory proportional to the admitted payload and
 its bounded normalized result. A future streaming parser could lower the
