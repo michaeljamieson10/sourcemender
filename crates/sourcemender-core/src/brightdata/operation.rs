@@ -226,16 +226,6 @@ impl ScraperOperation {
                 // own `awaiting_approval` state would erase the reviewable step
                 // that makes the repair trustworthy.
             }
-            Self::Discover {
-                query,
-                intent,
-                limit,
-            } => {
-                args.push("discover".to_owned());
-                args.push(query.as_str().to_owned());
-                args.extend(["--intent".to_owned(), intent.as_str().to_owned()]);
-                args.extend(["--num-results".to_owned(), limit.to_string()]);
-            }
             Self::Approve {
                 collector_id,
                 decision,
@@ -260,6 +250,16 @@ impl ScraperOperation {
                     args.push("--auto-save".to_owned());
                 }
                 args.extend(["--url".to_owned(), verify_url.as_str().to_owned()]);
+            }
+            Self::Discover {
+                query,
+                intent,
+                limit,
+            } => {
+                args.push("discover".to_owned());
+                args.push(query.as_str().to_owned());
+                args.extend(["--intent".to_owned(), intent.as_str().to_owned()]);
+                args.extend(["--num-results".to_owned(), limit.to_string()]);
             }
         }
         if let Some(seconds) = self.timeout_class().cli_seconds() {
