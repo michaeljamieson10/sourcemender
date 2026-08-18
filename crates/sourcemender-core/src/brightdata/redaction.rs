@@ -102,25 +102,39 @@ pub(crate) struct LeakScan {
 impl LeakScan {
     /// Inspect one decoded string or a complete raw document.
     pub(crate) fn inspect_text(&mut self, text: &str) {
+        if self.complete() {
+            return;
+        }
         if self.secret_prefix.is_none() {
             self.secret_prefix = secret_prefix_outside_url(text);
         }
-        self.private_path |= sourcemender_foundation::contains_private_path(text);
+        if !self.private_path {
+            self.private_path = sourcemender_foundation::contains_private_path(text);
+        }
     }
 
     /// Inspect every string value and object key in a parsed JSON tree.
     pub(crate) fn inspect_json(&mut self, value: &Value) {
+        if self.complete() {
+            return;
+        }
         match value {
             Value::String(text) => self.inspect_text(text),
             Value::Array(items) => {
                 for item in items {
                     self.inspect_json(item);
+                    if self.complete() {
+                        break;
+                    }
                 }
             }
             Value::Object(object) => {
                 for (key, value) in object {
                     self.inspect_text(key);
                     self.inspect_json(value);
+                    if self.complete() {
+                        break;
+                    }
                 }
             }
             Value::Null | Value::Bool(_) | Value::Number(_) => {}
@@ -135,6 +149,11 @@ impl LeakScan {
     /// Whether any inspected text contained a private absolute path.
     pub(crate) const fn contains_private_path(&self) -> bool {
         self.private_path
+    }
+
+    /// Whether later text cannot add a finding any consumer observes.
+    const fn complete(&self) -> bool {
+        self.secret_prefix.is_some() && self.private_path
     }
 }
 
@@ -193,6 +212,11 @@ fn bearer_credential_len(after_header: &str) -> usize {
 ///
 /// Payload and receipt admission both use this exact scan so a value cannot be
 /// safe at one persistence boundary and unsafe at the other.
+///
+/// This persistence gate is deliberately more conservative than display
+/// redaction: a recognized prefix is enough to refuse durable evidence. The
+/// redactor requires a longer token suffix to avoid mangling prose, while this
+/// scan must also catch self-contained markers such as a private-key header.
 pub(crate) fn secret_prefix_outside_url(text: &str) -> Option<&'static str> {
     for prefix in SECRET_TOKEN_PREFIXES
         .iter()
