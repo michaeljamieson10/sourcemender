@@ -298,6 +298,8 @@ fn reviewer_claim_counts_track_the_typed_registries() {
     let docs = core_dir.join("../../docs");
     let architecture =
         fs::read_to_string(docs.join("architecture.md")).expect("architecture must be readable");
+    let code_tour =
+        fs::read_to_string(docs.join("code-tour.md")).expect("code tour must be readable");
     let judge_guide =
         fs::read_to_string(docs.join("judge-guide.md")).expect("judge guide must be readable");
     let scalability =
@@ -308,10 +310,17 @@ fn reviewer_claim_counts_track_the_typed_registries() {
         architecture.contains(&format!("owns {issue_count} stable failure codes")),
         "architecture issue-code count drifted from IssueCode::all()"
     );
+    let check_count = CheckId::all().len();
     assert!(
-        judge_guide.contains(&format!("replays {} registered", CheckId::all().len())),
+        judge_guide.contains(&format!("replays {check_count} registered")),
         "judge-guide replay count drifted from CheckId::all()"
     );
+    for (name, document) in [("architecture", &architecture), ("code tour", &code_tour)] {
+        assert!(
+            document.contains(&format!("{check_count}-check")),
+            "{name} verification count drifted from CheckId::all()"
+        );
+    }
     assert!(
         scalability.contains(&format!(
             "schema currently defines {} fields",
