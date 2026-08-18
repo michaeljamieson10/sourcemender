@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -20,6 +20,7 @@ import {
   ScanSearch,
   ShieldCheck,
   Sparkles,
+  Timer,
   UserCheck,
   X,
   type LucideIcon,
@@ -27,14 +28,20 @@ import {
 import {
   checks,
   claimLimits,
+  durationSegments,
+  evidenceDirectory,
   evidenceRun,
   fields,
+  formatMs,
+  proofFiles,
   stages,
   type CheckCategory,
   type FieldComparison,
   type RunStageId,
   type SourceExcerpt,
 } from './data/run'
+
+const PLAY_INTERVAL_MS = 4_600
 
 const timeOnly = (value: string) =>
   new Intl.DateTimeFormat('en', {
@@ -46,6 +53,16 @@ const timeOnly = (value: string) =>
   }).format(new Date(value)) + 'Z'
 
 const shortHash = (value: string) => `${value.slice(0, 8)}…${value.slice(-6)}`
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const motionBehavior = (): ScrollBehavior => (prefersReducedMotion() ? 'auto' : 'smooth')
+
+const sourcePlace = (url: string) => {
+  const parsed = new URL(url)
+  return `${parsed.hostname}${parsed.pathname === '/' ? '' : parsed.pathname}`
+}
 
 function Logo() {
   return (
@@ -74,26 +91,90 @@ function LiveBadge() {
   )
 }
 
+const NAV_SECTIONS = [
+  { id: 'repair-story', label: 'Story' },
+  { id: 'field-diff', label: 'Fields' },
+  { id: 'roles', label: 'Roles' },
+  { id: 'verification', label: 'Proof' },
+  { id: 'claim-limits', label: 'Limits' },
+] as const
+
 function Header() {
+  const [activeSection, setActiveSection] = useState<string | null>(null)
+  const progressRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const sections = NAV_SECTIONS.map((section) => document.getElementById(section.id)).filter(
+      (node): node is HTMLElement => node !== null,
+    )
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting)
+        if (visible.length > 0) setActiveSection(visible[0].target.id)
+      },
+      { rootMargin: '-38% 0px -56% 0px' },
+    )
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      const progress = max > 0 ? Math.min(1, window.scrollY / max) : 0
+      progressRef.current?.style.setProperty('transform', `scaleX(${progress})`)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
+
   return (
     <header className="site-header">
       <div className="header-inner">
         <Logo />
+        <nav className="header-nav" aria-label="Report sections">
+          {NAV_SECTIONS.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              aria-current={activeSection === section.id ? 'true' : undefined}
+            >
+              {section.label}
+            </a>
+          ))}
+        </nav>
         <div className="header-actions">
           <span className="run-id mono">{evidenceRun.id}</span>
-          <a className="header-link" href="#verification">
-            Inspect proof <ArrowRight size={15} aria-hidden="true" />
-          </a>
         </div>
       </div>
+      <span className="scroll-progress" aria-hidden="true">
+        <i ref={progressRef as React.RefObject<HTMLElement>} />
+      </span>
     </header>
   )
 }
 
 function CompletenessRing({ value, total, tone }: { value: number; total: number; tone: 'before' | 'after' }) {
   const percentage = Math.round((value / total) * 100)
+  const [shown, setShown] = useState(() => (prefersReducedMotion() ? percentage : 0))
+  useEffect(() => {
+    if (shown === percentage) return
+    const frame = requestAnimationFrame(() => setShown(percentage))
+    return () => cancelAnimationFrame(frame)
+  }, [percentage, shown])
   return (
-    <div className={`completeness-ring ${tone}`} style={{ '--complete': `${percentage}%` } as React.CSSProperties}>
+    <div className={`completeness-ring ${tone}`} style={{ '--complete': `${shown}%` } as React.CSSProperties}>
       <div>
         <strong>{value}/{total}</strong>
         <span>required fields</span>
@@ -101,6 +182,8 @@ function CompletenessRing({ value, total, tone }: { value: number; total: number
     </div>
   )
 }
+
+const recoverySeconds = `${(evidenceRun.recoveryMs / 1000).toFixed(1)} seconds`
 
 function Hero({ onExplore }: { onExplore: () => void }) {
   return (
@@ -163,7 +246,7 @@ function Hero({ onExplore }: { onExplore: () => void }) {
                 <span className="pulse-dot" />
                 <span>Run accepted</span>
               </div>
-              <strong>180.1 seconds</strong>
+              <strong>{recoverySeconds}</strong>
             </div>
           </div>
         </div>
@@ -189,15 +272,47 @@ const stageIcons: Record<RunStageId, LucideIcon> = {
   verify: ShieldCheck,
 }
 
-function StageTimeline({ activeIndex, onSelect }: { activeIndex: number; onSelect: (index: number) => void }) {
+function StageTimeline({
+  activeIndex,
+  playing,
+  onSelect,
+  onKeyDown,
+  tabRefs,
+  listRef,
+}: {
+  activeIndex: number
+  playing: boolean
+  onSelect: (index: number) => void
+  onKeyDown: (event: React.KeyboardEvent) => void
+  tabRefs: React.MutableRefObject<Array<HTMLButtonElement | null>>
+  listRef: React.RefObject<HTMLOListElement | null>
+}) {
   return (
-    <ol className="stage-timeline" aria-label="Repair stages">
+    <ol
+      className="stage-timeline"
+      role="tablist"
+      aria-label="Repair stages"
+      onKeyDown={onKeyDown}
+      ref={listRef}
+    >
       {stages.map((stage, index) => {
         const Icon = stageIcons[stage.id]
         const state = index < activeIndex ? 'complete' : index === activeIndex ? 'active' : 'upcoming'
+        const selected = index === activeIndex
         return (
           <li key={stage.id} className={state}>
-            <button type="button" onClick={() => onSelect(index)} aria-current={state === 'active' ? 'step' : undefined}>
+            <button
+              type="button"
+              role="tab"
+              id={`stage-tab-${stage.id}`}
+              aria-selected={selected}
+              aria-controls={`stage-panel-${stage.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onSelect(index)}
+              ref={(node) => {
+                tabRefs.current[index] = node
+              }}
+            >
               <span className="stage-index">
                 {state === 'complete' ? <Check size={16} /> : <Icon size={17} />}
               </span>
@@ -206,6 +321,15 @@ function StageTimeline({ activeIndex, onSelect }: { activeIndex: number; onSelec
                 <strong>{stage.short}</strong>
               </span>
               <span className="stage-time mono">{timeOnly(stage.time)}</span>
+              {selected && playing && (
+                <span className="play-track" aria-hidden="true">
+                  <i
+                    key={activeIndex}
+                    className="play-fill"
+                    style={{ animationDuration: `${PLAY_INTERVAL_MS}ms` }}
+                  />
+                </span>
+              )}
             </button>
           </li>
         )
@@ -350,10 +474,68 @@ function StageContent({ stage }: { stage: RunStageId }) {
   return <VerifyStage />
 }
 
+/// The receipt's five measured durations, drawn to scale. The heal span
+/// dominating the bar IS the story: everything deterministic is nearly
+/// instant, and the run spent its time on the live Bright Data rebuild.
+function RunChronology() {
+  const recoverySpan = durationSegments.filter((segment) => segment.recovery)
+  return (
+    <div className="chronology" role="group" aria-label="Measured stage durations from the run receipt">
+      <div className="chronology-head">
+        <div>
+          <span className="eyebrow"><Timer size={14} aria-hidden="true" /> Measured, not estimated</span>
+          <h3>Where the {recoverySeconds} went</h3>
+          <p>
+            Every duration below is read from the run receipt. Recovery spans first rejection to
+            passing re-validation — the {recoverySpan.length} highlighted segments.
+          </p>
+        </div>
+        <div className="chronology-total">
+          <strong className="mono">{formatMs(evidenceRun.recoveryMs)}</strong>
+          <span>total recovery</span>
+        </div>
+      </div>
+      <div className="chrono-bar" aria-hidden="true">
+        {durationSegments.map((segment) => (
+          <span
+            key={segment.key}
+            className={`chrono-seg ${segment.recovery ? 'recovery' : 'pre'}`}
+            style={{ flexGrow: Math.max(segment.ms, 350) }}
+            title={`${segment.label} · ${formatMs(segment.ms)}`}
+          >
+            {segment.ms > 100_000 && (
+              <em>{segment.label} · {formatMs(segment.ms)}</em>
+            )}
+          </span>
+        ))}
+      </div>
+      <ol className="chrono-legend">
+        {durationSegments.map((segment) => (
+          <li key={segment.key} className={segment.recovery ? 'recovery' : 'pre'}>
+            <span className="chrono-swatch" aria-hidden="true" />
+            <div>
+              <strong>{segment.label} <span className="mono">{formatMs(segment.ms)}</span></strong>
+              <small>{segment.detail}</small>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 function RunStory() {
-  const [activeIndex, setActiveIndex] = useState(0)
+  const initialStage = () => {
+    if (typeof window === 'undefined') return 0
+    const match = window.location.hash.match(/^#stage-([a-z]+)$/)
+    if (!match) return 0
+    const index = stages.findIndex((stage) => stage.id === match[1])
+    return index === -1 ? 0 : index
+  }
+  const [activeIndex, setActiveIndex] = useState(initialStage)
   const [playing, setPlaying] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const listRef = useRef<HTMLOListElement | null>(null)
 
   useEffect(() => {
     if (!playing) return
@@ -365,13 +547,60 @@ function RunStory() {
         }
         return current + 1
       })
-    }, 4_600)
+    }, PLAY_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [playing])
 
-  const selectStage = (index: number) => {
+  // Auto-play must not keep cycling in a hidden tab.
+  useEffect(() => {
+    if (!playing) return
+    const onVisibility = () => {
+      if (document.hidden) setPlaying(false)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [playing])
+
+  // Keep the active tab in view when the timeline scrolls horizontally
+  // (mobile), without ever scrolling the page itself.
+  useEffect(() => {
+    const list = listRef.current
+    const tab = tabRefs.current[activeIndex]
+    if (!list || !tab) return
+    if (list.scrollWidth <= list.clientWidth + 4) return
+    list.scrollTo({
+      left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2,
+      behavior: motionBehavior(),
+    })
+  }, [activeIndex])
+
+  // A shareable position: selecting a stage updates the hash in place.
+  useEffect(() => {
+    const stage = stages[activeIndex]
+    if (window.location.hash.startsWith('#stage-') || activeIndex > 0) {
+      window.history.replaceState(null, '', `#stage-${stage.id}`)
+    }
+  }, [activeIndex])
+
+  const selectStage = useCallback((index: number) => {
     setPlaying(false)
     setActiveIndex(index)
+  }, [])
+
+  const onTabKeyDown = (event: React.KeyboardEvent) => {
+    const moves: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+    let next: number | null = null
+    if (event.key in moves) {
+      next = (activeIndex + moves[event.key] + stages.length) % stages.length
+    } else if (event.key === 'Home') {
+      next = 0
+    } else if (event.key === 'End') {
+      next = stages.length - 1
+    }
+    if (next === null) return
+    event.preventDefault()
+    selectStage(next)
+    tabRefs.current[next]?.focus()
   }
 
   const active = stages[activeIndex]
@@ -381,7 +610,7 @@ function RunStory() {
         <div>
           <p className="kicker">The run, without the jargon</p>
           <h2 id="story-title">See the repair happen.</h2>
-          <p>Five evidence-backed steps. Click any stage, or let the run play through.</p>
+          <p>Five evidence-backed steps. Click any stage, use the arrow keys, or let the run play through.</p>
         </div>
         <button className={`button ${playing ? 'button-ghost' : 'button-secondary'}`} type="button" onClick={() => {
           if (activeIndex === stages.length - 1) setActiveIndex(0)
@@ -392,16 +621,31 @@ function RunStory() {
       </div>
 
       <div className="story-shell">
-        <StageTimeline activeIndex={activeIndex} onSelect={selectStage} />
-        <div className={`stage-panel tone-${active.tone}`} ref={panelRef} aria-live="polite">
-          <div className="stage-panel-head">
-            <div>
-              <span className="eyebrow">{active.eyebrow}</span>
-              <h3>{active.title}</h3>
+        <StageTimeline
+          activeIndex={activeIndex}
+          playing={playing}
+          onSelect={selectStage}
+          onKeyDown={onTabKeyDown}
+          tabRefs={tabRefs}
+          listRef={listRef}
+        />
+        <div
+          className={`stage-panel tone-${active.tone}`}
+          role="tabpanel"
+          id={`stage-panel-${active.id}`}
+          aria-labelledby={`stage-tab-${active.id}`}
+          tabIndex={0}
+        >
+          <div className="stage-swap" key={active.id}>
+            <div className="stage-panel-head">
+              <div>
+                <span className="eyebrow">{active.eyebrow}</span>
+                <h3>{active.title}</h3>
+              </div>
+              <span className="stage-counter mono">{String(activeIndex + 1).padStart(2, '0')} / {String(stages.length).padStart(2, '0')}</span>
             </div>
-            <span className="stage-counter mono">{String(activeIndex + 1).padStart(2, '0')} / {String(stages.length).padStart(2, '0')}</span>
+            <StageContent stage={active.id} />
           </div>
-          <StageContent stage={active.id} />
           <div className="stage-controls">
             <button type="button" disabled={activeIndex === 0} onClick={() => selectStage(activeIndex - 1)}>
               <ArrowLeft size={16} /> Previous
@@ -415,6 +659,8 @@ function RunStory() {
           </div>
         </div>
       </div>
+
+      <RunChronology />
     </section>
   )
 }
@@ -453,15 +699,38 @@ function FieldRow({ field, onEvidence }: { field: FieldComparison; onEvidence: (
   )
 }
 
-function EvidenceDrawer({ evidence, onClose }: { evidence: SourceExcerpt | null; onClose: () => void }) {
+function EvidenceDrawer({
+  index,
+  onIndex,
+  onClose,
+}: {
+  index: number | null
+  onIndex: (index: number) => void
+  onClose: () => void
+}) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLElement>(null)
+  const open = index !== null
+  const excerpt = open ? evidenceRun.sourceEvidence[index] : null
+  const count = evidenceRun.sourceEvidence.length
+
   useEffect(() => {
-    if (!evidence) return
+    if (!open) return
     const previouslyFocused = document.activeElement as HTMLElement | null
     closeRef.current?.focus()
+    document.body.classList.add('drawer-open')
+    return () => {
+      document.body.classList.remove('drawer-open')
+      previouslyFocused?.focus()
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
+      if (event.key === 'ArrowRight' && index !== null && index < count - 1) onIndex(index + 1)
+      if (event.key === 'ArrowLeft' && index !== null && index > 0) onIndex(index - 1)
       if (event.key === 'Tab' && drawerRef.current) {
         const focusable = Array.from(
           drawerRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
@@ -477,16 +746,11 @@ function EvidenceDrawer({ evidence, onClose }: { evidence: SourceExcerpt | null;
         }
       }
     }
-    document.body.classList.add('drawer-open')
     window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.classList.remove('drawer-open')
-      window.removeEventListener('keydown', onKey)
-      previouslyFocused?.focus()
-    }
-  }, [evidence, onClose])
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, index, count, onClose, onIndex])
 
-  if (!evidence) return null
+  if (!open || !excerpt) return null
   return (
     <div className="drawer-layer" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose()
@@ -495,26 +759,46 @@ function EvidenceDrawer({ evidence, onClose }: { evidence: SourceExcerpt | null;
         <div className="drawer-head">
           <div>
             <span className="eyebrow">Accepted source evidence</span>
-            <h2 id="evidence-title">{fieldLabel(evidence.field)}</h2>
+            <h2 id="evidence-title">{fieldLabel(excerpt.field)}</h2>
+            <code className="drawer-field mono">{excerpt.field}</code>
           </div>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close source evidence"><X /></button>
         </div>
         <div className="source-card">
           <Quote size={25} />
-          <blockquote>{evidence.source_excerpt}</blockquote>
-          <a href={evidence.source_url} target="_blank" rel="noreferrer">
-            {new URL(evidence.source_url).hostname} <ExternalLink size={14} />
+          <blockquote>{excerpt.source_excerpt}</blockquote>
+          <a href={excerpt.source_url} target="_blank" rel="noreferrer">
+            {sourcePlace(excerpt.source_url)} <ExternalLink size={14} />
           </a>
         </div>
         <div className="evidence-chain">
           <h3>Why this excerpt is trusted</h3>
           <ol>
             <li><span><Check /></span><div><strong>Captured by Bright Data</strong><small>Returned with the repaired collector payload</small></div></li>
-            <li><span><Check /></span><div><strong>Bound to the field</strong><small><code>{evidence.field}</code> names exactly what this text supports</small></div></li>
+            <li><span><Check /></span><div><strong>Bound to the field</strong><small><code>{excerpt.field}</code> names exactly what this text supports</small></div></li>
             <li><span><Check /></span><div><strong>Hashed into the run</strong><small>The accepted document fingerprint replays cleanly</small></div></li>
           </ol>
         </div>
-        <div className="drawer-foot mono"><Fingerprint size={14} /> document {shortHash('0e4614f8953270b2b9a5212a08e5d78e5b8166683f2d5390c2039248fdc10827')}</div>
+        <div className="drawer-nav">
+          <button
+            type="button"
+            disabled={index === 0}
+            onClick={() => onIndex(index - 1)}
+            aria-label="Previous excerpt"
+          >
+            <ArrowLeft size={16} /> Previous
+          </button>
+          <span className="drawer-count" aria-live="polite">excerpt {index + 1} of {count}</span>
+          <button
+            type="button"
+            disabled={index === count - 1}
+            onClick={() => onIndex(index + 1)}
+            aria-label="Next excerpt"
+          >
+            Next <ArrowRight size={16} />
+          </button>
+        </div>
+        <div className="drawer-foot mono"><Fingerprint size={14} /> document {shortHash(evidenceRun.documentFingerprint)}</div>
       </aside>
     </div>
   )
@@ -524,8 +808,12 @@ const fieldLabel = (key: string) => fields.find((field) => field.key === key)?.l
 
 function FieldExplorer() {
   const [filter, setFilter] = useState<'repaired' | 'all'>('repaired')
-  const [selectedEvidence, setSelectedEvidence] = useState<SourceExcerpt | null>(null)
+  const [excerptIndex, setExcerptIndex] = useState<number | null>(null)
   const shownFields = filter === 'repaired' ? fields.filter((field) => field.state === 'repaired') : fields
+  const openEvidence = useCallback((evidence: SourceExcerpt) => {
+    const index = evidenceRun.sourceEvidence.findIndex((item) => item.field === evidence.field)
+    setExcerptIndex(index === -1 ? 0 : index)
+  }, [])
   return (
     <section className="section section-tinted" id="field-diff" aria-labelledby="diff-title">
       <div className="wrap">
@@ -536,21 +824,23 @@ function FieldExplorer() {
             <p>Switch views, inspect every value, and open the exact public-page excerpt behind each accepted claim.</p>
           </div>
           <div className="segmented" role="group" aria-label="Field comparison filter">
-            <button type="button" className={filter === 'repaired' ? 'active' : ''} onClick={() => setFilter('repaired')}>4 repaired</button>
-            <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>All 9 fields</button>
+            <button type="button" className={filter === 'repaired' ? 'active' : ''} aria-pressed={filter === 'repaired'} onClick={() => setFilter('repaired')}>4 repaired</button>
+            <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All 9 fields</button>
           </div>
         </div>
         <div className="field-table" aria-live="polite">
           <div className="field-table-head"><span>Field</span><span>Before</span><span /><span>Accepted result</span></div>
-          {shownFields.map((field) => <FieldRow key={field.key} field={field} onEvidence={setSelectedEvidence} />)}
+          {shownFields.map((field) => <FieldRow key={field.key} field={field} onEvidence={openEvidence} />)}
         </div>
         <div className="diff-summary">
           <span><CheckCircle2 /> Same contract before and after</span>
           <span><ShieldCheck /> 5 previously valid fields preserved</span>
-          <span><Quote /> 6 field-level source excerpts</span>
+          <button type="button" className="diff-summary-link" onClick={() => setExcerptIndex(0)}>
+            <Quote /> Browse all 6 source excerpts
+          </button>
         </div>
       </div>
-      <EvidenceDrawer evidence={selectedEvidence} onClose={() => setSelectedEvidence(null)} />
+      <EvidenceDrawer index={excerptIndex} onIndex={setExcerptIndex} onClose={() => setExcerptIndex(null)} />
     </section>
   )
 }
@@ -574,7 +864,7 @@ function RoleCard({ icon: Icon, label, title, items, tone }: {
 
 function Roles() {
   return (
-    <section className="section wrap" aria-labelledby="roles-title">
+    <section className="section wrap" id="roles" aria-labelledby="roles-title">
       <div className="section-heading centered-heading">
         <p className="kicker">Why Bright Data is essential</p>
         <h2 id="roles-title">Three responsibilities. One controlled repair.</h2>
@@ -609,9 +899,50 @@ const categoryMeta: Record<CheckCategory, { label: string; icon: LucideIcon }> =
   privacy: { label: 'Privacy', icon: LockKeyhole },
 }
 
+function ProofTrail() {
+  return (
+    <div className="proof-trail">
+      <div className="proof-trail-head">
+        <div>
+          <h3>The bytes behind this page</h3>
+          <p>
+            This interface renders the checked-in run files directly — no separate demo dataset.
+            Each import’s SHA-256 was recorded when the candidate was created.
+          </p>
+        </div>
+        <code className="proof-trail-dir mono">{evidenceDirectory}</code>
+      </div>
+      <ul className="proof-trail-grid">
+        {proofFiles.map((file) => (
+          <li key={file.name}>
+            <FileCheck2 size={15} aria-hidden="true" />
+            <code>{file.name}</code>
+            <span className="mono">{file.sha256.slice(0, 10)}…</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function Verification() {
   const [category, setCategory] = useState<'all' | CheckCategory>('all')
+  const [openChecks, setOpenChecks] = useState<ReadonlySet<string>>(new Set())
   const visible = category === 'all' ? checks : checks.filter((check) => check.category === category)
+  const allOpen = visible.length > 0 && visible.every((check) => openChecks.has(check.id))
+
+  const toggleCheck = (id: string) => {
+    setOpenChecks((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  const toggleAll = () => {
+    setOpenChecks(allOpen ? new Set() : new Set(visible.map((check) => check.id)))
+  }
+
   return (
     <section className="section verification-section" id="verification" aria-labelledby="verification-title">
       <div className="wrap">
@@ -628,13 +959,23 @@ function Verification() {
             const meta = item === 'all' ? { label: 'All checks', icon: FileCheck2 } : categoryMeta[item]
             const Icon = meta.icon
             const count = item === 'all' ? checks.length : checks.filter((check) => check.category === item).length
-            return <button type="button" key={item} className={category === item ? 'active' : ''} onClick={() => setCategory(item)}><Icon size={15} />{meta.label}<span>{count}</span></button>
+            return <button type="button" key={item} className={category === item ? 'active' : ''} aria-pressed={category === item} onClick={() => setCategory(item)}><Icon size={15} />{meta.label}<span>{count}</span></button>
           })}
+          <button type="button" className="check-expand" onClick={toggleAll}>
+            {allOpen ? 'Collapse all' : 'Expand all'}
+          </button>
         </div>
         <div className="checks-list">
-          {visible.map((check, index) => (
-            <details key={check.id} className="check-row" open={index === 0 && category !== 'all'}>
-              <summary>
+          {visible.map((check) => (
+            <details
+              key={check.id}
+              className="check-row"
+              open={openChecks.has(check.id)}
+            >
+              <summary onClick={(event) => {
+                event.preventDefault()
+                toggleCheck(check.id)
+              }}>
                 <span className="check-mark"><Check size={14} /></span>
                 <span className="check-title"><strong>{check.title}</strong><code>{check.id}</code></span>
                 <span className="check-category">{categoryMeta[check.category].label}</span>
@@ -644,6 +985,7 @@ function Verification() {
             </details>
           ))}
         </div>
+        <ProofTrail />
       </div>
     </section>
   )
@@ -651,7 +993,7 @@ function Verification() {
 
 function ClaimLimits() {
   return (
-    <section className="section wrap claim-section" aria-labelledby="claims-title">
+    <section className="section wrap claim-section" id="claim-limits" aria-labelledby="claims-title">
       <div className="section-heading centered-heading">
         <p className="kicker">Credibility includes a boundary</p>
         <h2 id="claims-title">What this run proves—and what it doesn’t.</h2>
@@ -687,12 +1029,15 @@ function Footer() {
 }
 
 export default function App() {
-  const storyRef = useRef<HTMLElement | null>(null)
   const explore = () => {
-    const story = document.getElementById('repair-story')
-    storyRef.current = story
-    story?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById('repair-story')?.scrollIntoView({ behavior: motionBehavior(), block: 'start' })
   }
+  // A #stage-… deep link should land on the story, not the page top.
+  useEffect(() => {
+    if (window.location.hash.startsWith('#stage-')) {
+      document.getElementById('repair-story')?.scrollIntoView({ behavior: 'auto', block: 'start' })
+    }
+  }, [])
   return (
     <>
       <a className="skip-link" href="#repair-story">Skip to repair story</a>

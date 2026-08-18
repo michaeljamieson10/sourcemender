@@ -1,3 +1,4 @@
+import provenanceJson from '../../provenance.json'
 import approvalJson from '../../../../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/approval.json'
 import beforeJson from '../../../../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/collect-1.json'
 import afterJson from '../../../../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/collect-2.json'
@@ -182,6 +183,82 @@ export const stages: Array<{
   },
 ]
 
+/// Format a receipt duration the way the Rust report does: sub-second values
+/// in milliseconds, everything else with one decimal of seconds.
+export const formatMs = (ms: number): string =>
+  ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
+
+/// The receipt's five measured stages, in run order, straight from disk.
+export interface DurationSegment {
+  key: string
+  label: string
+  detail: string
+  ms: number
+  recovery: boolean
+}
+
+export const durationSegments: DurationSegment[] = [
+  {
+    key: 'collect',
+    label: 'collect',
+    detail: 'First Scraper Studio collection returns one incomplete record',
+    ms: receiptJson.durations.collect_ms,
+    recovery: false,
+  },
+  {
+    key: 'validate',
+    label: 'validate',
+    detail: 'Deterministic gate rejects the record and names four fields',
+    ms: receiptJson.durations.validate_ms,
+    recovery: true,
+  },
+  {
+    key: 'heal',
+    label: 'heal',
+    detail: 'Bright Data rebuilds the collector from the bounded request',
+    ms: receiptJson.durations.heal_ms,
+    recovery: true,
+  },
+  {
+    key: 'approve',
+    label: 'approve',
+    detail: 'A person reviews and approves the fingerprinted proposal',
+    ms: receiptJson.durations.approve_ms,
+    recovery: true,
+  },
+  {
+    key: 'recollect',
+    label: 're-collect',
+    detail: 'The repaired collector re-runs and passes the same contract',
+    ms: receiptJson.durations.recollect_ms,
+    recovery: true,
+  },
+]
+
+/// Recovery spans first rejection → passing re-validation, exactly as the
+/// Rust report computes it: validate + heal + approve + re-collect. The
+/// initial collect happened before anything failed, so it is excluded.
+export const recoveryMs = durationSegments
+  .filter((segment) => segment.recovery)
+  .reduce((sum, segment) => sum + segment.ms, 0)
+
+export const runTotalMs = durationSegments.reduce((sum, segment) => sum + segment.ms, 0)
+
+/// Every source file this page was built from, with the SHA-256 recorded in
+/// provenance.json at import time.
+export interface ProofFile {
+  name: string
+  sha256: string
+}
+
+export const proofFiles: ProofFile[] = provenanceJson.sources.map((source) => ({
+  name: source.path,
+  sha256: source.sha256,
+}))
+
+export const evidenceDirectory =
+  'evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/'
+
 export const evidenceRun = {
   id: receiptJson.run_id,
   mode: receiptJson.mode,
@@ -198,6 +275,7 @@ export const evidenceRun = {
   healRequestedAt: healRequestJson.requested_at,
   proposalStatus: healProposalJson.status,
   proposalFingerprint: receiptJson.heal_proposal_fingerprint,
+  documentFingerprint: receiptJson.document_fingerprint,
   approval: approvalJson,
   beforeCompleteness: 5,
   afterCompleteness: 9,
@@ -205,18 +283,12 @@ export const evidenceRun = {
   recoveredCount: 4,
   excerptCount: sourceEvidence.length,
   durations: receiptJson.durations,
-  totalRecoveryMs: Object.values(receiptJson.durations).reduce((sum, duration) => sum + duration, 0),
+  recoveryMs,
+  recoveryLabel: formatMs(recoveryMs),
+  runTotalMs,
   record: accepted,
   sourceEvidence,
   verificationFingerprint: verificationJson.run_id,
-  proofPaths: {
-    receipt: 'evidence/.../run-20260817-182340/receipt.json',
-    failedValidation: 'evidence/.../run-20260817-182340/validation-1.json',
-    request: 'evidence/.../run-20260817-182340/heal-request.json',
-    approval: 'evidence/.../run-20260817-182340/approval.json',
-    acceptedDocument: 'evidence/.../run-20260817-182340/document.json',
-    verification: 'evidence/.../run-20260817-182340/verification.json',
-  },
 }
 
 export const claimLimits = {

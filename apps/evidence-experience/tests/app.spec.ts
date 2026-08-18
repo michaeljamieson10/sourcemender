@@ -22,19 +22,19 @@ test('lets a judge move through all five evidence-backed stages', async ({ page 
   const story = page.locator('#repair-story')
   await story.scrollIntoViewIfNeeded()
 
-  await page.getByRole('button', { name: /1 request · 4 fields/i }).click()
+  await page.getByRole('tab', { name: /1 request · 4 fields/i }).click()
   await expect(page.getByRole('heading', { name: 'SourceMender asked for only what failed' })).toBeVisible()
   await expect(page.getByText('Only validator-named fields')).toBeVisible()
 
-  await page.getByRole('button', { name: /manual approval/i }).click()
+  await page.getByRole('tab', { name: /manual approval/i }).click()
   await expect(page.getByRole('heading', { name: 'Nothing changed until a person approved it' })).toBeVisible()
   await expect(page.getByText('A person reviewed this repair.')).toBeVisible()
 
-  await page.getByRole('button', { name: /5\/9 → 9\/9 fields/i }).click()
+  await page.getByRole('tab', { name: /5\/9 → 9\/9 fields/i }).click()
   await expect(page.getByRole('heading', { name: 'Bright Data recovered the missing evidence' })).toBeVisible()
   await expect(story.getByText('NVIDIA DGX Spark, Apple iPad, Keychron Keyboard')).toBeVisible()
 
-  await page.getByRole('button', { name: /14\/14 checks/i }).click()
+  await page.getByRole('tab', { name: /14\/14 checks/i }).click()
   await expect(page.getByRole('heading', { name: 'Every recorded identity verified again' })).toBeVisible()
   await expect(page.getByText('14 of 14 checks passed')).toBeVisible()
 })
@@ -53,8 +53,10 @@ test('filters the field diff and opens source evidence without leaving the run',
   await expect(dialog).toBeVisible()
   await expect(close).toBeFocused()
   await expect(page.getByRole('blockquote')).toContainText('August 17–23, 2026')
+  // The focus trap wraps: backwards from the first control lands on the last
+  // (the Next-excerpt button), and forwards from there returns to close.
   await page.keyboard.press('Shift+Tab')
-  await expect(dialog.getByRole('link')).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Next excerpt' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(close).toBeFocused()
   await page.keyboard.press('Escape')
