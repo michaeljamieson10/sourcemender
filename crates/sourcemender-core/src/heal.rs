@@ -20,6 +20,20 @@ pub(crate) mod proposal;
 
 pub use proposal::HealProposal;
 
+/// Fixed protocol used when the validator could not reduce output to fields.
+const STRUCTURAL_REPAIR_PREFIX: &str = "The scraper is not returning usable structured data: ";
+const STRUCTURAL_REPAIR_SUFFIX: &str = ". Return a JSON array of objects, one per opportunity, using the existing output field names. \
+             Do not return HTML, an error page, or an empty result.";
+
+/// Fixed protocol surrounding a validator-derived field repair scope.
+const FIELD_REPAIR_PREFIX: &str =
+    "The scraper output is incomplete. Recover these fields for every record, \
+         using the values visible on the page: ";
+// The suffix is the load-bearing half: a repair that renames or drops working
+// fields could satisfy the requested additions while breaking every consumer.
+const FIELD_REPAIR_SUFFIX: &str = ". Keep every field that already works exactly as it is, \
+     keep the existing output field names, and do not remove fields from the schema.";
+
 /// A bounded repair request, derived from a rejection.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct HealRequest {
@@ -150,21 +164,15 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
             .issues
             .first()
             .map_or("the result was unusable", |issue| issue.code.summary());
-        prompt.push_str("The scraper is not returning usable structured data: ");
+        prompt.push_str(STRUCTURAL_REPAIR_PREFIX);
         prompt.push_str(observed);
-        prompt.push_str(
-            ". Return a JSON array of objects, one per opportunity, using the existing output field names. \
-             Do not return HTML, an error page, or an empty result.",
-        );
+        prompt.push_str(STRUCTURAL_REPAIR_SUFFIX);
         return prompt;
     }
 
-    prompt.push_str(
-        "The scraper output is incomplete. Recover these fields for every record, \
-         using the values visible on the page: ",
-    );
+    prompt.push_str(FIELD_REPAIR_PREFIX);
 
-    let fixed_chars = prompt.chars().count() + TRAILER.chars().count() + 8;
+    let fixed_chars = prompt.chars().count() + FIELD_REPAIR_SUFFIX.chars().count() + 8;
     let mut described_any = false;
     let mut budgeted_clause_chars = 0;
     for field in failing_fields {
@@ -188,17 +196,9 @@ fn build_prompt(report: &ValidationReport, failing_fields: &[FieldName]) -> Stri
         described_any = true;
         budgeted_clause_chars += clause_chars + 2;
     }
-    prompt.push_str(TRAILER);
+    prompt.push_str(FIELD_REPAIR_SUFFIX);
     prompt
 }
-
-/// Appended to every field-scoped repair request.
-///
-/// The stability clause is the important half: a repair that renames fields or
-/// drops working ones would satisfy the letter of the request while breaking
-/// every downstream consumer.
-const TRAILER: &str = ". Keep every field that already works exactly as it is, \
-     keep the existing output field names, and do not remove fields from the schema.";
 
 #[cfg(test)]
 mod tests;
