@@ -51,8 +51,8 @@ two explicit failed checks without paying for a redundant hash or JSON replay.
 ## Cost of one validation
 
 For `n` records and `f` known fields, validation is approximately `O(n × f)`;
-duplicate detection adds `O(n log n)`. Both dimensions are bounded: the shipped
-contracts allow at most 500 records and the schema currently defines 18 fields.
+duplicate detection adds expected `O(n)` hash-index work. Both dimensions are
+bounded: the shipped contracts allow at most 500 records, and the schema currently defines 18 fields.
 The validator stops examining records at the contract ceiling once an excess
 has already made the run fail.
 
