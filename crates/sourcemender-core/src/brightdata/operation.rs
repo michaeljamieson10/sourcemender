@@ -4,6 +4,8 @@
 //! is intentionally no raw-command variant: adding a capability means extending
 //! this enum and its security tests.
 
+#![deny(missing_docs)]
+
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -11,10 +13,13 @@ use serde::{Deserialize, Serialize};
 use super::{BoundedPrompt, CollectorId, ScraperName};
 use crate::opportunity::SourceUrl;
 
+/// Operator decision for a pending Scraper Studio repair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalDecision {
+    /// Commit the reviewed repair.
     Approve,
+    /// Discard the reviewed repair.
     Reject,
 }
 
@@ -26,12 +31,16 @@ pub enum ApprovalDecision {
 /// timeout so the CLI gets the chance to exit cleanly first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimeoutClass {
+    /// Local metadata operation expected to return promptly.
     Immediate,
+    /// Collector run or discovery operation that may poll a remote job.
     Collection,
+    /// AI-assisted create, heal, or approval operation.
     AiJob,
 }
 
 impl TimeoutClass {
+    /// Outer Rust deadline after which the whole worker process group stops.
     #[must_use]
     pub const fn duration(self) -> Duration {
         match self {
@@ -66,36 +75,49 @@ pub enum ScraperOperation {
     Version,
     /// Build a new collector from a natural-language description.
     Create {
+        /// Public page the collector should target.
         url: SourceUrl,
+        /// Bounded field and output-shape instruction.
         description: BoundedPrompt,
+        /// Validated display name for the new collector.
         name: ScraperName,
     },
     /// Run an existing collector against a URL.
     Run {
+        /// Custom collector to execute.
         collector_id: CollectorId,
+        /// Public page supplied as collector input.
         url: SourceUrl,
         /// Use the synchronous endpoint (server-capped at 25-50s).
         sync: bool,
     },
     /// Ask Scraper Studio's AI to repair the collector in place.
     Heal {
+        /// Custom collector whose extraction logic failed validation.
         collector_id: CollectorId,
+        /// Bounded instruction derived from deterministic failures.
         prompt: BoundedPrompt,
         /// Woven into the CLI's next-step hint. Not sent to the heal call.
         verify_url: SourceUrl,
     },
     /// Commit or discard a heal that is awaiting approval.
     Approve {
+        /// Custom collector with a pending repair.
         collector_id: CollectorId,
+        /// Explicit operator decision.
         decision: ApprovalDecision,
+        /// Public page Bright Data should use for its next-step hint.
         verify_url: SourceUrl,
     },
     /// Rank public pages by AI-evaluated intent, to find sources worth
     /// building a collector against. A read: it creates nothing and bills no
     /// collector run.
     Discover {
+        /// Bounded public-page search query.
         query: BoundedPrompt,
+        /// Bounded semantic ranking instruction.
         intent: BoundedPrompt,
+        /// Maximum candidates requested from Bright Data.
         limit: u32,
     },
 }
@@ -114,6 +136,7 @@ impl ScraperOperation {
         }
     }
 
+    /// Deadline policy appropriate for this operation class.
     #[must_use]
     pub const fn timeout_class(&self) -> TimeoutClass {
         match self {
