@@ -13,7 +13,7 @@
 //! property rather than a sentence in a README — anyone can run it, and
 //! editing any evidence file makes a named check fail.
 
-use sourcemender_foundation::{Fingerprint, UtcTimestamp};
+use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
 use crate::contract::ExtractionContract;
 use crate::receipt::{RunMode, RunReceipt, ValidationSummary};
@@ -309,7 +309,7 @@ fn verify_document(
             "none",
         );
     };
-    let Ok(expected) = reconstructed.to_canonical_json() else {
+    let Ok(comparison) = compare_canonical_json(document, &reconstructed) else {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
             "the reconstructed document could not be encoded",
@@ -317,11 +317,11 @@ fn verify_document(
             "encoding failed",
         );
     };
-    if document != expected {
+    if !comparison.identical {
         return VerificationCheck::failed(
             CheckId::DocumentFingerprint,
             "the accepted document was not derived from the admitted collector payload",
-            Fingerprint::sha256(expected).short(16),
+            comparison.fingerprint.short(16),
             actual_fingerprint.short(16),
         );
     }
@@ -330,6 +330,63 @@ fn verify_document(
         CheckId::DocumentFingerprint,
         format!("{}; reconstructed exactly", actual_fingerprint.short(16)),
     )
+}
+
+/// Stream canonical JSON into both a digest and an exact comparison against
+/// stored bytes, avoiding a second payload-sized allocation during replay.
+fn compare_canonical_json(
+    stored: &[u8],
+    value: &impl serde::Serialize,
+) -> Result<CanonicalJsonComparison, serde_json::Error> {
+    let mut writer = CanonicalJsonComparator::new(stored);
+    serde_json::to_writer(&mut writer, value)?;
+    Ok(writer.finish())
+}
+
+struct CanonicalJsonComparison {
+    fingerprint: Fingerprint,
+    identical: bool,
+}
+
+struct CanonicalJsonComparator<'a> {
+    stored: &'a [u8],
+    encoded_bytes: usize,
+    identical: bool,
+    fingerprint: FingerprintWriter,
+}
+
+impl<'a> CanonicalJsonComparator<'a> {
+    fn new(stored: &'a [u8]) -> Self {
+        Self {
+            stored,
+            encoded_bytes: 0,
+            identical: true,
+            fingerprint: FingerprintWriter::new(),
+        }
+    }
+
+    fn finish(self) -> CanonicalJsonComparison {
+        CanonicalJsonComparison {
+            fingerprint: self.fingerprint.finish(),
+            identical: self.identical && self.encoded_bytes == self.stored.len(),
+        }
+    }
+}
+
+impl std::io::Write for CanonicalJsonComparator<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.fingerprint.update(bytes);
+        if self.identical {
+            let end = self.encoded_bytes.saturating_add(bytes.len());
+            self.identical = self.stored.get(self.encoded_bytes..end) == Some(bytes);
+        }
+        self.encoded_bytes = self.encoded_bytes.saturating_add(bytes.len());
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// Choose the collection that can legitimately produce the accepted document.
@@ -397,6 +454,25 @@ mod tests {
             "extracted_at": "2026-08-17T11:59:00Z"
         }]))
         .unwrap()
+    }
+
+    #[test]
+    fn canonical_document_comparison_streams_the_exact_json_protocol() {
+        let value = json!({"records": [{"title": "GPU café"}], "count": 1});
+        let canonical = serde_json::to_vec(&value).unwrap();
+
+        let identical = compare_canonical_json(&canonical, &value).unwrap();
+        assert!(identical.identical);
+        assert_eq!(identical.fingerprint, Fingerprint::sha256(&canonical));
+
+        let mut changed = canonical.clone();
+        changed[0] = b'[';
+        assert!(!compare_canonical_json(&changed, &value).unwrap().identical);
+        assert!(
+            !compare_canonical_json(&canonical[..canonical.len() - 1], &value)
+                .unwrap()
+                .identical
+        );
     }
 
     /// Build a complete, self-consistent healed run the way the CLI would.
