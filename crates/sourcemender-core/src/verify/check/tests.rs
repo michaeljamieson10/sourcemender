@@ -36,6 +36,14 @@ fn canonical_owned_check_text_keeps_its_buffer() {
 }
 
 #[test]
+fn diagnostic_labels_do_not_rewrite_the_persisted_v1_identity() {
+    let id = CheckId::ReceiptSchema;
+
+    assert_eq!(id.as_str(), "receipt.schema");
+    assert_eq!(serde_json::to_value(id).unwrap(), "receipt_schema");
+}
+
+#[test]
 fn persisted_rows_reject_status_shape_and_text_contradictions() {
     let check = VerificationCheck::passed(CheckId::ReceiptSchema, "current schema");
 

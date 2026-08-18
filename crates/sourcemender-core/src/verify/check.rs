@@ -51,37 +51,115 @@ pub enum CheckId {
     DocumentFingerprint,
 }
 
+/// One authoritative row for a proof obligation's diagnostic and human meaning.
+struct CheckSpec {
+    id: CheckId,
+    proof_label: &'static str,
+    title: &'static str,
+}
+
+macro_rules! check_spec {
+    ($id:ident, $label:literal => $title:literal) => {
+        CheckSpec {
+            id: CheckId::$id,
+            proof_label: $label,
+            title: $title,
+        }
+    };
+}
+
 // `DocumentFingerprint` intentionally remains the final proof obligation. Its
-// discriminant makes an omitted report row fail compilation.
+// discriminant makes an omitted registry row fail compilation.
 const CHECK_COUNT: usize = CheckId::DocumentFingerprint as usize + 1;
-const ALL_CHECKS: [CheckId; CHECK_COUNT] = [
-    CheckId::ReceiptSchema,
-    CheckId::ReceiptPrivacy,
-    CheckId::Collect1Fingerprint,
-    CheckId::Validation1Determinism,
-    CheckId::HealRequestFingerprint,
-    CheckId::HealResponseFingerprint,
-    CheckId::HealProposalFingerprint,
-    CheckId::HealProposalAnswersRequest,
-    CheckId::ApprovalBinding,
-    CheckId::HealRoundBudget,
-    CheckId::Collect2Fingerprint,
-    CheckId::Validation2Determinism,
-    CheckId::SchemaStability,
-    CheckId::DocumentFingerprint,
+const CHECK_SPECS: [CheckSpec; CHECK_COUNT] = [
+    check_spec!(
+        ReceiptSchema,
+        "receipt.schema" => "The receipt declares a schema this build can read"
+    ),
+    check_spec!(
+        ReceiptPrivacy,
+        "receipt.privacy" => "The receipt carries no secret or private path"
+    ),
+    check_spec!(
+        Collect1Fingerprint,
+        "collect-1.fingerprint" => "The first collector payload matches its recorded hash"
+    ),
+    check_spec!(
+        Validation1Determinism,
+        "validation-1.determinism" => "Re-validating the first payload reproduces the recorded rejection exactly"
+    ),
+    check_spec!(
+        HealRequestFingerprint,
+        "heal-request.fingerprint" => "The heal request matches the recorded rejection, collector, and source"
+    ),
+    check_spec!(
+        HealResponseFingerprint,
+        "heal-response.fingerprint" => "The proposal is anchored to the bytes Bright Data actually returned"
+    ),
+    check_spec!(
+        HealProposalFingerprint,
+        "heal-proposal.fingerprint" => "The heal proposal re-derives its recorded fingerprint"
+    ),
+    check_spec!(
+        HealProposalAnswersRequest,
+        "heal-proposal.answers-request" => "The proposal answers the request for the collector that was actually sent"
+    ),
+    check_spec!(
+        ApprovalBinding,
+        "approval.binding" => "The decision names the proposal and authorizes any repaired collection"
+    ),
+    check_spec!(
+        HealRoundBudget,
+        "heal.round-budget" => "The repair count matches its evidence and stays inside its budget"
+    ),
+    check_spec!(
+        Collect2Fingerprint,
+        "collect-2.fingerprint" => "The repaired payload matches its recorded hash"
+    ),
+    // Deliberately not "the recorded pass": this check replays the recorded
+    // verdict, whatever it was, and a repaired run is not guaranteed to pass.
+    check_spec!(
+        Validation2Determinism,
+        "validation-2.determinism" => "Re-validating the repaired payload reproduces the recorded verdict exactly"
+    ),
+    check_spec!(
+        SchemaStability,
+        "schema.stability" => "Both verdicts match the contract declared by the receipt"
+    ),
+    check_spec!(
+        DocumentFingerprint,
+        "document.fingerprint" => "The accepted document reconstructs from its admitted collector payload"
+    ),
 ];
 
-// The persisted report protocol follows declaration order. Prove the registry
-// is complete and ordered before any verifier can produce evidence.
+// Direct indexing is safe only while each row follows its enum declaration.
+// Prove completeness and order before any verifier can produce evidence.
 const _: () = {
     let mut index = 0;
-    while index < ALL_CHECKS.len() {
-        assert!(ALL_CHECKS[index] as usize == index);
+    while index < CHECK_SPECS.len() {
+        assert!(CHECK_SPECS[index].id as usize == index);
         index += 1;
     }
 };
 
+const ALL_CHECKS: [CheckId; CHECK_SPECS.len()] = checks_from_specs();
+
+/// Project the stable public order from the authoritative registry.
+const fn checks_from_specs() -> [CheckId; CHECK_SPECS.len()] {
+    let mut checks = [CheckId::ReceiptSchema; CHECK_SPECS.len()];
+    let mut index = 0;
+    while index < CHECK_SPECS.len() {
+        checks[index] = CHECK_SPECS[index].id;
+        index += 1;
+    }
+    checks
+}
+
 impl CheckId {
+    const fn spec(self) -> &'static CheckSpec {
+        &CHECK_SPECS[self as usize]
+    }
+
     /// Every verification check in the order it appears in a report.
     ///
     /// Keeping the order here makes the complete proof surface easy to audit
@@ -91,67 +169,19 @@ impl CheckId {
         &ALL_CHECKS
     }
 
-    /// Stable machine-readable identifier used in persisted reports.
+    /// Stable dotted label used by `Display` and code-oriented diagnostics.
+    ///
+    /// Persisted JSON retains the verification-v1 `snake_case` Serde spelling;
+    /// keeping that protocol distinct preserves already checked-in evidence.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ReceiptSchema => "receipt.schema",
-            Self::ReceiptPrivacy => "receipt.privacy",
-            Self::Collect1Fingerprint => "collect-1.fingerprint",
-            Self::Validation1Determinism => "validation-1.determinism",
-            Self::HealRequestFingerprint => "heal-request.fingerprint",
-            Self::HealResponseFingerprint => "heal-response.fingerprint",
-            Self::HealProposalFingerprint => "heal-proposal.fingerprint",
-            Self::HealProposalAnswersRequest => "heal-proposal.answers-request",
-            Self::ApprovalBinding => "approval.binding",
-            Self::HealRoundBudget => "heal.round-budget",
-            Self::Collect2Fingerprint => "collect-2.fingerprint",
-            Self::Validation2Determinism => "validation-2.determinism",
-            Self::SchemaStability => "schema.stability",
-            Self::DocumentFingerprint => "document.fingerprint",
-        }
+        self.spec().proof_label
     }
 
     /// What a reader should understand this check to mean.
     #[must_use]
     pub const fn title(self) -> &'static str {
-        match self {
-            Self::ReceiptSchema => "The receipt declares a schema this build can read",
-            Self::ReceiptPrivacy => "The receipt carries no secret or private path",
-            Self::Collect1Fingerprint => "The first collector payload matches its recorded hash",
-            Self::Validation1Determinism => {
-                "Re-validating the first payload reproduces the recorded rejection exactly"
-            }
-            Self::HealRequestFingerprint => {
-                "The heal request matches the recorded rejection, collector, and source"
-            }
-            Self::HealResponseFingerprint => {
-                "The proposal is anchored to the bytes Bright Data actually returned"
-            }
-            Self::HealProposalFingerprint => {
-                "The heal proposal re-derives its recorded fingerprint"
-            }
-            Self::HealProposalAnswersRequest => {
-                "The proposal answers the request for the collector that was actually sent"
-            }
-            Self::ApprovalBinding => {
-                "The decision names the proposal and authorizes any repaired collection"
-            }
-            Self::HealRoundBudget => {
-                "The repair count matches its evidence and stays inside its budget"
-            }
-            Self::Collect2Fingerprint => "The repaired payload matches its recorded hash",
-            Self::Validation2Determinism => {
-                // Deliberately not "the recorded pass": this check replays the
-                // recorded verdict, whatever it was, and a repaired run is not
-                // guaranteed to have passed.
-                "Re-validating the repaired payload reproduces the recorded verdict exactly"
-            }
-            Self::SchemaStability => "Both verdicts match the contract declared by the receipt",
-            Self::DocumentFingerprint => {
-                "The accepted document reconstructs from its admitted collector payload"
-            }
-        }
+        self.spec().title
     }
 }
 
