@@ -135,6 +135,32 @@ mod tests {
     }
 
     #[test]
+    fn every_operation_has_an_explicit_policy() {
+        let policies = sample_operations()
+            .iter()
+            .map(|operation| {
+                (
+                    operation.label(),
+                    operation.timeout_class(),
+                    operation.mutates_remote_state(),
+                )
+            })
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            policies,
+            vec![
+                ("discover", TimeoutClass::Collection, false),
+                ("version", TimeoutClass::Immediate, false),
+                ("scraper.create", TimeoutClass::AiJob, true),
+                ("scraper.run", TimeoutClass::Collection, false),
+                ("scraper.heal", TimeoutClass::AiJob, true),
+                ("scraper.approve", TimeoutClass::AiJob, true),
+            ]
+        );
+    }
+
+    #[test]
     fn prompts_are_bounded_to_the_limits_the_cli_documents() {
         assert!(BoundedPrompt::description(&"x".repeat(MAX_DESCRIPTION_CHARS)).is_ok());
         assert!(BoundedPrompt::description(&"x".repeat(MAX_DESCRIPTION_CHARS + 1)).is_err());
@@ -177,6 +203,66 @@ mod tests {
                 "--json",
             ]
         );
+    }
+
+    #[test]
+    fn create_and_discover_argv_match_the_documented_commands() {
+        let create = ScraperOperation::Create {
+            url: url(),
+            description: BoundedPrompt::description("extract hackathons").unwrap(),
+            name: ScraperName::parse("sourcemender").unwrap(),
+        };
+        assert_eq!(
+            create.argv(),
+            vec![
+                "scraper",
+                "create",
+                "https://www.wemakedevs.org/hackathons/scrape-verse",
+                "extract hackathons",
+                "--name",
+                "sourcemender",
+                "--timeout",
+                "1200",
+                "--json",
+            ]
+        );
+
+        let discover = ScraperOperation::Discover {
+            query: BoundedPrompt::description("ai hardware hackathons").unwrap(),
+            intent: BoundedPrompt::description("rank for a solo developer").unwrap(),
+            limit: 10,
+        };
+        assert_eq!(
+            discover.argv(),
+            vec![
+                "discover",
+                "ai hardware hackathons",
+                "--intent",
+                "rank for a solo developer",
+                "--num-results",
+                "10",
+                "--timeout",
+                "600",
+                "--json",
+            ]
+        );
+    }
+
+    #[test]
+    fn asynchronous_collection_omits_only_the_sync_flag() {
+        let operation = ScraperOperation::Run {
+            collector_id: collector(),
+            url: url(),
+            sync: false,
+        };
+        let argv = operation.argv();
+
+        assert!(!argv.contains(&"--sync".to_owned()));
+        assert!(argv.ends_with(&[
+            "--timeout".to_owned(),
+            "600".to_owned(),
+            "--json".to_owned(),
+        ]));
     }
 
     #[test]

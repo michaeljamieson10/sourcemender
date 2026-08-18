@@ -311,6 +311,40 @@ mod tests {
     }
 
     #[test]
+    fn the_request_renders_missing_and_negative_facts_conservatively() {
+        let mut document = document();
+        let record = &mut document.records[0];
+        record.hardware_prize.clear();
+        record.estimated_prize_value_usd = None;
+        record.submission_deadline = None;
+        record.solo_allowed = Some(false);
+        record.requirements_summary = format!("{} tail that must be truncated", "x".repeat(240));
+
+        let request = AnalysisRequest::from_document(&document).unwrap();
+
+        assert!(request.user_prompt.contains("prize: not specified"));
+        assert!(request.user_prompt.contains("deadline: unknown"));
+        assert!(request.user_prompt.contains("solo allowed: no"));
+        assert!(!request.user_prompt.contains("tail that must be truncated"));
+    }
+
+    #[test]
+    fn prompt_truncation_counts_unicode_characters_after_normalizing_space() {
+        let mut document = document();
+        document.records[0].requirements_summary = format!("  {}\nignored  ", "é".repeat(240));
+
+        let request = AnalysisRequest::from_document(&document).unwrap();
+        let requirements = request
+            .user_prompt
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("requirements: "))
+            .expect("request includes the bounded requirements summary");
+
+        assert_eq!(requirements.chars().count(), 240);
+        assert!(!requirements.contains("ignored"));
+    }
+
+    #[test]
     fn a_well_formed_response_is_accepted() {
         let raw = serde_json::to_vec(&json!({
             "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "Solo eligible, high value hardware prize, closes soon."}],

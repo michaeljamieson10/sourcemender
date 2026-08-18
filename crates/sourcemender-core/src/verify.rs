@@ -580,6 +580,55 @@ mod tests {
     }
 
     #[test]
+    fn a_claimed_verdict_fails_when_its_stored_evidence_is_missing_or_unreadable() {
+        let fixture = fixture();
+
+        let mut missing = evidence(&fixture);
+        missing.validation_1 = None;
+        let missing_report = verify_run(&missing, &contract(), now());
+        assert_eq!(
+            status_of(&missing_report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+
+        let mut unreadable = evidence(&fixture);
+        unreadable.validation_1 = Some(b"not a validation report");
+        let unreadable_report = verify_run(&unreadable, &contract(), now());
+        assert_eq!(
+            status_of(&unreadable_report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn forged_issue_codes_are_caught_even_when_status_and_count_match() {
+        let mut fixture = fixture();
+        let mut forged = validate_payload(&fixture.collect_1, &contract(), now()).report;
+        forged.issues.clear();
+        fixture.validation_1 = serde_json::to_vec(&forged).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn a_forged_record_count_is_caught_after_status_and_codes_match() {
+        let mut fixture = fixture();
+        let mut forged = validate_payload(&fixture.collect_1, &contract(), now()).report;
+        forged.record_count += 1;
+        fixture.validation_1 = serde_json::to_vec(&forged).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::Validation1Determinism),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
     fn an_approval_moved_onto_a_different_proposal_is_caught() {
         let mut fixture = fixture();
         let mut approval: ApprovalRecord = serde_json::from_slice(&fixture.approval).unwrap();
