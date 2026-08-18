@@ -1,6 +1,8 @@
+use super::response::bounded_text;
 use super::*;
 use crate::brightdata::AdapterError;
-use serde_json::json;
+use crate::opportunity::MAX_TITLE_CHARS;
+use serde_json::{json, Value};
 
 fn at() -> UtcTimestamp {
     UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()

@@ -89,9 +89,10 @@ delegates to a pure closed decision that is tested without changing ambient
 process state. `redaction.rs` is the shared final guard before worker text can
 be shown or persisted.
 
-Discovery follows the same layout: `discover.rs` orchestrates admission,
-`discover/persistence.rs` owns replay shape, and `discover/error.rs` names every
-refusal.
+Discovery follows the same layout: `discover.rs` defines the public report and
+versioned default intent, `discover/response.rs` admits untrusted Bright Data
+responses, `discover/persistence.rs` owns replay shape, and `discover/error.rs`
+names every refusal.
 
 ## Read these four invariants in code
 

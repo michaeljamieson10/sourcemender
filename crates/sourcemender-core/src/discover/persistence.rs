@@ -7,9 +7,10 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 
+use super::response::compare_sources;
 use super::{
-    compare_sources, DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION,
-    MAX_DISCOVERED_SOURCES, MAX_SNIPPET_CHARS,
+    DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES,
+    MAX_SNIPPET_CHARS,
 };
 use crate::opportunity::MAX_TITLE_CHARS;
 use crate::text::is_canonical_single_line;
