@@ -12,6 +12,46 @@ use super::{
     RunMode, RunReceipt, ValidationSummary, MAX_RECEIPT_HEAL_ROUNDS, RECEIPT_SCHEMA_VERSION,
 };
 
+/// Projection of the staged repair proof retained by a receipt.
+///
+/// Both repair-shape admission and final-state admission consume this same
+/// projection, so one cannot silently reinterpret whether a request, proposal,
+/// decision, or repaired result exists.
+#[derive(Clone, Copy)]
+struct RepairClaims {
+    request: bool,
+    proposal: bool,
+    result: bool,
+    decision: Option<ApprovalDecision>,
+}
+
+impl RepairClaims {
+    fn from_receipt(receipt: &RunReceipt) -> Self {
+        Self {
+            request: receipt.heal_request_fingerprint.is_some(),
+            proposal: receipt.heal_proposal_fingerprint.is_some(),
+            result: receipt.final_validation.is_some(),
+            decision: receipt.approval.as_ref().map(|approval| approval.decision),
+        }
+    }
+
+    const fn any(self) -> bool {
+        self.request || self.proposal || self.decision.is_some() || self.result
+    }
+
+    const fn has_decision(self) -> bool {
+        self.decision.is_some()
+    }
+
+    fn approved(self) -> bool {
+        matches!(self.decision, Some(ApprovalDecision::Approve))
+    }
+
+    fn rejected(self) -> bool {
+        matches!(self.decision, Some(ApprovalDecision::Reject))
+    }
+}
+
 /// Explain the first contradiction in one receipt.
 pub(super) fn problem(receipt: &RunReceipt) -> Option<&'static str> {
     if receipt.schema_version != RECEIPT_SCHEMA_VERSION {
@@ -65,11 +105,7 @@ const fn validation_problem(summary: &ValidationSummary) -> Option<&'static str>
 
 /// Check the staged request → proposal → decision → result claim.
 fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
-    let has_request = receipt.heal_request_fingerprint.is_some();
-    let has_proposal = receipt.heal_proposal_fingerprint.is_some();
-    let has_approval = receipt.approval.is_some();
-    let has_result = receipt.final_validation.is_some();
-    let claims_repair = has_request || has_proposal || has_approval || has_result;
+    let claims = RepairClaims::from_receipt(receipt);
 
     if receipt.max_heal_rounds > MAX_RECEIPT_HEAL_ROUNDS {
         return Some("receipt v1 cannot represent more than one repair chain");
@@ -77,16 +113,16 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
     if receipt.heal_rounds > receipt.max_heal_rounds {
         return Some("receipt repair count exceeds its recorded budget");
     }
-    if receipt.heal_rounds == 0 && claims_repair {
+    if receipt.heal_rounds == 0 && claims.any() {
         return Some("receipt claims repair evidence but records zero repair rounds");
     }
-    if receipt.heal_rounds > 0 && !has_request {
+    if receipt.heal_rounds > 0 && !claims.request {
         return Some("receipt records a repair round without its request identity");
     }
-    if has_approval && !has_proposal {
+    if claims.has_decision() && !claims.proposal {
         return Some("receipt records a decision without its proposal identity");
     }
-    if has_request
+    if claims.request
         && receipt
             .initial_validation
             .as_ref()
@@ -102,11 +138,11 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
         if !(receipt.started_at..=receipt.completed_at).contains(&approval.decided_at) {
             return Some("receipt decision time falls outside the run");
         }
-        if has_result && !matches!(approval.decision, ApprovalDecision::Approve) {
+        if claims.result && !matches!(approval.decision, ApprovalDecision::Approve) {
             return Some("receipt records a repaired result after rejecting the proposal");
         }
     }
-    if has_result && !has_approval {
+    if claims.result && !claims.has_decision() {
         return Some("receipt records a repaired result without an approval");
     }
     None
@@ -165,50 +201,57 @@ fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
         .final_validation
         .as_ref()
         .is_some_and(|summary| summary.status.passed());
-    let has_request = receipt.heal_request_fingerprint.is_some();
-    let has_proposal = receipt.heal_proposal_fingerprint.is_some();
-    let has_approval = receipt.approval.is_some();
-    let has_result = receipt.final_validation.is_some();
-    let claims_repair = has_request || has_proposal || has_approval || has_result;
-    let approved = receipt
-        .approval
-        .as_ref()
-        .is_some_and(|approval| matches!(approval.decision, ApprovalDecision::Approve));
-    let rejected = receipt
-        .approval
-        .as_ref()
-        .is_some_and(|approval| matches!(approval.decision, ApprovalDecision::Reject));
+    let claims = RepairClaims::from_receipt(receipt);
 
     let problem = match receipt.final_state {
         RunState::Prepared | RunState::Collected => {
-            receipt.initial_validation.is_some() || claims_repair
+            receipt.initial_validation.is_some() || claims.any()
         }
         RunState::ValidationFailed => {
-            let first_failure = initial_failed && !claims_repair;
+            let first_failure = initial_failed && !claims.any();
             let repaired_failure = initial_failed
-                && has_request
-                && has_proposal
-                && approved
-                && has_result
+                && claims.request
+                && claims.proposal
+                && claims.approved()
+                && claims.result
                 && !final_passed;
             !first_failure && !repaired_failure
         }
         RunState::HealRequested => {
-            !initial_failed || !has_request || has_proposal || has_approval || has_result
+            !initial_failed
+                || !claims.request
+                || claims.proposal
+                || claims.has_decision()
+                || claims.result
         }
         RunState::HealProposed | RunState::AwaitingApproval => {
-            !initial_failed || !has_request || !has_proposal || has_approval || has_result
+            !initial_failed
+                || !claims.request
+                || !claims.proposal
+                || claims.has_decision()
+                || claims.result
         }
         RunState::HealApproved | RunState::Recollected => {
-            !initial_failed || !has_request || !has_proposal || !approved || has_result
+            !initial_failed
+                || !claims.request
+                || !claims.proposal
+                || !claims.approved()
+                || claims.result
         }
         RunState::HealRejected => {
-            !initial_failed || !has_request || !has_proposal || !rejected || has_result
+            !initial_failed
+                || !claims.request
+                || !claims.proposal
+                || !claims.rejected()
+                || claims.result
         }
         RunState::Validated | RunState::Accepted | RunState::Analyzed | RunState::Produced => {
-            let direct_pass = initial_passed && !claims_repair;
-            let repaired_pass =
-                initial_failed && has_request && has_proposal && approved && final_passed;
+            let direct_pass = initial_passed && !claims.any();
+            let repaired_pass = initial_failed
+                && claims.request
+                && claims.proposal
+                && claims.approved()
+                && final_passed;
             !direct_pass && !repaired_pass
         }
         RunState::Exhausted => false,
