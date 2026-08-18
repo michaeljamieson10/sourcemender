@@ -51,6 +51,40 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+//! # From rejection to a bounded repair
+//!
+//! A repair request is derived from the validator's named diagnosis. Callers do
+//! not write a free-form heal prompt or decide which failed fields to include:
+//!
+//! ```
+//! use sourcemender_core::{
+//!     validate_payload, CollectorId, ExtractionContract, FieldName, HealRequest,
+//!     SourceUrl, UtcTimestamp,
+//! };
+//!
+//! let payload = br#"[{
+//!   "title": "Example Hackathon",
+//!   "event_url": "https://example.com/event",
+//!   "source_url": "https://example.com/rules",
+//!   "extracted_at": "2026-08-17T11:59:00Z"
+//! }]"#;
+//! let contract = ExtractionContract::baseline();
+//! let verdict_at = UtcTimestamp::parse("2026-08-17T12:00:00Z")?;
+//! let outcome = validate_payload(payload, &contract, verdict_at);
+//! let request = HealRequest::from_report(
+//!     &outcome.report,
+//!     &contract,
+//!     CollectorId::parse("c_example1234")?,
+//!     SourceUrl::parse("https://example.com/rules")?,
+//!     UtcTimestamp::parse("2026-08-17T12:01:00Z")?,
+//! )?
+//! .expect("the missing organizer produces a repair request");
+//!
+//! assert_eq!(request.failing_fields, [FieldName::Organizer]);
+//! assert!(request.prompt.as_str().contains("organizer"));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+
 //! The modules follow the shape of one run, in order: describe what is
 //! acceptable (`contract`), find sources (`discover`), talk to Bright Data
 //! (`brightdata`), judge what came back (`opportunity`, `issue`, `validate`),
