@@ -302,6 +302,55 @@ mod tests {
     }
 
     #[test]
+    fn url_ports_are_numeric_and_within_the_protocol_range() {
+        for value in [
+            "https://example.com:443/events",
+            "http://example.com:65535/events",
+        ] {
+            assert!(SourceUrl::parse(value).is_ok(), "refused {value}");
+        }
+        for value in [
+            "https://example.com:/events",
+            "https://example.com:https/events",
+            "https://example.com:65536/events",
+            "https://example.com:443:80/events",
+        ] {
+            assert_eq!(
+                SourceUrl::parse(value).unwrap_err(),
+                UrlProblem::Malformed,
+                "admitted {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn control_whitespace_and_markup_cannot_hide_inside_a_url() {
+        for value in [
+            "https://example.com/a path",
+            "https://example.com/a\npath",
+            "https://example.com/a\\path",
+            "https://example.com/<script>",
+            "https://example.com/?q=\"quoted\"",
+        ] {
+            assert_eq!(
+                SourceUrl::parse(value).unwrap_err(),
+                UrlProblem::Malformed,
+                "admitted {value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn urls_round_trip_through_json_admission() {
+        let url = SourceUrl::parse("https://example.com:443/events?id=7").unwrap();
+        let encoded = serde_json::to_string(&url).unwrap();
+        let decoded: SourceUrl = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(decoded, url);
+        assert!(serde_json::from_str::<SourceUrl>(r#""file:///etc/passwd""#).is_err());
+    }
+
+    #[test]
     fn overlong_urls_are_bounded() {
         let long = format!("https://example.com/{}", "a".repeat(MAX_URL_CHARS));
         assert_eq!(SourceUrl::parse(&long).unwrap_err(), UrlProblem::TooLong);

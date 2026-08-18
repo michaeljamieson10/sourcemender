@@ -39,6 +39,11 @@ impl SourceUrl {
         if trimmed.chars().count() > MAX_URL_CHARS {
             return Err(UrlProblem::TooLong);
         }
+        if trimmed.chars().any(|c| {
+            c.is_control() || c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>')
+        }) {
+            return Err(UrlProblem::Malformed);
+        }
         let Some((scheme, rest)) = trimmed.split_once("://") else {
             return Err(UrlProblem::Malformed);
         };
@@ -63,15 +68,13 @@ impl SourceUrl {
         if authority.contains('@') {
             return Err(UrlProblem::Malformed);
         }
-        let host = authority.split(':').next().unwrap_or_default();
-        if host.is_empty()
-            || !host.contains('.')
-            || host.starts_with('.')
-            || host.ends_with('.')
-            || host
-                .chars()
-                .any(|c| c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>'))
-        {
+        let (host, port) = authority
+            .split_once(':')
+            .map_or((authority, None), |(host, port)| (host, Some(port)));
+        if port.is_some_and(|port| port.is_empty() || port.parse::<u16>().is_err()) {
+            return Err(UrlProblem::Malformed);
+        }
+        if host.is_empty() || !host.contains('.') || host.starts_with('.') || host.ends_with('.') {
             return Err(UrlProblem::Malformed);
         }
         Ok(Self(trimmed.to_owned()))
