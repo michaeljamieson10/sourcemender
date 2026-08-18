@@ -3,6 +3,8 @@ name = "sourcemender-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
 publish = false
 description = "Bounded Bright Data orchestration and evidence CLI for SourceMender"
 

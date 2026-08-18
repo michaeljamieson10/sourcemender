@@ -3,6 +3,8 @@ name = "sourcemender-foundation"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
 publish = false
 description = "Deterministic fingerprints, UTC timestamps, and privacy-safe paths for SourceMender"
 

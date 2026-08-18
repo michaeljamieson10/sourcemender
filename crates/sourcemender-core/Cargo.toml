@@ -3,6 +3,8 @@ name = "sourcemender-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
 publish = false
 description = "Deterministic extraction contracts, validation, and self-healing state for Bright Data collection"
 
