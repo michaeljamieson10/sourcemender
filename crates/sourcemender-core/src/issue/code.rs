@@ -73,6 +73,16 @@ struct IssueSpec {
     summary: &'static str,
 }
 
+macro_rules! issue_spec {
+    ($code:ident, $wire:literal => $summary:literal) => {
+        IssueSpec {
+            code: IssueCode::$code,
+            wire_name: $wire,
+            summary: $summary,
+        }
+    };
+}
+
 /// Append-only registry for validation codes and their operator-facing meaning.
 ///
 /// Rows follow the enum declaration order so the hot-path lookups stay a
@@ -83,136 +93,58 @@ struct IssueSpec {
 const ISSUE_CODE_COUNT: usize = IssueCode::ResearchPrivatePath as usize + 1;
 
 const ISSUE_SPECS: [IssueSpec; ISSUE_CODE_COUNT] = [
-    IssueSpec {
-        code: IssueCode::ResearchEmptyResult,
-        wire_name: "RESEARCH_EMPTY_RESULT",
-        summary: "the scraper returned no data",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchNotJson,
-        wire_name: "RESEARCH_NOT_JSON",
-        summary: "the scraper returned something that is not JSON",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchHtmlResponse,
-        wire_name: "RESEARCH_HTML_RESPONSE",
-        summary: "the scraper returned a web page instead of data",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchBlockedPage,
-        wire_name: "RESEARCH_BLOCKED_PAGE",
-        summary: "the scraper was served a block or login page",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchUnexpectedShape,
-        wire_name: "RESEARCH_UNEXPECTED_SHAPE",
-        summary: "the result is not a usable record or list of records",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchSchemaVersionMissing,
-        wire_name: "RESEARCH_SCHEMA_VERSION_MISSING",
-        summary: "the document has no schema version",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchSchemaVersionInvalid,
-        wire_name: "RESEARCH_SCHEMA_VERSION_INVALID",
-        summary: "the document uses an unreadable schema version",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchFieldMissing,
-        wire_name: "RESEARCH_FIELD_MISSING",
-        summary: "a required field is missing",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchFieldEmpty,
-        wire_name: "RESEARCH_FIELD_EMPTY",
-        summary: "a required field is blank",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchFieldType,
-        wire_name: "RESEARCH_FIELD_TYPE",
-        summary: "a field has the wrong type",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchFieldTooLong,
-        wire_name: "RESEARCH_FIELD_TOO_LONG",
-        summary: "a field is longer than the contract allows",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchUrlMalformed,
-        wire_name: "RESEARCH_URL_MALFORMED",
-        summary: "a URL is malformed",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchUrlSchemeDisallowed,
-        wire_name: "RESEARCH_URL_SCHEME_DISALLOWED",
-        summary: "a URL uses a disallowed scheme",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchDateMalformed,
-        wire_name: "RESEARCH_DATE_MALFORMED",
-        summary: "a date could not be parsed",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchDateOrderImpossible,
-        wire_name: "RESEARCH_DATE_ORDER_IMPOSSIBLE",
-        summary: "the dates are in an impossible order",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchSourceEvidenceMissing,
-        wire_name: "RESEARCH_SOURCE_EVIDENCE_MISSING",
-        summary: "the record cites no source",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchHardwarePrizeUndescribed,
-        wire_name: "RESEARCH_HARDWARE_PRIZE_UNDESCRIBED",
-        summary: "the record claims a hardware prize but never names the hardware",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchPrizeValueInvalid,
-        wire_name: "RESEARCH_PRIZE_VALUE_INVALID",
-        summary: "the prize value is not a plausible amount",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchTeamSizeInvalid,
-        wire_name: "RESEARCH_TEAM_SIZE_INVALID",
-        summary: "the team size range is impossible",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchDuplicateRecord,
-        wire_name: "RESEARCH_DUPLICATE_RECORD",
-        summary: "two records describe the same opportunity",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchRecordCountCollapse,
-        wire_name: "RESEARCH_RECORD_COUNT_COLLAPSE",
-        summary: "the scraper returned far fewer records than expected",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchRecordCountExcess,
-        wire_name: "RESEARCH_RECORD_COUNT_EXCESS",
-        summary: "the scraper returned more records than the contract allows",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchStaleExtraction,
-        wire_name: "RESEARCH_STALE_EXTRACTION",
-        summary: "the extraction timestamp is too old to trust",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchSchemaDrift,
-        wire_name: "RESEARCH_SCHEMA_DRIFT",
-        summary: "the record carries fields the contract does not know",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchSecretLeak,
-        wire_name: "RESEARCH_SECRET_LEAK",
-        summary: "the payload contains something shaped like a credential",
-    },
-    IssueSpec {
-        code: IssueCode::ResearchPrivatePath,
-        wire_name: "RESEARCH_PRIVATE_PATH",
-        summary: "the payload contains a private filesystem path",
-    },
+    issue_spec!(ResearchEmptyResult, "RESEARCH_EMPTY_RESULT" =>
+        "the scraper returned no data"),
+    issue_spec!(ResearchNotJson, "RESEARCH_NOT_JSON" =>
+        "the scraper returned something that is not JSON"),
+    issue_spec!(ResearchHtmlResponse, "RESEARCH_HTML_RESPONSE" =>
+        "the scraper returned a web page instead of data"),
+    issue_spec!(ResearchBlockedPage, "RESEARCH_BLOCKED_PAGE" =>
+        "the scraper was served a block or login page"),
+    issue_spec!(ResearchUnexpectedShape, "RESEARCH_UNEXPECTED_SHAPE" =>
+        "the result is not a usable record or list of records"),
+    issue_spec!(ResearchSchemaVersionMissing, "RESEARCH_SCHEMA_VERSION_MISSING" =>
+        "the document has no schema version"),
+    issue_spec!(ResearchSchemaVersionInvalid, "RESEARCH_SCHEMA_VERSION_INVALID" =>
+        "the document uses an unreadable schema version"),
+    issue_spec!(ResearchFieldMissing, "RESEARCH_FIELD_MISSING" =>
+        "a required field is missing"),
+    issue_spec!(ResearchFieldEmpty, "RESEARCH_FIELD_EMPTY" =>
+        "a required field is blank"),
+    issue_spec!(ResearchFieldType, "RESEARCH_FIELD_TYPE" =>
+        "a field has the wrong type"),
+    issue_spec!(ResearchFieldTooLong, "RESEARCH_FIELD_TOO_LONG" =>
+        "a field is longer than the contract allows"),
+    issue_spec!(ResearchUrlMalformed, "RESEARCH_URL_MALFORMED" =>
+        "a URL is malformed"),
+    issue_spec!(ResearchUrlSchemeDisallowed, "RESEARCH_URL_SCHEME_DISALLOWED" =>
+        "a URL uses a disallowed scheme"),
+    issue_spec!(ResearchDateMalformed, "RESEARCH_DATE_MALFORMED" =>
+        "a date could not be parsed"),
+    issue_spec!(ResearchDateOrderImpossible, "RESEARCH_DATE_ORDER_IMPOSSIBLE" =>
+        "the dates are in an impossible order"),
+    issue_spec!(ResearchSourceEvidenceMissing, "RESEARCH_SOURCE_EVIDENCE_MISSING" =>
+        "the record cites no source"),
+    issue_spec!(ResearchHardwarePrizeUndescribed, "RESEARCH_HARDWARE_PRIZE_UNDESCRIBED" =>
+        "the record claims a hardware prize but never names the hardware"),
+    issue_spec!(ResearchPrizeValueInvalid, "RESEARCH_PRIZE_VALUE_INVALID" =>
+        "the prize value is not a plausible amount"),
+    issue_spec!(ResearchTeamSizeInvalid, "RESEARCH_TEAM_SIZE_INVALID" =>
+        "the team size range is impossible"),
+    issue_spec!(ResearchDuplicateRecord, "RESEARCH_DUPLICATE_RECORD" =>
+        "two records describe the same opportunity"),
+    issue_spec!(ResearchRecordCountCollapse, "RESEARCH_RECORD_COUNT_COLLAPSE" =>
+        "the scraper returned far fewer records than expected"),
+    issue_spec!(ResearchRecordCountExcess, "RESEARCH_RECORD_COUNT_EXCESS" =>
+        "the scraper returned more records than the contract allows"),
+    issue_spec!(ResearchStaleExtraction, "RESEARCH_STALE_EXTRACTION" =>
+        "the extraction timestamp is too old to trust"),
+    issue_spec!(ResearchSchemaDrift, "RESEARCH_SCHEMA_DRIFT" =>
+        "the record carries fields the contract does not know"),
+    issue_spec!(ResearchSecretLeak, "RESEARCH_SECRET_LEAK" =>
+        "the payload contains something shaped like a credential"),
+    issue_spec!(ResearchPrivatePath, "RESEARCH_PRIVATE_PATH" =>
+        "the payload contains a private filesystem path"),
 ];
 
 // `IssueCode::spec` is a direct lookup used throughout validation and
