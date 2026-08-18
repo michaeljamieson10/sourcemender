@@ -545,6 +545,90 @@ mod tests {
     }
 
     #[test]
+    fn a_receipt_with_the_wrong_schema_fails_its_named_check() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.schema_version = "sourcemender.research-receipt.v999".to_owned();
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ReceiptSchema),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn a_parseable_receipt_with_private_material_fails_privacy_verification() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.source_origin = "/home/operator/private/source".to_owned();
+        // Deliberately bypass the safe writer to model a receipt edited on disk.
+        fixture.receipt = serde_json::to_vec(&receipt).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::ReceiptPrivacy),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn a_receipt_cannot_claim_more_repairs_than_its_recorded_budget() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.heal_rounds = receipt.max_heal_rounds + 1;
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::HealRoundBudget),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn a_changed_contract_after_repair_fails_schema_stability() {
+        let mut fixture = fixture();
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.final_validation.as_mut().unwrap().contract_id = "a-different-contract".to_owned();
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&report, CheckId::SchemaStability),
+            CheckStatus::Failed
+        );
+        assert!(!report.passed());
+    }
+
+    #[test]
+    fn changed_or_missing_claimed_documents_fail_verification() {
+        let mut fixture = fixture();
+        let expected_document = br#"{"records":[]}"#;
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.document_fingerprint = Some(Fingerprint::sha256(expected_document));
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let mut changed = evidence(&fixture);
+        changed.document = Some(br#"{"records":[{"title":"changed"}]}"#);
+        let changed_report = verify_run(&changed, &contract(), now());
+        assert_eq!(
+            status_of(&changed_report, CheckId::DocumentFingerprint),
+            CheckStatus::Failed
+        );
+
+        let missing_report = verify_run(&evidence(&fixture), &contract(), now());
+        assert_eq!(
+            status_of(&missing_report, CheckId::DocumentFingerprint),
+            CheckStatus::Failed
+        );
+    }
+
+    #[test]
     fn editing_a_collected_payload_breaks_its_fingerprint() {
         let mut fixture = fixture();
         // Someone "fixes" the data after the fact.
@@ -714,6 +798,7 @@ mod tests {
         assert_eq!(emitted_ids, CheckId::all());
         for check in &report.checks {
             assert!(!check.id.as_str().is_empty());
+            assert_eq!(check.id.to_string(), check.id.as_str());
             assert!(!check.title.is_empty());
             assert!(!check.detail.is_empty());
         }

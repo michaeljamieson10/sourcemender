@@ -66,9 +66,9 @@ mod heal;
 mod issue;
 mod opportunity;
 mod receipt;
-// Fable owns this presentation surface in a separate worktree. Keep the
+// The presentation surface predates the documented-API gate. Keep this legacy
 // exemption narrow so every other current and future public API is enforced at
-// the crate boundary without modifying its in-flight files.
+// the crate boundary while the report module is migrated independently.
 #[allow(missing_docs)]
 mod report;
 mod run;
