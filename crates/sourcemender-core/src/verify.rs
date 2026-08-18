@@ -684,6 +684,27 @@ mod tests {
             .is_some_and(|value| value.chars().count() <= 512 && value.ends_with('…')));
     }
 
+    #[test]
+    fn a_hash_consistent_but_non_json_heal_response_still_fails() {
+        let mut fixture = fixture();
+        let response = b"not a JSON envelope".to_vec();
+        let mut proposal: HealProposal = serde_json::from_slice(&fixture.heal_proposal).unwrap();
+        proposal.response_fingerprint = Fingerprint::sha256(&response);
+        fixture.heal_response = response;
+        fixture.heal_proposal = serde_json::to_vec(&proposal).unwrap();
+
+        let report = verify_run(&evidence(&fixture), &contract(), now());
+        let check = report
+            .checks
+            .iter()
+            .find(|check| check.id == CheckId::HealResponseFingerprint)
+            .expect("the response proof obligation is registered");
+
+        assert_eq!(check.status, CheckStatus::Failed);
+        assert!(check.detail.contains("not readable JSON"));
+        assert!(!report.passed());
+    }
+
     /// Deleting evidence is the easiest tamper there is, so an artifact the
     /// receipt vouches for must fail when it is gone — never quietly downgrade
     /// to "not applicable".
