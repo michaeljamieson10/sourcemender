@@ -111,6 +111,36 @@ fn rust_sources_under(root: &Path) -> Vec<PathBuf> {
     sources
 }
 
+fn assert_grouped_std_imports_are_effect_free(path: &Path, source: &str) {
+    let compact = source
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect::<String>();
+    let mut remaining = compact.as_str();
+    while let Some(group_start) = remaining.find("std::{") {
+        let after_start = &remaining[group_start + "std::{".len()..];
+        let group_end = after_start
+            .find('}')
+            .expect("a grouped std import must close");
+        let group = &after_start[..group_end];
+        for member in group.split(',') {
+            let namespace = member
+                .split("::")
+                .next()
+                .unwrap_or_default()
+                .split("as")
+                .next()
+                .unwrap_or_default();
+            assert!(
+                !matches!(namespace, "fs" | "net" | "process"),
+                "{} reaches an effect through grouped std import {member:?}",
+                path.display()
+            );
+        }
+        remaining = &after_start[group_end + 1..];
+    }
+}
+
 #[test]
 fn foundation_dependency_surface_stays_primitive_only() {
     let actual = runtime_dependencies(&manifest("../sourcemender-foundation/Cargo.toml"));
@@ -203,6 +233,7 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
                 path.display()
             );
         }
+        assert_grouped_std_imports_are_effect_free(&path, &source);
     }
 }
 
