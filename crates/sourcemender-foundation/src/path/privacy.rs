@@ -196,7 +196,7 @@ fn contains_ascii_case_insensitive(value: &str, needle: &[u8]) -> bool {
         .any(|candidate| candidate.eq_ignore_ascii_case(needle))
 }
 
-fn is_path_token_delimiter(character: char) -> bool {
+const fn is_path_token_delimiter(character: char) -> bool {
     character.is_whitespace()
         || matches!(
             character,

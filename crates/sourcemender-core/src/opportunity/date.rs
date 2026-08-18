@@ -71,7 +71,7 @@ impl CalendarDate {
 
     /// Midnight UTC on this date, for ordering against RFC 3339 deadlines.
     #[must_use]
-    pub fn at_utc_midnight(self) -> OffsetDateTime {
+    pub const fn at_utc_midnight(self) -> OffsetDateTime {
         self.0.midnight().assume_utc()
     }
 }

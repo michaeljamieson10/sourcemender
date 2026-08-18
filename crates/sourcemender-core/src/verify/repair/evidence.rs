@@ -35,7 +35,7 @@ pub(super) enum EvidenceState {
 }
 
 impl<T> Evidence<T> {
-    pub(super) fn state(&self) -> EvidenceState {
+    pub(super) const fn state(&self) -> EvidenceState {
         match self {
             Self::Absent => EvidenceState::Absent,
             Self::Unreadable => EvidenceState::Unreadable,

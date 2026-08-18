@@ -212,7 +212,7 @@ impl RunJournal {
         }
     }
 
-    fn ensure_event_capacity(&self, additional: usize) -> Result<(), RunError> {
+    const fn ensure_event_capacity(&self, additional: usize) -> Result<(), RunError> {
         if self.events.len().saturating_add(additional) <= MAX_JOURNAL_EVENTS {
             Ok(())
         } else {

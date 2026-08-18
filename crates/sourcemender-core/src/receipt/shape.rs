@@ -44,7 +44,7 @@ pub(super) fn problem(receipt: &RunReceipt) -> Option<&'static str> {
 }
 
 /// Check that a compact verdict agrees with its diagnosis and record count.
-fn validation_problem(summary: &ValidationSummary) -> Option<&'static str> {
+const fn validation_problem(summary: &ValidationSummary) -> Option<&'static str> {
     if summary.status.passed() {
         if summary.record_count == 0 {
             return Some("passing validation summary records no admitted data");
@@ -105,7 +105,7 @@ fn repair_problem(receipt: &RunReceipt) -> Option<&'static str> {
 }
 
 /// Check that product identities appear only after their lifecycle stages.
-fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
+const fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
     if receipt.document_fingerprint.is_some() && !state_allows_document(receipt.final_state) {
         return Some("receipt records a document before the lifecycle could accept one");
     }

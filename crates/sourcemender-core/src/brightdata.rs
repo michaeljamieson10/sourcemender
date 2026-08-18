@@ -84,7 +84,7 @@ impl HealStatus {
 
     /// Borrow the canonical status spelling or normalized unknown text.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::AwaitingApproval => "awaiting_approval",
             Self::Done => "done",
