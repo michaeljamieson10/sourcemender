@@ -77,6 +77,11 @@ impl HealRequest {
                 reason: "failed verdict carries no named issue",
             });
         }
+        if report.validated_at > requested_at {
+            return Err(AdapterError::InvalidRepairDiagnosis {
+                reason: "validation verdict is newer than the repair request",
+            });
+        }
         let failing_fields = report.failing_fields();
         let issue_codes = report.codes();
         let prompt = BoundedPrompt::heal_prompt(&build_prompt(report, &failing_fields))?;
@@ -366,6 +371,13 @@ mod tests {
         unnamed.issues.clear();
         assert!(matches!(
             HealRequest::from_report(&unnamed, &contract, collector(), url(), now()),
+            Err(AdapterError::InvalidRepairDiagnosis { .. })
+        ));
+
+        let (mut future, contract) = failed_report();
+        future.validated_at = UtcTimestamp::parse("2026-08-17T12:00:01Z").unwrap();
+        assert!(matches!(
+            HealRequest::from_report(&future, &contract, collector(), url(), now()),
             Err(AdapterError::InvalidRepairDiagnosis { .. })
         ));
     }
