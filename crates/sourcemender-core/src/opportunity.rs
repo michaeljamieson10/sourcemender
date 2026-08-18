@@ -6,6 +6,8 @@
 //! version itself. That separation is what lets the extraction contract change
 //! (triggering a heal) without the downstream shape ever moving.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 use time::{format_description::well_known::Rfc3339, Date, Month, OffsetDateTime};
@@ -20,13 +22,21 @@ pub const SCHEMA_VERSION: &str = "sourcemender.research-opportunity.v1";
 /// hostile markup, and either way the record must not reach a renderer.
 pub const ALLOWED_URL_SCHEMES: [&str; 2] = ["https", "http"];
 
+/// Maximum Unicode scalar values accepted in an opportunity title.
 pub const MAX_TITLE_CHARS: usize = 200;
+/// Maximum Unicode scalar values accepted in an organizer name.
 pub const MAX_ORGANIZER_CHARS: usize = 120;
+/// Maximum Unicode scalar values accepted in a location name.
 pub const MAX_LOCATION_CHARS: usize = 120;
+/// Maximum Unicode scalar values accepted in a hardware-prize description.
 pub const MAX_HARDWARE_PRIZE_CHARS: usize = 200;
+/// Maximum Unicode scalar values accepted in either prose summary.
 pub const MAX_SUMMARY_CHARS: usize = 1_000;
+/// Maximum Unicode scalar values accepted in a source or event URL.
 pub const MAX_URL_CHARS: usize = 2_048;
+/// Maximum Unicode scalar values accepted in a source-evidence excerpt.
 pub const MAX_EXCERPT_CHARS: usize = 500;
+/// Maximum field-level citations retained for one opportunity.
 pub const MAX_EVIDENCE_ENTRIES: usize = 32;
 /// A prize larger than this is a parsing error, not a prize.
 pub const MAX_PRIZE_VALUE_USD: u64 = 10_000_000;
@@ -99,6 +109,7 @@ impl SourceUrl {
         Ok(Self(trimmed.to_owned()))
     }
 
+    /// Borrow the validated URL spelling exactly as supplied.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -182,11 +193,13 @@ impl CalendarDate {
             .map_err(|_| DateParseError)
     }
 
+    /// Return the underlying calendar date for comparisons and arithmetic.
     #[must_use]
     pub const fn as_date(self) -> Date {
         self.0
     }
 
+    /// Format the date in its canonical `YYYY-MM-DD` representation.
     #[must_use]
     pub fn to_iso(self) -> String {
         format!(
@@ -224,17 +237,23 @@ impl<'de> Deserialize<'de> for CalendarDate {
     }
 }
 
+/// How participants can attend an opportunity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LocationType {
+    /// Fully online participation.
     Remote,
+    /// Physical attendance at a named venue.
     InPerson,
+    /// Both online and physical participation are supported.
     Hybrid,
+    /// The source did not establish a location mode.
     #[default]
     Unknown,
 }
 
 impl LocationType {
+    /// Normalize common source spellings into the stable location vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
         let normalized = value.trim().to_ascii_lowercase().replace(['-', ' '], "_");
@@ -247,19 +266,27 @@ impl LocationType {
     }
 }
 
+/// Primary form in which an opportunity awards its prize.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PrizeType {
+    /// A physical device or other hardware.
     Hardware,
+    /// Money paid directly to the winner.
     Cash,
+    /// Service, cloud, or platform credits.
     Credits,
+    /// More than one prize form, potentially including hardware.
     Mixed,
+    /// A known prize form outside the normalized categories.
     Other,
+    /// The source did not establish a prize form.
     #[default]
     Unknown,
 }
 
 impl PrizeType {
+    /// Normalize common source spellings into the stable prize vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
         let normalized = value.trim().to_ascii_lowercase();
@@ -286,37 +313,58 @@ impl PrizeType {
 /// defensible when the underlying page has already changed again.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceEvidence {
+    /// Canonical opportunity field supported by this citation.
     pub field: String,
+    /// Public page from which the supporting text was extracted.
     pub source_url: SourceUrl,
+    /// Bounded verbatim context supporting the normalized value.
     pub source_excerpt: String,
 }
 
 /// One validated, source-grounded opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResearchOpportunity {
+    /// Human-readable opportunity name.
     pub title: String,
+    /// Organization running the opportunity.
     pub organizer: String,
+    /// Canonical public page for entering or learning about the event.
     pub event_url: SourceUrl,
+    /// Public page from which this record was extracted.
     pub source_url: SourceUrl,
+    /// Date the opportunity was announced, when established by the source.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub announcement_date: Option<CalendarDate>,
+    /// Absolute submission cutoff, when established by the source.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub submission_deadline: Option<UtcTimestamp>,
+    /// Normalized online, physical, hybrid, or unknown participation mode.
     pub location_type: LocationType,
+    /// Venue or locality named by the source; empty when not applicable.
     pub location_name: String,
+    /// Whether a one-person team is explicitly allowed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solo_allowed: Option<bool>,
+    /// Smallest permitted team, when the rules specify one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team_minimum: Option<u32>,
+    /// Largest permitted team, when the rules specify one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team_maximum: Option<u32>,
+    /// Normalized primary form of the prize.
     pub prize_type: PrizeType,
+    /// Physical award named by the source; empty when none is established.
     pub hardware_prize: String,
+    /// Conservative US-dollar prize estimate, when one can be established.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimated_prize_value_usd: Option<u64>,
+    /// Bounded summary of the submission requirements.
     pub requirements_summary: String,
+    /// Bounded summary of who may participate.
     pub eligibility_summary: String,
+    /// Field-level citations grounding normalized values in source text.
     pub source_evidence: Vec<SourceEvidence>,
+    /// UTC time at which the collector observed the source.
     pub extracted_at: UtcTimestamp,
 }
 
@@ -346,9 +394,13 @@ impl ResearchOpportunity {
 /// The persisted, versioned envelope. This is what downstream stages read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResearchDocument {
+    /// Version of the stable downstream document shape.
     pub schema_version: String,
+    /// Extraction contract that produced and validated these records.
     pub contract_id: String,
+    /// UTC time assigned to the completed collection.
     pub collected_at: UtcTimestamp,
+    /// Validated, normalized opportunities in source order.
     pub records: Vec<ResearchOpportunity>,
 }
 
@@ -379,6 +431,7 @@ impl ResearchDocument {
         serde_json::to_vec(self)
     }
 
+    /// Content identity of the byte-stable canonical document.
     pub fn fingerprint(&self) -> Result<Fingerprint, serde_json::Error> {
         Ok(Fingerprint::sha256(self.to_canonical_json()?))
     }
