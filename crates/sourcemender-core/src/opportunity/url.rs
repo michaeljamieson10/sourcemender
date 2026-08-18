@@ -197,8 +197,9 @@ fn display_origin_matches(value: &str, expected: &str) -> bool {
 }
 
 /// Admit the exact privacy-safe `host/first-segment` projection persisted by a
-/// journal or receipt. Reconstructing a public URL lets the source URL parser
-/// remain the single authority for host and character safety.
+/// journal or receipt. The projection reuses [`SourceUrl`]'s authority rule
+/// directly and admits no query, fragment, second path segment, or unsafe
+/// character.
 pub(crate) fn deserialize_source_origin<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
