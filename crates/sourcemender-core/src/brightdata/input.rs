@@ -5,7 +5,7 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use super::{MAX_DESCRIPTION_CHARS, MAX_HEAL_PROMPT_CHARS};
-use crate::text::collapse_whitespace;
+use crate::text::{collapse_whitespace, is_canonical_single_line};
 
 /// Why an operation could not be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -216,7 +216,11 @@ impl<'de> Deserialize<'de> for BoundedPrompt {
         // by `signal verify`, and a prompt longer than Bright Data accepts
         // could never have produced the receipt being checked.
         let value = String::deserialize(deserializer)?;
-        Self::new(&value, "heal prompt", MAX_HEAL_PROMPT_CHARS).map_err(D::Error::custom)
+        if is_canonical_single_line(&value, MAX_HEAL_PROMPT_CHARS) && !value.starts_with('-') {
+            Ok(Self(value))
+        } else {
+            Self::new(&value, "heal prompt", MAX_HEAL_PROMPT_CHARS).map_err(D::Error::custom)
+        }
     }
 }
 

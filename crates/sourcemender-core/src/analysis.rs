@@ -243,6 +243,10 @@ fn admit_prose_text(
 }
 
 fn admit_ranked_title(source: &str) -> Result<String, AnalysisError> {
+    validate_ranked_title(source).map(str::to_owned)
+}
+
+fn validate_ranked_title(source: &str) -> Result<&str, AnalysisError> {
     let title = source.trim();
     if title.is_empty() {
         return Err(AnalysisError::Blank { field: "title" });
@@ -255,7 +259,7 @@ fn admit_ranked_title(source: &str) -> Result<String, AnalysisError> {
             actual,
         });
     }
-    Ok(title.to_owned())
+    Ok(title)
 }
 
 fn normalize_title(value: &str) -> String {

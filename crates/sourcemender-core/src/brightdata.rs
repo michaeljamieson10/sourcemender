@@ -227,6 +227,17 @@ mod tests {
     }
 
     #[test]
+    fn prompts_reuse_canonical_json_and_retain_legacy_normalization() {
+        let canonical: BoundedPrompt =
+            serde_json::from_str(r#""recover the prize field""#).unwrap();
+        let normalized: BoundedPrompt =
+            serde_json::from_str(r#""recover\nthe   prize\tfield""#).unwrap();
+
+        assert_eq!(canonical.as_str(), "recover the prize field");
+        assert_eq!(normalized, canonical);
+    }
+
+    #[test]
     fn scraper_names_reject_argument_shaped_text() {
         assert!(ScraperName::parse("sourcemender-opportunities").is_ok());
         assert!(ScraperName::parse("--name").is_err());

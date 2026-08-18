@@ -6,7 +6,7 @@ use serde::Deserialize;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use super::{
-    admit_metadata, admit_ranked_title, RankedOpportunity, ResearchAnalysis,
+    admit_metadata, validate_ranked_title, RankedOpportunity, ResearchAnalysis,
     ANALYSIS_SCHEMA_VERSION, MAX_BRIEFING_CHARS, MAX_MODEL_ID_CHARS, MAX_MODEL_REVISION_CHARS,
     MAX_NARRATION_CHARS, MAX_RANKED_ENTRIES, MAX_RATIONALE_CHARS,
 };
@@ -80,7 +80,7 @@ where
     use serde::de::Error as _;
 
     let title = String::deserialize(deserializer)?;
-    let admitted = admit_ranked_title(&title).map_err(D::Error::custom)?;
+    let admitted = validate_ranked_title(&title).map_err(D::Error::custom)?;
     if admitted != title {
         return Err(D::Error::custom("ranked title is not canonical"));
     }
