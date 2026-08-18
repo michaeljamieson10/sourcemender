@@ -21,10 +21,13 @@ From the repository root:
 python3 evidence/live-bright-data/analyze_evidence.py
 ```
 
-The script reads only the preserved JSON evidence and rewrites
-`evidence/live-bright-data/metrics.json`. It also re-runs the privacy-safe
-`sourcemender signal doctor --json` check to record Bright Data CLI readiness
-and version without reading or printing the credential.
+The script reads only the preserved JSON evidence and never rewrites the
+authoritative `evidence/live-bright-data/metrics.json`. Each run creates a new
+timestamped `metrics.recomputed-*.candidate.json` sibling plus a provenance
+record binding it to the authoritative metrics, generator, source directories,
+and settings. It also re-runs the privacy-safe `sourcemender signal doctor
+--json` check to record Bright Data CLI readiness and version without reading
+or printing the credential.
 
 ## Primary evidence
 
@@ -35,7 +38,8 @@ and version without reading or printing the credential.
 - `2026-08-17-competition-heal-proof-02`: wrapper-adapter finding, baseline
   acceptance, contract-tightening rejection, successful heal, explicit
   approval, accepted re-collection, and independent persistence run.
-- `metrics.json`: reproducible aggregate metrics.
+- `metrics.json`: preserved authoritative aggregate metrics; recomputation
+  creates a separately named candidate.
 - `claims.json`: competition-safe claim wording and prohibited overclaims.
 
 Each run directory preserves the raw Bright Data response, deterministic

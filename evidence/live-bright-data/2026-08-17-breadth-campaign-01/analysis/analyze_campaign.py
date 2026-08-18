@@ -3,7 +3,8 @@
 
 Raw social records stay in ``*.local.json`` files.  This script emits counts and
 keyword-based aggregates only; it never copies comment text, account names, or
-account identifiers into the shareable metrics file.
+account identifiers into the shareable metrics file. Each run creates a new
+provenance-linked candidate and never replaces the audited metrics artifact.
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
-
 
 CAMPAIGN = Path(__file__).resolve().parents[1]
 PIPELINES = CAMPAIGN / "pipelines"
@@ -107,7 +107,9 @@ def summarize_comments() -> dict:
             continue
         unique[identifier] = (source, row)
 
-    per_theme = defaultdict(lambda: {"comments": 0, "friction_comments": 0, "videos": set(), "likes": 0})
+    per_theme = defaultdict(
+        lambda: {"comments": 0, "friction_comments": 0, "videos": set(), "likes": 0}
+    )
     friction_count = 0
     friction_videos = set()
     comments_with_text = 0
@@ -138,7 +140,9 @@ def summarize_comments() -> dict:
     for name, bucket in sorted(per_theme.items()):
         theme_rows[name] = {
             "comments": bucket["comments"],
-            "share_of_unique_comments_pct": round(100 * bucket["comments"] / denominator, 2),
+            "share_of_unique_comments_pct": round(
+                100 * bucket["comments"] / denominator, 2
+            ),
             "friction_comments": bucket["friction_comments"],
             "videos": len(bucket["videos"]),
             "likes_on_matching_comments": bucket["likes"],
@@ -151,7 +155,9 @@ def summarize_comments() -> dict:
         "unique_comments": len(unique),
         "duplicate_records": fallback_duplicates,
         "comments_with_text": comments_with_text,
-        "distinct_videos": len({str(row.get("video_id") or source) for source, row in unique.values()}),
+        "distinct_videos": len(
+            {str(row.get("video_id") or source) for source, row in unique.values()}
+        ),
         "friction_signal_comments": friction_count,
         "friction_signal_share_pct": round(100 * friction_count / denominator, 2),
         "videos_with_friction_signals": len(friction_videos),
@@ -178,7 +184,9 @@ def summarize_discovery() -> dict:
     for path in paths:
         payload = load_json(path)
         completed += payload.get("status") == "done"
-        totals.update({key: int(value or 0) for key, value in payload.get("counts", {}).items()})
+        totals.update(
+            {key: int(value or 0) for key, value in payload.get("counts", {}).items()}
+        )
         totals["duration_seconds"] += int(payload.get("duration_seconds") or 0)
         for row in payload.get("results", []):
             url = row.get("link")
@@ -229,12 +237,19 @@ def summarize_unlocker() -> dict:
         statuses[str(status)] += 1
         body = str(payload.get("body") or "")
         sizes.append(len(body.encode()))
-        if path.name.startswith("competition_") and path.name != "competition_resources.json":
+        if (
+            path.name.startswith("competition_")
+            and path.name != "competition_resources.json"
+        ):
             competition_hashes[hashlib.sha256(body.encode()).hexdigest()] += 1
     return {
         "requests_with_output": len(paths),
         "status_counts": dict(sorted(statuses.items())),
-        "body_bytes": {"total": sum(sizes), "min": min(sizes, default=0), "max": max(sizes, default=0)},
+        "body_bytes": {
+            "total": sum(sizes),
+            "min": min(sizes, default=0),
+            "max": max(sizes, default=0),
+        },
         "competition_variant_count": sum(competition_hashes.values()),
         "competition_unique_body_hashes": len(competition_hashes),
         "competition_body_sha256_counts": dict(competition_hashes),
@@ -256,7 +271,9 @@ def summarize_structured_pipelines() -> dict:
                 declared_comments += int(row.get("num_comments") or 0)
 
     auxiliary_paths = sorted(
-        path for path in PIPELINES.glob("*_raw.local.json") if "comments_raw" not in path.name
+        path
+        for path in PIPELINES.glob("*_raw.local.json")
+        if "comments_raw" not in path.name
     )
     auxiliary_records = 0
     for path in auxiliary_paths:
@@ -283,13 +300,76 @@ def summarize_browser() -> dict:
         "network_requests_observed": len(network) if isinstance(network, list) else 0,
         "snapshot_reference_count": len(set(re.findall(r"ref=e(\d+)", snapshot_text))),
         "full_page_screenshot_present": screenshot_path.exists(),
-        "full_page_screenshot_bytes": screenshot_path.stat().st_size if screenshot_path.exists() else 0,
+        "full_page_screenshot_bytes": screenshot_path.stat().st_size
+        if screenshot_path.exists()
+        else 0,
     }
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(64 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def write_candidate(metrics: dict, generated_at: datetime) -> Path:
+    """Write an anonymous sibling candidate without replacing audited metrics."""
+    repository_root = Path(__file__).resolve().parents[4]
+    authoritative = Path(__file__).with_name("metrics.json")
+    stamp = generated_at.strftime("%Y%m%dT%H%M%SZ")
+    candidate = authoritative.with_name(f"metrics.recomputed-{stamp}.candidate.json")
+    provenance = candidate.with_name(f"{candidate.stem}.provenance.json")
+    generator = Path(__file__).resolve()
+    encoded = json.dumps(metrics, indent=2, sort_keys=True) + "\n"
+    if candidate.exists() or provenance.exists():
+        raise FileExistsError("the timestamped campaign candidate already exists")
+
+    candidate_record = {
+        "schema_version": "sourcemender.metrics-candidate-provenance.v1",
+        "generated_at": generated_at.isoformat(),
+        "reason": "recompute anonymous campaign metrics without replacing preserved evidence",
+        "relationship": "candidate recomputation of the authoritative campaign metrics",
+        "authoritative_asset": {
+            "path": str(authoritative.relative_to(repository_root)),
+            "sha256": sha256_file(authoritative),
+        },
+        "candidate_asset": {
+            "path": str(candidate.relative_to(repository_root)),
+            "sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
+        },
+        "generator": {
+            "path": str(generator.relative_to(repository_root)),
+            "sha256": sha256_file(generator),
+        },
+        "source_lineage": [
+            str((CAMPAIGN / name).relative_to(repository_root))
+            for name in ("browser", "discovery", "pipelines", "scrape", "search")
+        ],
+        "generation_settings": {
+            "anonymous_aggregates_only": True,
+            "theme_names": sorted(THEMES),
+            "friction_pattern_sha256": hashlib.sha256(
+                FRICTION.pattern.encode("utf-8")
+            ).hexdigest(),
+            "model_profile": None,
+        },
+    }
+
+    # Exclusive creation is deliberate: an existing candidate is preserved too.
+    with candidate.open("x", encoding="utf-8") as handle:
+        handle.write(encoded)
+    with provenance.open("x", encoding="utf-8") as handle:
+        json.dump(candidate_record, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return candidate
+
+
 def main() -> None:
+    generated_at = datetime.now(timezone.utc)
     metrics = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": generated_at.isoformat(),
         "campaign": "2026-08-17-breadth-campaign-01",
         "credit_accounting": {
             "balance_endpoint_status": 403,
@@ -304,8 +384,7 @@ def main() -> None:
         "structured_pipelines": summarize_structured_pipelines(),
         "browser_api": summarize_browser(),
     }
-    output = Path(__file__).with_name("metrics.json")
-    output.write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output = write_candidate(metrics, generated_at)
     print(output)
 
 
