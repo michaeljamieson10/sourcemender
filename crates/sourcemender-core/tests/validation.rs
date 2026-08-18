@@ -9,7 +9,7 @@ use sourcemender_core::{
     validate_document_bytes, validate_payload, ExtractionContract, FieldName, IssueCode,
     ValidationStatus,
 };
-use sourcemender_foundation::UtcTimestamp;
+use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 fn now() -> UtcTimestamp {
     UtcTimestamp::parse("2026-08-17T12:00:00Z").unwrap()
@@ -782,6 +782,42 @@ fn schema_drift_is_reported_when_the_contract_forbids_unknown_fields() {
 }
 
 // --- persisted documents ---------------------------------------------------
+
+#[test]
+fn malformed_persisted_documents_fail_closed_with_stable_diagnostics() {
+    let cases = [
+        (
+            vec![0xff],
+            IssueCode::ResearchNotJson,
+            "persisted document is not valid UTF-8",
+        ),
+        (
+            b"not JSON".to_vec(),
+            IssueCode::ResearchNotJson,
+            "persisted document is not valid JSON",
+        ),
+        (
+            serde_json::to_vec(&json!([complete_record()])).unwrap(),
+            IssueCode::ResearchUnexpectedShape,
+            "persisted document must be a JSON object",
+        ),
+    ];
+
+    for (raw, code, detail) in cases {
+        let outcome = validate_document_bytes(&raw, &strict(), now());
+
+        assert_eq!(outcome.report.status, ValidationStatus::Failed);
+        assert_eq!(outcome.report.payload_bytes, raw.len());
+        assert_eq!(
+            outcome.report.payload_fingerprint,
+            Fingerprint::sha256(&raw)
+        );
+        assert_eq!(outcome.report.issues.len(), 1);
+        assert_eq!(outcome.report.issues[0].code, code);
+        assert_eq!(outcome.report.issues[0].detail, detail);
+        assert!(outcome.document.is_none());
+    }
+}
 
 #[test]
 fn a_persisted_document_must_declare_a_schema_version() {
