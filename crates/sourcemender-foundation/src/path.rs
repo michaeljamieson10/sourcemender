@@ -200,6 +200,10 @@ mod tests {
             "https://sk-liveAAAAAAAAAAAAAAAA@example.com/news"
         ));
         assert!(!classified_as_url("token sk-liveAAAAAAAAAAAAAAAA"));
+
+        let unicode = "é sk-liveAAAAAAAAAAAAAAAA";
+        assert!(!secret_prefix_is_inside_url(unicode, 1));
+        assert!(!secret_prefix_is_inside_url(unicode, unicode.len() + 1));
     }
 
     #[test]

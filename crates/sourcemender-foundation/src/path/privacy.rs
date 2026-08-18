@@ -8,9 +8,13 @@ use std::borrow::Cow;
 /// or fragment. News-citation slugs like
 /// `https://…/news/sk-group-and-nvidia-…` are dictionary words, not
 /// credentials. Query values, fragments, userinfo, and bare keys receive no
-/// exemption.
+/// exemption. An out-of-range offset or one inside a multibyte character fails
+/// closed instead of being interpreted as URL context.
 #[must_use]
 pub fn secret_prefix_is_inside_url(value: &str, start: usize) -> bool {
+    if start > value.len() || !value.is_char_boundary(start) {
+        return false;
+    }
     let token_start = value[..start]
         .char_indices()
         .rev()
@@ -106,10 +110,8 @@ fn is_canonical_project_asset_route(candidate: &str) -> bool {
     if candidate.contains('\\')
         || candidate.contains("..")
         || candidate.contains("://")
-        || candidate.matches('?').count() > 1
-        || contains_ascii_case_insensitive(candidate, b"%2e")
-        || contains_ascii_case_insensitive(candidate, b"%2f")
-        || contains_ascii_case_insensitive(candidate, b"%5c")
+        || candidate.match_indices('?').nth(1).is_some()
+        || contains_encoded_path_syntax(candidate)
     {
         return false;
     }
@@ -139,6 +141,15 @@ fn is_canonical_project_asset_route(candidate: &str) -> bool {
             !value.is_empty() && !value.starts_with('/') && !value.starts_with('~')
         }),
     }
+}
+
+/// Detect percent-encoded traversal or separators in one pass.
+fn contains_encoded_path_syntax(value: &str) -> bool {
+    value.as_bytes().windows(3).any(|candidate| {
+        candidate.eq_ignore_ascii_case(b"%2e")
+            || candidate.eq_ignore_ascii_case(b"%2f")
+            || candidate.eq_ignore_ascii_case(b"%5c")
+    })
 }
 
 /// Detect private filesystem references even when embedded in bounded domain
