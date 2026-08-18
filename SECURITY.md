@@ -1,7 +1,8 @@
 # Security
 
 Do not commit credentials. SourceMender reads Bright Data and optional model
-credentials only from environment variables and redacts recognized values
+credentials only from environment variables. The Bright Data key is registered
+with the output redactor, and common credential shapes are rejected or redacted
 before evidence is persisted.
 
 ## Enforced boundaries
