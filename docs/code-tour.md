@@ -25,7 +25,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | 5. Review | What did Bright Data propose, and where does execution stop? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `heal-response.json`, `heal-proposal.json` |
 | 6. Approve | Did a human approve this exact proposal? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
 | 7. Re-run | Did the repaired collector satisfy the same contract? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs) | `collect-2.json`, `validation-2.json`, `document.json` |
-| 8. Prove | Can someone detect changed, missing, or inconsistent evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs) | `receipt.json`, `verification.json` |
+| 8. Prove | Can someone detect changed, missing, or inconsistent evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs), [`repair.rs`](../crates/sourcemender-core/src/verify/repair.rs) | `receipt.json`, `verification.json` |
 | 9. Explain | Can a person understand the before/after result? | [`report/`](../crates/sourcemender-core/src/report) | `report.html` |
 
 The CLI orchestration lives in
