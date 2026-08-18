@@ -308,9 +308,9 @@ fn check_record_count(
 
 /// `records` carries each survivor's index in the original payload.
 fn check_duplicates(records: &[(usize, ResearchOpportunity)], issues: &mut Vec<ValidationIssue>) {
-    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let mut seen = BTreeMap::new();
     for (index, record) in records {
-        let identity = record.identity().to_hex();
+        let identity = record.identity();
         if let Some(first) = seen.get(&identity) {
             issues.push(ValidationIssue::record(
                 IssueCode::ResearchDuplicateRecord,
