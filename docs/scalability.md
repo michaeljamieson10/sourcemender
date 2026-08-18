@@ -163,7 +163,9 @@ collected excerpts borrow the same UTF-8-safe 500-character prefix before their
 single durable copy instead of collecting one scalar at a time.
 HTML and access-control responses are classified over the borrowed
 4,096-character inspection window with ASCII-insensitive byte predicates, so
-rejection does not allocate a lowercased copy of the page prefix.
+rejection does not allocate a lowercased copy of the page prefix. The bound is a
+named policy, and the closed access-control marker vocabulary has a compile-time
+uniqueness proof plus an exact-window regression test.
 
 ## Peak-memory behavior
 

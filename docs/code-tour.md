@@ -89,7 +89,10 @@ citations retain useful verbatim layout whitespace, but both live admission and
 replay reject non-whitespace terminal controls before an excerpt can enter a
 canonical document. `validate.rs` orchestrates that live-payload path and
 decides whether a canonical document may exist; `validate/document.rs`
-separately admits and re-validates a persisted document envelope.
+separately admits and re-validates a persisted document envelope. That envelope
+has one closed four-field vocabulary—schema version, contract id, collection
+time, and records—and every lookup reuses that registry, so widening the durable
+format is an explicit reviewable policy change.
 
 Durable JSON follows the same ownership rule. A feature's `persistence.rs`
 contains its hostile-input admission, while the parent module owns domain
