@@ -602,6 +602,22 @@ fn a_v1_receipt_cannot_claim_rounds_it_has_no_lineage_slots_for() {
 }
 
 #[test]
+fn a_completed_collection_cannot_hide_which_custom_collector_ran() {
+    let mut fixture = fixture();
+    let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+    receipt.collector_id = None;
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
+
+    let report = verify_run(&evidence(&fixture), &contract(), now());
+
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
+    assert!(!report.passed());
+}
+
+#[test]
 fn repair_round_counts_must_agree_with_the_claimed_evidence() {
     let mut zero_rounds = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&zero_rounds.receipt).unwrap();
@@ -1139,13 +1155,21 @@ fn request_verification_requires_the_receipts_collector_identity() {
     let mut fixture = fixture();
     let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
     receipt.collector_id = None;
-    fixture.receipt = receipt.to_canonical_json().unwrap();
+    assert!(receipt.to_canonical_json().is_err());
+    // Bypass the safe writer to model a receipt edited on disk. Independent
+    // replay must still diagnose both the envelope and the request lineage.
+    fixture.receipt = serde_json::to_vec_pretty(&receipt).unwrap();
 
     let report = verify_run(&evidence(&fixture), &contract(), now());
+    assert_eq!(
+        status_of(&report, CheckId::ReceiptSchema),
+        CheckStatus::Failed
+    );
     assert_eq!(
         status_of(&report, CheckId::HealRequestFingerprint),
         CheckStatus::Failed
     );
+    assert!(!report.passed());
 }
 
 #[test]

@@ -134,6 +134,15 @@ const fn product_problem(receipt: &RunReceipt) -> Option<&'static str> {
 /// this check a forged late state could turn the missing earlier chain into
 /// harmless skipped verification rows.
 fn lifecycle_problem(receipt: &RunReceipt) -> Option<&'static str> {
+    if receipt.collector_id.is_none()
+        && !matches!(
+            receipt.final_state,
+            RunState::Prepared | RunState::Exhausted
+        )
+    {
+        return Some("collector activity is missing its custom collector identity");
+    }
+
     let initial_failed = receipt
         .initial_validation
         .as_ref()

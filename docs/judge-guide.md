@@ -106,7 +106,8 @@ The receipt is only a claim. `verify_run` independently replays 14 registered
 checks over the stored artifacts:
 
 - raw payload fingerprints still match;
-- receipt mode, lifecycle, document, analysis, and run times are coherent;
+- receipt mode, custom Collector ID, lifecycle, document, analysis, and run
+  times are coherent;
 - both complete validation reports reproduce deterministically at their
   original recorded instants;
 - request, response, proposal, and approval fingerprints form one chain;
@@ -128,10 +129,11 @@ result, and an accepted-or-later lifecycle state under the current receipt
 schema.
 
 Missing, unreadable, changed, or inconsistent claimed evidence fails the
-verification. A report itself only passes when it retains the current schema
-and all 14 registered checks in canonical order, with canonical titles and
-status-appropriate comparison fields. Truncating or internally contradicting
-the summary therefore does not erase an obligation. Start at
+verification. A report itself only passes when it names a known live or
+fixture mode, retains the current schema and all 14 registered checks in
+canonical order, and uses canonical titles and status-appropriate comparison
+fields. Truncating or internally contradicting the summary therefore does not
+erase an obligation. Start at
 [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs) for the
 complete check registry.
 

@@ -717,7 +717,16 @@ fn receipt_shape_binds_lifecycle_progress_to_retained_evidence() {
 
     let mut invented_approval = sparse.clone();
     invented_approval.final_state = RunState::HealApproved;
+    invented_approval.collector_id =
+        Some(crate::CollectorId::parse("c_sourcemenderdemo01").unwrap());
     assert_shape_problem(&invented_approval, expected);
+
+    let mut anonymous_collection = healed_receipt();
+    anonymous_collection.collector_id = None;
+    assert_shape_problem(
+        &anonymous_collection,
+        "collector activity is missing its custom collector identity",
+    );
 
     let mut premature_decision = healed_receipt();
     premature_decision.final_state = RunState::AwaitingApproval;

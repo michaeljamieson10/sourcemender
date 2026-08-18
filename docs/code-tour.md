@@ -236,9 +236,10 @@ artifacts as well as stay under its ceiling.
 keeps artifact presence policy separate from those lineage rules. If the
 receipt claims an artifact but that artifact is missing or unreadable,
 verification fails rather than quietly skipping it.
-The report's own pass predicate also requires the current schema and the full
-14-check registry in canonical order, so an empty, truncated, or reordered
-persisted report cannot become a vacuous success.
+The report's own pass predicate also requires a known execution mode, an
+admissible run identity, the current schema, and the full 14-check registry in
+canonical order, so an empty, anonymous, truncated, or reordered persisted
+report cannot become a vacuous success.
 
 ## How to extend it without weakening it
 
