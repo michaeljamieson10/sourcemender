@@ -43,11 +43,11 @@ impl RepairClaims {
         self.decision.is_some()
     }
 
-    fn approved(self) -> bool {
+    const fn approved(self) -> bool {
         matches!(self.decision, Some(ApprovalDecision::Approve))
     }
 
-    fn rejected(self) -> bool {
+    const fn rejected(self) -> bool {
         matches!(self.decision, Some(ApprovalDecision::Reject))
     }
 }

@@ -75,7 +75,7 @@ const COMPACT_COLLECTOR_BRIEF_PREFIX: &str = "One JSON object per hackathon: ";
 
 /// Keep shape hints whose meaning cannot reliably be inferred from a key when
 /// the widest admitted custom contract needs the compact brief form.
-fn compact_brief_hint(field: FieldName) -> Option<&'static str> {
+const fn compact_brief_hint(field: FieldName) -> Option<&'static str> {
     match field {
         FieldName::AnnouncementDate
         | FieldName::SubmissionDeadline

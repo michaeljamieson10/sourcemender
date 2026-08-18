@@ -38,7 +38,7 @@ impl RunReceipt {
     }
 
     /// Whether v1 can represent every repair round and its request identity.
-    fn repair_claim_fits_v1(&self) -> bool {
+    const fn repair_claim_fits_v1(&self) -> bool {
         self.heal_rounds > 0
             && self.heal_rounds <= super::MAX_RECEIPT_HEAL_ROUNDS
             && self.heal_rounds <= self.max_heal_rounds
