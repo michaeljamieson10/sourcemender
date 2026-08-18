@@ -68,7 +68,12 @@ impl ProjectRelativePath {
     /// Returns the same validation errors as [`Self::new`] when `child` would
     /// make the combined path private, absolute, traversing, or non-canonical.
     pub fn join(&self, child: impl AsRef<str>) -> Result<Self, FoundationError> {
-        Self::from_owned(format!("{}/{}", self.as_str(), child.as_ref()))
+        let child = child.as_ref();
+        let mut joined = String::with_capacity(self.as_str().len() + 1 + child.len());
+        joined.push_str(self.as_str());
+        joined.push('/');
+        joined.push_str(child);
+        Self::from_owned(joined)
     }
 }
 
