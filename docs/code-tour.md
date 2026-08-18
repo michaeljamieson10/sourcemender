@@ -134,7 +134,8 @@ owns the content-bound request, proposal, and decision transitions. The
 explanation, `allowed_next` transition row, human-decision pause, repair-content
 identity requirement, and document/analysis identity obligations together. The
 registry cannot compile with a self-transition or duplicate edge. The repair
-path is:
+graph must also keep every phase reachable from `Prepared` and give every phase
+a path to a terminal outcome. The repair path is:
 
 ```text
 validation_failed

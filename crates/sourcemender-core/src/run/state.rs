@@ -201,6 +201,60 @@ const _: () = {
         }
         index += 1;
     }
+
+    // Every declared phase must participate in the workflow rooted at
+    // `Prepared`; adding an orphan row is almost certainly an incomplete
+    // extension. Repeated relaxation is a const-safe transitive-closure pass.
+    let mut reachable = [false; RUN_STATE_COUNT];
+    reachable[RunState::Prepared as usize] = true;
+    let mut pass = 0;
+    while pass < RUN_STATE_COUNT {
+        let mut state_index = 0;
+        while state_index < RUN_STATE_COUNT {
+            if reachable[state_index] {
+                let mut next_index = 0;
+                while next_index < RUN_STATE_SPECS[state_index].allowed_next.len() {
+                    reachable[RUN_STATE_SPECS[state_index].allowed_next[next_index] as usize] =
+                        true;
+                    next_index += 1;
+                }
+            }
+            state_index += 1;
+        }
+        pass += 1;
+    }
+
+    // The reverse closure proves that no state can enter a closed cycle with
+    // no successful or failed terminal outcome.
+    let mut reaches_terminal = [false; RUN_STATE_COUNT];
+    let mut state_index = 0;
+    while state_index < RUN_STATE_COUNT {
+        reaches_terminal[state_index] = RUN_STATE_SPECS[state_index].allowed_next.is_empty();
+        state_index += 1;
+    }
+    pass = 0;
+    while pass < RUN_STATE_COUNT {
+        state_index = 0;
+        while state_index < RUN_STATE_COUNT {
+            let mut next_index = 0;
+            while next_index < RUN_STATE_SPECS[state_index].allowed_next.len() {
+                let next = RUN_STATE_SPECS[state_index].allowed_next[next_index] as usize;
+                if reaches_terminal[next] {
+                    reaches_terminal[state_index] = true;
+                }
+                next_index += 1;
+            }
+            state_index += 1;
+        }
+        pass += 1;
+    }
+
+    state_index = 0;
+    while state_index < RUN_STATE_COUNT {
+        assert!(reachable[state_index]);
+        assert!(reaches_terminal[state_index]);
+        state_index += 1;
+    }
 };
 
 const ALL_RUN_STATES: [RunState; RUN_STATE_SPECS.len()] = run_states_from_specs();
