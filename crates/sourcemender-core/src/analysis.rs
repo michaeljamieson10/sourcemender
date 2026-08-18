@@ -11,7 +11,7 @@
 //! produce candidates, Rust verifies" boundary intact all the way to the end of
 //! the pipeline.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
@@ -161,7 +161,7 @@ fn parse_ranking(
     // Normalize the validated allowlist once. Re-normalizing all collected
     // titles for every model-authored row makes admission O(rankings × records)
     // and repeats the same allocations on every comparison.
-    let mut remaining_titles = BTreeMap::new();
+    let mut remaining_titles = HashMap::with_capacity(permitted_titles.len());
     for title in permitted_titles {
         *remaining_titles.entry(normalize_title(title)).or_insert(0) += 1;
     }
@@ -176,7 +176,7 @@ fn parse_ranking(
 /// Validate one model-authored ranking against the collected title allowlist.
 fn parse_ranked_entry(
     entry: &serde_json::Value,
-    remaining_titles: &mut BTreeMap<String, usize>,
+    remaining_titles: &mut HashMap<String, usize>,
 ) -> Result<RankedOpportunity, AnalysisError> {
     let title = entry
         .get("title")
