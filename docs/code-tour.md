@@ -22,10 +22,10 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | 2. Create/run | How is Scraper Studio invoked safely? | [`input.rs`](../crates/sourcemender-core/src/brightdata/input.rs), [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`binary.rs`](../crates/sourcemender-core/src/brightdata/binary.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
 | 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs) | `validation-1.json` |
 | 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs) | `heal-request.json` |
-| 5. Review | What did Bright Data propose, and where does execution stop? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `heal-response.json`, `heal-proposal.json` |
-| 6. Approve | Did a human approve this exact proposal? | [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
+| 5. Review | What did Bright Data propose, and where does execution stop? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `heal-response.json`, `heal-proposal.json` |
+| 6. Approve | Did a human approve this exact proposal? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
 | 7. Re-run | Did the repaired collector satisfy the same contract? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs) | `collect-2.json`, `validation-2.json`, `document.json` |
-| 8. Prove | Can someone detect changed, missing, inconsistent, or unsafe evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`privacy.rs`](../crates/sourcemender-core/src/receipt/privacy.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs), [`repair.rs`](../crates/sourcemender-core/src/verify/repair.rs) | `receipt.json`, `verification.json` |
+| 8. Prove | Can someone detect changed, missing, inconsistent, or unsafe evidence? | [`receipt.rs`](../crates/sourcemender-core/src/receipt.rs), [`privacy.rs`](../crates/sourcemender-core/src/receipt/privacy.rs), [`verify.rs`](../crates/sourcemender-core/src/verify.rs), [`check.rs`](../crates/sourcemender-core/src/verify/check.rs), [`collection.rs`](../crates/sourcemender-core/src/verify/collection.rs), [`repair.rs`](../crates/sourcemender-core/src/verify/repair.rs) | `receipt.json`, `verification.json` |
 | 9. Explain | Can a person understand the before/after result? | [`narrative.rs`](../crates/sourcemender-core/src/receipt/narrative.rs), [`report/`](../crates/sourcemender-core/src/report) | `report.html` |
 
 The CLI orchestration lives in
@@ -52,7 +52,8 @@ data-producing operations request JSON and that heal never emits
 
 ### 2. A failed record cannot skip approval
 
-`RunState::allowed_next()` is the transition table. The repair path is:
+`RunState::allowed_next()` in `run/state.rs` is the transition table. The repair
+path is:
 
 ```text
 validation_failed
@@ -88,10 +89,11 @@ receipt
 -> accepted document
 ```
 
-`CheckId::all()` is the stable 14-check registry. Each proof step returns a
-named pass, failure, or not-applicable result. If the receipt claims an artifact
-but that artifact is missing or unreadable, verification fails rather than
-quietly skipping it.
+`CheckId::all()` in `verify/check.rs` is the stable 14-check registry.
+`verify/collection.rs` replays both before and after verdicts through one shared
+protocol, while `verify/repair.rs` proves the request → response → proposal →
+approval bindings. If the receipt claims an artifact but that artifact is
+missing or unreadable, verification fails rather than quietly skipping it.
 
 ## How to extend it without weakening it
 
