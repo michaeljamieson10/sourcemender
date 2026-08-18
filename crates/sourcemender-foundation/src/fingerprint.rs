@@ -148,33 +148,36 @@ impl Fingerprint {
     /// Return at most `characters` leading characters of the canonical digest.
     #[must_use]
     pub fn short(self, characters: usize) -> String {
-        self.hex_prefix(characters.min(Self::HEX_LEN))
+        self.hex_prefix(characters)
     }
 
     /// Encode only the requested leading hexadecimal characters.
     fn hex_prefix(self, characters: usize) -> String {
+        let characters = characters.min(Self::HEX_LEN);
         let mut output = String::with_capacity(characters);
-        for byte in self.0 {
-            if output.len() == characters {
-                break;
-            }
-            output.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
-            if output.len() == characters {
-                break;
-            }
-            output.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
-        }
+        let _ = self.write_hex_prefix(&mut output, characters);
         output
+    }
+
+    /// Feed up to `characters` canonical hex digits into an existing formatter.
+    fn write_hex_prefix(self, output: &mut impl fmt::Write, characters: usize) -> fmt::Result {
+        let mut written = 0_usize;
+        for byte in self.0 {
+            for nibble in [byte >> 4, byte & 0x0f] {
+                if written == characters {
+                    return Ok(());
+                }
+                fmt::Write::write_char(output, char::from(HEX_DIGITS[usize::from(nibble)]))?;
+                written += 1;
+            }
+        }
+        Ok(())
     }
 }
 
 impl fmt::Display for Fingerprint {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for byte in self.0 {
-            fmt::Write::write_char(formatter, char::from(HEX_DIGITS[usize::from(byte >> 4)]))?;
-            fmt::Write::write_char(formatter, char::from(HEX_DIGITS[usize::from(byte & 0x0f)]))?;
-        }
-        Ok(())
+        self.write_hex_prefix(formatter, Self::HEX_LEN)
     }
 }
 
