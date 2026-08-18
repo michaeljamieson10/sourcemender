@@ -642,6 +642,33 @@ fn changing_both_the_document_and_its_receipt_hash_still_fails() {
 }
 
 #[test]
+fn document_proof_replays_the_source_instead_of_trusting_stored_validation() {
+    let mut unreadable = fixture();
+    unreadable.validation_2 = b"not a validation report".to_vec();
+
+    let report = verify_run(&evidence(&unreadable), &contract(), now());
+    let check = report
+        .checks
+        .iter()
+        .find(|check| check.id == CheckId::DocumentFingerprint)
+        .expect("the accepted document proof obligation is registered");
+    assert_eq!(check.status, CheckStatus::Failed);
+    assert!(check.detail.contains("could not be parsed"));
+
+    let mut no_longer_admitted = fixture();
+    no_longer_admitted.collect_2 = b"{}".to_vec();
+
+    let report = verify_run(&evidence(&no_longer_admitted), &contract(), now());
+    let check = report
+        .checks
+        .iter()
+        .find(|check| check.id == CheckId::DocumentFingerprint)
+        .expect("the accepted document proof obligation is registered");
+    assert_eq!(check.status, CheckStatus::Failed);
+    assert!(check.detail.contains("did not admit a document"));
+}
+
+#[test]
 fn a_happy_path_document_reconstructs_from_the_initial_collection() {
     let mut fixture = fixture();
     let payload = repaired_payload();
