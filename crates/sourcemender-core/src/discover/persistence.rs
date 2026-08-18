@@ -9,10 +9,11 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 use crate::brightdata::{BoundedPrompt, MAX_DESCRIPTION_CHARS};
 
 use super::{
-    bounded_text, compare_sources, DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION,
+    compare_sources, DiscoveredSource, DiscoveryReport, DISCOVERY_SCHEMA_VERSION,
     MAX_DISCOVERED_SOURCES, MAX_SNIPPET_CHARS,
 };
 use crate::opportunity::MAX_TITLE_CHARS;
+use crate::text::is_canonical_single_line;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -86,7 +87,7 @@ where
     use serde::de::Error as _;
 
     let title = String::deserialize(deserializer)?;
-    if title.is_empty() || bounded_text(&title, MAX_TITLE_CHARS) != title {
+    if !is_canonical_single_line(&title, MAX_TITLE_CHARS) {
         return Err(D::Error::custom(
             "persisted discovery title is blank, unsafe, or overlong",
         ));
@@ -105,7 +106,7 @@ where
     let snippet = Option::<String>::deserialize(deserializer)?;
     if snippet
         .as_deref()
-        .is_some_and(|value| value.is_empty() || bounded_text(value, MAX_SNIPPET_CHARS) != value)
+        .is_some_and(|value| !is_canonical_single_line(value, MAX_SNIPPET_CHARS))
     {
         return Err(D::Error::custom(
             "persisted discovery snippet is blank, unsafe, or overlong",

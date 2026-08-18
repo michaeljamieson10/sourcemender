@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::bounded_single_line;
+use crate::text::{bounded_single_line, is_canonical_single_line};
 
 /// Maximum operator-facing explanation retained in one verification row.
 const MAX_CHECK_DETAIL_CHARS: usize = 512;
@@ -284,7 +284,7 @@ fn bounded_check_text(value: impl AsRef<str>, max: usize) -> String {
 }
 
 fn text_is_canonical(value: &str, max: usize) -> bool {
-    value == bounded_check_text(value, max)
+    is_canonical_single_line(value, max)
 }
 
 fn deserialize_detail<'de, D>(deserializer: D) -> Result<String, D::Error>

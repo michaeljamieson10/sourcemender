@@ -98,6 +98,9 @@ Canonical document fields and persisted analysis prose are checked in place;
 replay no longer allocates a normalized duplicate of every title, organizer,
 summary, location, prize description, rationale, briefing, and narration only
 to prove that the stored text was already normalized.
+The same non-allocating predicate covers model provenance, discovery text,
+validation diagnostics, and verification rows, while their constructors still
+share the established normalizer for untrusted input.
 
 ## Peak-memory behavior
 

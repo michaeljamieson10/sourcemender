@@ -18,8 +18,8 @@ use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::MAX_TITLE_CHARS;
 use crate::text::{
-    bounded_single_line, collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded,
-    collapsed_char_count,
+    collapse_whitespace_ascii_lowercase, collapse_whitespace_bounded, collapsed_char_count,
+    is_canonical_single_line,
 };
 
 #[cfg(test)]
@@ -271,7 +271,7 @@ fn admit_metadata(value: &str, field: &'static str, max: usize) -> Result<(), An
     if actual > max {
         return Err(AnalysisError::TooLong { field, max, actual });
     }
-    if bounded_single_line(value, max, "") != value {
+    if !is_canonical_single_line(value, max) {
         return Err(AnalysisError::NonCanonical { field });
     }
     Ok(())

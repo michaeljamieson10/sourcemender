@@ -239,11 +239,22 @@ mod tests {
 
     #[test]
     fn canonical_single_line_admission_matches_normalization() {
-        assert!(is_canonical_single_line("ready", 5));
-        for value in ["", " ", " leading", "trailing ", "two\nlines", "nul\0byte"] {
-            assert!(!is_canonical_single_line(value, 20), "admitted {value:?}");
+        for (value, max) in [
+            ("", 20),
+            (" ", 20),
+            ("ready", 5),
+            (" leading", 20),
+            ("trailing ", 20),
+            ("two\nlines", 20),
+            ("nul\0byte", 20),
+            ("seven77", 6),
+        ] {
+            assert_eq!(
+                is_canonical_single_line(value, max),
+                !value.is_empty() && bounded_single_line(value, max, "") == value,
+                "mismatched {value:?} at {max} characters"
+            );
         }
-        assert!(!is_canonical_single_line("seven77", 6));
     }
 
     #[test]

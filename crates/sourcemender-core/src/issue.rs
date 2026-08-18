@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::text::bounded_single_line;
+use crate::text::{bounded_single_line, is_canonical_single_line};
 
 mod code;
 mod persistence;
@@ -117,7 +117,7 @@ where
     let field = Option::<String>::deserialize(deserializer)?;
     if field
         .as_deref()
-        .is_some_and(|value| bounded_field(value) != value)
+        .is_some_and(|value| !is_canonical_single_line(value, MAX_FIELD_CHARS))
     {
         return Err(D::Error::custom("validation issue field is not canonical"));
     }
@@ -131,7 +131,7 @@ where
     use serde::de::Error as _;
 
     let detail = String::deserialize(deserializer)?;
-    if bounded_detail(&detail) != detail {
+    if !is_canonical_single_line(&detail, MAX_DETAIL_CHARS) {
         return Err(D::Error::custom("validation issue detail is not canonical"));
     }
     Ok(detail)
