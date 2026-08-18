@@ -175,4 +175,40 @@ mod tests {
             upper.to_lowercase()
         );
     }
+
+    #[test]
+    fn parser_rejects_wrong_lengths_non_ascii_and_non_hex() {
+        for value in [
+            "abc",
+            "é7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "za7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015az",
+        ] {
+            assert_eq!(
+                value.parse::<Fingerprint>().unwrap_err(),
+                FoundationError::InvalidFingerprint
+            );
+        }
+    }
+
+    #[test]
+    fn raw_digest_access_and_short_labels_are_bounded() {
+        let digest = [0xab; Fingerprint::BYTE_LEN];
+        let fingerprint = Fingerprint::from_digest(digest);
+
+        assert_eq!(fingerprint.as_bytes(), &digest);
+        assert_eq!(fingerprint.short(8), "abababab");
+        assert_eq!(fingerprint.short(usize::MAX), "ab".repeat(32));
+    }
+
+    #[test]
+    fn fingerprints_round_trip_through_json_canonically() {
+        let fingerprint = Fingerprint::sha256(b"submission evidence");
+        let encoded = serde_json::to_string(&fingerprint).unwrap();
+        let decoded: Fingerprint = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(decoded, fingerprint);
+        assert_eq!(encoded, format!(r#""{fingerprint}""#));
+        assert!(serde_json::from_str::<Fingerprint>(r#""not-a-digest""#).is_err());
+    }
 }

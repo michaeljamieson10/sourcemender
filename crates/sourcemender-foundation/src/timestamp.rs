@@ -129,6 +129,13 @@ mod tests {
     }
 
     #[test]
+    fn rejects_malformed_timestamps() {
+        for value in ["", "2026-08-17", "not-a-time", "2026-13-40T99:00:00Z"] {
+            assert!(UtcTimestamp::parse(value).is_err(), "accepted {value}");
+        }
+    }
+
+    #[test]
     fn emits_python_v1_utc_offset_spelling() {
         let timestamp = UtcTimestamp::parse("2026-07-25T12:30:00Z").unwrap();
         assert_eq!(timestamp.to_python_v1(), "2026-07-25T12:30:00+00:00");
@@ -148,5 +155,27 @@ mod tests {
                 timestamp.as_datetime().format(&Rfc3339).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn timestamps_round_trip_through_text_and_json() {
+        let timestamp: UtcTimestamp = "2026-08-17T12:30:00.125Z".parse().unwrap();
+        let encoded = serde_json::to_string(&timestamp).unwrap();
+        let decoded: UtcTimestamp = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(timestamp.to_string(), "2026-08-17T12:30:00.125Z");
+        assert_eq!(encoded, r#""2026-08-17T12:30:00.125Z""#);
+        assert_eq!(decoded, timestamp);
+        assert!(serde_json::from_str::<UtcTimestamp>(r#""2026-08-17""#).is_err());
+    }
+
+    #[test]
+    fn now_is_canonical_utc_without_subseconds() {
+        let now = UtcTimestamp::now();
+        let text = now.to_rfc3339();
+
+        assert!(text.ends_with('Z'));
+        assert!(!text.contains('.'));
+        assert_eq!(UtcTimestamp::parse(&text).unwrap(), now);
     }
 }

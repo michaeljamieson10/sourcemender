@@ -550,6 +550,48 @@ mod tests {
     }
 
     #[test]
+    fn receipt_privacy_accepts_prose_and_public_url_slugs() {
+        for text in [
+            b"Bearer of good news".as_slice(),
+            b"Bearer short".as_slice(),
+            b"https://example.com/news/sk-group-and-nvidia-partnership".as_slice(),
+            b"worker emitted \xff but no private material".as_slice(),
+        ] {
+            RunReceipt::verify_privacy(text).unwrap();
+        }
+    }
+
+    #[test]
+    fn receipt_privacy_rejects_every_shared_secret_shape() {
+        for prefix in crate::brightdata::SECRET_TOKEN_PREFIXES {
+            let text = format!("worker output: {prefix}abcdefghijklmnop");
+            assert_eq!(
+                RunReceipt::verify_privacy(text.as_bytes()).unwrap_err(),
+                ReceiptError::SecretLeak,
+                "admitted secret prefix {prefix}",
+            );
+        }
+        assert_eq!(
+            RunReceipt::verify_privacy(b"Authorization: Bearer abcdef123456").unwrap_err(),
+            ReceiptError::SecretLeak,
+        );
+    }
+
+    #[test]
+    fn a_public_slug_does_not_hide_a_later_secret() {
+        let text = format!(
+            "https://example.com/news/sk-group-and-nvidia token {}{}",
+            "sk-live",
+            "A".repeat(16)
+        );
+
+        assert_eq!(
+            RunReceipt::verify_privacy(text.as_bytes()).unwrap_err(),
+            ReceiptError::SecretLeak,
+        );
+    }
+
+    #[test]
     fn an_ordinary_receipt_encodes_and_round_trips() {
         let receipt = healed_receipt();
         let bytes = receipt.to_canonical_json().unwrap();
