@@ -39,6 +39,9 @@ same validator -> receipt -> independent 14-check replay
 This split keeps the decision boundary inexpensive to test. The core receives
 bytes, a contract, and an explicit timestamp; it returns typed values. Tests do
 not need the network, credentials, Bright Data credits, or a running model.
+The [`layering` regression tests](../crates/sourcemender-core/tests/layering.rs)
+also pin the exact direct dependencies admitted into the foundation and core,
+so adding an effect-capable dependency requires a visible trust-boundary review.
 
 ## The safety properties are code, not conventions
 
