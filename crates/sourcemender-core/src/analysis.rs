@@ -11,11 +11,14 @@
 //! produce candidates, Rust verifies" boundary intact all the way to the end of
 //! the pipeline.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::opportunity::ResearchDocument;
 
+/// Schema identifier written into every admitted analysis document.
 pub const ANALYSIS_SCHEMA_VERSION: &str = "sourcemender.research-analysis.v1";
 
 /// Ranked entries beyond this are noise for a briefing.
@@ -29,10 +32,13 @@ pub const DEFAULT_ANALYSIS_TIMEOUT_SECONDS: u64 = 600;
 /// The instruction handed to the local model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AnalysisRequest {
+    /// Fixed role and output constraints supplied to the model.
     pub system_prompt: String,
+    /// Bounded description of the validated records to rank.
     pub user_prompt: String,
     /// Titles the model is allowed to rank. Anything else is a hallucination.
     pub permitted_titles: Vec<String>,
+    /// SHA-256 identity of the validated document behind the prompt.
     pub document_fingerprint: Fingerprint,
 }
 
@@ -117,52 +123,91 @@ impl AnalysisRequest {
 /// One ranked opportunity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RankedOpportunity {
+    /// Collected title, admitted against the request allowlist.
     pub title: String,
+    /// Model-authored priority from 0 through 100.
     pub score: u32,
+    /// Bounded rationale for the score.
     pub why: String,
 }
 
 /// The validated analysis, safe to hand downstream.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResearchAnalysis {
+    /// Version of the persisted analysis shape.
     pub schema_version: String,
+    /// Model identifier reported by the local service.
     pub model: String,
+    /// Immutable model revision when the service supplied one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model_revision: Option<String>,
+    /// Admitted entries ordered by descending score and then title.
     pub ranked: Vec<RankedOpportunity>,
+    /// Bounded action-oriented prose for a reader.
     pub briefing: String,
     /// Narration-ready prose for the existing Fish S2 path.
     pub narration: String,
+    /// SHA-256 identity of the exact prompt pair.
     pub request_fingerprint: Fingerprint,
+    /// SHA-256 identity of the exact model response bytes.
     pub response_fingerprint: Fingerprint,
+    /// UTC time at which SourceMender admitted the response.
     pub analyzed_at: UtcTimestamp,
 }
 
 /// Why a model response was rejected.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AnalysisError {
+    /// The response was not valid JSON.
     #[error("the model did not return JSON: {0}")]
     NotJson(String),
+    /// A required response member was absent or had the wrong shape.
     #[error("the model response is missing {field}")]
-    MissingField { field: &'static str },
+    MissingField {
+        /// Required member name.
+        field: &'static str,
+    },
+    /// The model returned an empty ranking.
     #[error("the model returned no ranked opportunities")]
     EmptyRanking,
+    /// The ranking exceeded the bounded entry count.
     #[error("the model returned {actual} ranked entries; the limit is {MAX_RANKED_ENTRIES}")]
-    TooManyRanked { actual: usize },
+    TooManyRanked {
+        /// Number of entries returned.
+        actual: usize,
+    },
+    /// A ranked title did not match any validated record.
     #[error(
         "the model ranked {title:?}, which was never collected -- refusing a hallucinated opportunity"
     )]
-    HallucinatedTitle { title: String },
+    HallucinatedTitle {
+        /// Unrecognized model-authored title.
+        title: String,
+    },
+    /// A prose field exceeded its character ceiling.
     #[error("{field} is {actual} characters; the limit is {max}")]
     TooLong {
+        /// Response field that exceeded its ceiling.
         field: &'static str,
+        /// Maximum admitted character count.
         max: usize,
+        /// Character count that was returned.
         actual: usize,
     },
+    /// A ranking score fell outside the admitted 0–100 range.
     #[error("score {actual} for {title:?} is outside 0..=100")]
-    ScoreOutOfRange { title: String, actual: u64 },
+    ScoreOutOfRange {
+        /// Title whose ranking carried the invalid score.
+        title: String,
+        /// Score returned by the model.
+        actual: u64,
+    },
+    /// A required text field contained only whitespace.
     #[error("{field} must not be blank")]
-    Blank { field: &'static str },
+    Blank {
+        /// Blank response member name.
+        field: &'static str,
+    },
 }
 
 /// Validate a model response against the request that produced it.
