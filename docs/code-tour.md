@@ -187,7 +187,9 @@ validation_failed
 
 There is no edge from failure, request, or proposal directly to re-collection.
 `RunJournal::approve()` also rejects a decision whose proposal fingerprint no
-longer matches the pending proposal.
+longer matches the pending proposal. Approval and rejection enter the shared
+recording path as one closed `RepairDecisionTransition`, which owns both the
+target state and durable explanation; those two meanings cannot drift apart.
 
 The same event-identity policy runs before a live transition mutates the
 journal and again when persisted events resume. A missing collection/product
