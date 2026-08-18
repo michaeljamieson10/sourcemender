@@ -20,6 +20,18 @@ code used by the demonstration.
 
 ![SourceMender live Bright Data repair report showing the six-stage run journey, four fields repaired, and fourteen checks verified](docs/assets/2026-08-18-live-report-v3-hero.png)
 
+A narrated 4K report showcase — the same live evidence walked in 74 seconds
+with the browser-proof intercut treatment — is documented in
+[showcase/2026-08-18-report-story-showcase-01](showcase/2026-08-18-report-story-showcase-01/README.md),
+with its narration receipts, ASR verification, review frames, and provenance.
+
+The additive [interactive evidence experience](apps/evidence-experience/README.md)
+rebuilds that same verified run as a React interface: a playable five-stage
+repair story, filterable field diff, source-excerpt drawers, explicit product
+responsibility map, and expandable verification ledger. It imports the
+checked-in run evidence directly and leaves every static report and media
+candidate untouched.
+
 ## Verified live evidence
 
 The repository includes a preserved August 17, 2026 Bright Data run against the
