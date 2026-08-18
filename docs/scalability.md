@@ -11,6 +11,7 @@ not claim distributed production throughput.
 | --- | ---: | --- | --- |
 | Raw validation payload | 16 MiB | `validate::MAX_PAYLOAD_BYTES` | Reject before JSON parsing |
 | Combined worker stdout and stderr | 32 MiB | `brightdata::MAX_CAPTURED_OUTPUT_BYTES`, `process::StreamCapture` | Terminate the process tree |
+| Raw discovery response | 32 MiB | `discover::MAX_DISCOVERY_RESPONSE_BYTES` | Reject before JSON parsing |
 | Records in shipped contracts | 1–500 | `ExtractionContract` | Reject collapse or excess; validate at most the contract ceiling |
 | Evidence entries per record | 32 | `opportunity::MAX_EVIDENCE_ENTRIES` | Reject the field |
 | Journal events per run | 512 | `run::MAX_JOURNAL_EVENTS` | Refuse another transition |

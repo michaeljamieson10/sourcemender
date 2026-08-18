@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
+use crate::brightdata::MAX_CAPTURED_OUTPUT_BYTES;
 use crate::opportunity::{SourceUrl, MAX_TITLE_CHARS};
 use crate::text::collapse_whitespace;
 
@@ -25,6 +26,8 @@ pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
 
 /// More candidates than this is noise for a human to choose from.
 pub const MAX_DISCOVERED_SOURCES: usize = 25;
+/// Largest raw discovery response admitted by either parser or worker.
+pub const MAX_DISCOVERY_RESPONSE_BYTES: usize = MAX_CAPTURED_OUTPUT_BYTES;
 const MAX_SNIPPET_CHARS: usize = 400;
 
 /// Bright Data CLI spellings observed across supported response envelopes.
@@ -78,6 +81,14 @@ pub struct DiscoveryReport {
 /// Why a remote discovery response could not become a report.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DiscoveryError {
+    /// The remote response exceeded the controller's bounded output envelope.
+    #[error("discovery response is {actual} bytes; the bounded limit is {max}")]
+    ResponseTooLarge {
+        /// Raw response size observed before parsing.
+        actual: usize,
+        /// Maximum size this build admits.
+        max: usize,
+    },
     /// The response was not valid JSON.
     #[error("discovery did not return JSON: {0}")]
     NotJson(String),
@@ -97,7 +108,8 @@ pub enum DiscoveryError {
 ///
 /// # Errors
 ///
-/// Returns [`DiscoveryError::NotJson`] for malformed JSON,
+/// Returns [`DiscoveryError::ResponseTooLarge`] before parsing an oversized
+/// response, [`DiscoveryError::NotJson`] for malformed JSON,
 /// [`DiscoveryError::UnexpectedShape`] for an unsupported response envelope,
 /// or [`DiscoveryError::Empty`] when no valid, unique public source survives.
 pub fn parse_discovery(
@@ -106,6 +118,12 @@ pub fn parse_discovery(
     intent: &str,
     discovered_at: UtcTimestamp,
 ) -> Result<DiscoveryReport, DiscoveryError> {
+    if raw.len() > MAX_DISCOVERY_RESPONSE_BYTES {
+        return Err(DiscoveryError::ResponseTooLarge {
+            actual: raw.len(),
+            max: MAX_DISCOVERY_RESPONSE_BYTES,
+        });
+    }
     let value: Value =
         serde_json::from_slice(raw).map_err(|error| DiscoveryError::NotJson(error.to_string()))?;
     let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
@@ -342,6 +360,27 @@ mod tests {
             parse_discovery(b"not json", "q", "i", at()).unwrap_err(),
             DiscoveryError::NotJson(_)
         ));
+    }
+
+    #[test]
+    fn an_oversized_response_is_refused_before_json_parsing() {
+        let oversized = vec![b' '; MAX_DISCOVERY_RESPONSE_BYTES + 1];
+
+        assert_eq!(
+            parse_discovery(&oversized, "q", "i", at()).unwrap_err(),
+            DiscoveryError::ResponseTooLarge {
+                actual: MAX_DISCOVERY_RESPONSE_BYTES + 1,
+                max: MAX_DISCOVERY_RESPONSE_BYTES,
+            }
+        );
+    }
+
+    #[test]
+    fn parser_and_worker_share_one_discovery_response_ceiling() {
+        assert_eq!(
+            MAX_DISCOVERY_RESPONSE_BYTES,
+            crate::MAX_CAPTURED_OUTPUT_BYTES
+        );
     }
 
     #[test]

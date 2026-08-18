@@ -67,7 +67,7 @@ pub use brightdata::{
 pub use contract::{ExtractionContract, FieldName};
 pub use discover::{
     default_intent, parse_discovery, DiscoveredSource, DiscoveryError, DiscoveryReport,
-    DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES,
+    DISCOVERY_SCHEMA_VERSION, MAX_DISCOVERED_SOURCES, MAX_DISCOVERY_RESPONSE_BYTES,
 };
 pub use heal::{HealProposal, HealRequest};
 pub use issue::{IssueCode, ValidationIssue};
