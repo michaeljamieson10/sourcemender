@@ -473,6 +473,30 @@ mod tests {
     }
 
     #[test]
+    fn admitted_analysis_round_trips_through_its_persisted_shape() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+            "briefing": "Use the validated evidence.",
+            "narration": "One admitted opportunity remains."
+        }))
+        .unwrap();
+        let analysis = parse_analysis(
+            &raw,
+            &request(),
+            "open-model/briefing",
+            Some("sha-abcdef".to_owned()),
+            at(),
+        )
+        .unwrap();
+
+        let encoded = serde_json::to_vec(&analysis).unwrap();
+        let decoded: ResearchAnalysis = serde_json::from_slice(&encoded).unwrap();
+
+        assert_eq!(decoded, analysis);
+        assert_eq!(serde_json::to_vec(&decoded).unwrap(), encoded);
+    }
+
+    #[test]
     fn persisted_analysis_reapplies_runtime_bounds_and_order() {
         let raw = serde_json::to_vec(&json!({
             "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
