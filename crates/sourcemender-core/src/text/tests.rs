@@ -16,6 +16,19 @@ fn collapse_matches_the_existing_unicode_whitespace_contract() {
 }
 
 #[test]
+fn collapsed_output_does_not_depend_on_discarded_input_volume() {
+    let padding = " \n\t".repeat(400_000);
+    let input = format!("Source{padding}Mender");
+    let collapsed = collapse_whitespace(&input);
+    let lowercased = collapse_whitespace_ascii_lowercase(&input);
+
+    assert_eq!(collapsed, "Source Mender");
+    assert_eq!(lowercased, "source mender");
+    assert!(collapsed.capacity() < input.len());
+    assert!(lowercased.capacity() < input.len());
+}
+
+#[test]
 fn lowercase_collapse_matches_the_composed_operations() {
     for value in [
         "",

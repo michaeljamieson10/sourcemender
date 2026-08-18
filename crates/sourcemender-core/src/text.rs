@@ -35,7 +35,10 @@ pub(crate) fn collapse_whitespace(value: &str) -> String {
         return String::new();
     };
 
-    let mut collapsed = String::with_capacity(value.len());
+    // Grow with retained text rather than reserving against raw input. A
+    // bounded prompt may contain megabytes of discarded whitespace while its
+    // canonical form is only a few characters.
+    let mut collapsed = String::new();
     collapsed.push_str(first);
     for word in words {
         collapsed.push(' ');
@@ -44,14 +47,15 @@ pub(crate) fn collapse_whitespace(value: &str) -> String {
     collapsed
 }
 
-/// Collapse whitespace and lowercase ASCII characters in one allocation.
+/// Collapse whitespace and lowercase ASCII characters in one output buffer.
 pub(crate) fn collapse_whitespace_ascii_lowercase(value: &str) -> String {
     let mut words = value.split_whitespace();
     let Some(first) = words.next() else {
         return String::new();
     };
 
-    let mut collapsed = String::with_capacity(value.len());
+    // As above, raw spacing must not determine retained capacity.
+    let mut collapsed = String::new();
     collapsed.extend(
         first
             .chars()
