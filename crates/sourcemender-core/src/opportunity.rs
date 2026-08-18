@@ -28,25 +28,25 @@ pub const SCHEMA_VERSION: &str = "sourcemender.research-opportunity.v1";
 pub const ALLOWED_URL_SCHEMES: [&str; 2] = ["https", "http"];
 
 /// Maximum Unicode scalar values accepted in an opportunity title.
-pub const MAX_TITLE_CHARS: usize = 200;
+pub(crate) const MAX_TITLE_CHARS: usize = 200;
 /// Maximum Unicode scalar values accepted in an organizer name.
-pub const MAX_ORGANIZER_CHARS: usize = 120;
+pub(crate) const MAX_ORGANIZER_CHARS: usize = 120;
 /// Maximum Unicode scalar values accepted in a location name.
-pub const MAX_LOCATION_CHARS: usize = 120;
+pub(crate) const MAX_LOCATION_CHARS: usize = 120;
 /// Maximum Unicode scalar values accepted in a hardware-prize description.
-pub const MAX_HARDWARE_PRIZE_CHARS: usize = 200;
+pub(crate) const MAX_HARDWARE_PRIZE_CHARS: usize = 200;
 /// Maximum Unicode scalar values accepted in either prose summary.
-pub const MAX_SUMMARY_CHARS: usize = 1_000;
+pub(crate) const MAX_SUMMARY_CHARS: usize = 1_000;
 /// Maximum Unicode scalar values accepted in a source or event URL.
-pub const MAX_URL_CHARS: usize = 2_048;
+pub(crate) const MAX_URL_CHARS: usize = 2_048;
 /// Maximum Unicode scalar values accepted in a source-evidence excerpt.
-pub const MAX_EXCERPT_CHARS: usize = 500;
+pub(crate) const MAX_EXCERPT_CHARS: usize = 500;
 /// Maximum field-level citations retained for one opportunity.
-pub const MAX_EVIDENCE_ENTRIES: usize = 32;
+pub(crate) const MAX_EVIDENCE_ENTRIES: usize = 32;
 /// A prize larger than this is a parsing error, not a prize.
-pub const MAX_PRIZE_VALUE_USD: u64 = 10_000_000;
+pub(crate) const MAX_PRIZE_VALUE_USD: u64 = 10_000_000;
 /// Above this a "team" is a conference.
-pub const MAX_TEAM_SIZE: u32 = 1_000;
+pub(crate) const MAX_TEAM_SIZE: u32 = 1_000;
 
 /// How participants can attend an opportunity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

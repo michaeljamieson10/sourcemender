@@ -11,6 +11,7 @@
     )
 )]
 #![deny(missing_docs)]
+#![deny(unreachable_pub)]
 //!
 //! This crate is deliberately pure: no subprocess, no network, no ambient
 //! clock. It owns the versioned record schema, the extraction contract, and the

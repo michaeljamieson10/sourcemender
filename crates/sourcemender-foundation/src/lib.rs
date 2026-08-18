@@ -11,6 +11,7 @@
     )
 )]
 #![deny(missing_docs)]
+#![deny(unreachable_pub)]
 
 mod error;
 mod fingerprint;

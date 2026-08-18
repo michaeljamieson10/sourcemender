@@ -24,7 +24,7 @@ pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
 
 /// More candidates than this is noise for a human to choose from.
 pub const MAX_DISCOVERED_SOURCES: usize = 25;
-pub const MAX_SNIPPET_CHARS: usize = 400;
+pub(crate) const MAX_SNIPPET_CHARS: usize = 400;
 
 /// Bright Data CLI spellings observed across supported response envelopes.
 const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"];
