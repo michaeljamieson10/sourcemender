@@ -12,10 +12,16 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT))
+
+from evidence.preservation import write_json_candidate
 
 CAMPAIGN = Path(__file__).resolve().parents[1]
 PIPELINES = CAMPAIGN / "pipelines"
@@ -306,48 +312,25 @@ def summarize_browser() -> dict:
     }
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(64 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def write_candidate(metrics: dict, generated_at: datetime) -> Path:
     """Write an anonymous sibling candidate without replacing audited metrics."""
-    repository_root = Path(__file__).resolve().parents[4]
     authoritative = Path(__file__).with_name("metrics.json")
     stamp = generated_at.strftime("%Y%m%dT%H%M%SZ")
     candidate = authoritative.with_name(f"metrics.recomputed-{stamp}.candidate.json")
-    provenance = candidate.with_name(f"{candidate.stem}.provenance.json")
-    generator = Path(__file__).resolve()
-    encoded = json.dumps(metrics, indent=2, sort_keys=True) + "\n"
-    if candidate.exists() or provenance.exists():
-        raise FileExistsError("the timestamped campaign candidate already exists")
-
-    candidate_record = {
-        "schema_version": "sourcemender.metrics-candidate-provenance.v1",
-        "generated_at": generated_at.isoformat(),
-        "reason": "recompute anonymous campaign metrics without replacing preserved evidence",
-        "relationship": "candidate recomputation of the authoritative campaign metrics",
-        "authoritative_asset": {
-            "path": str(authoritative.relative_to(repository_root)),
-            "sha256": sha256_file(authoritative),
-        },
-        "candidate_asset": {
-            "path": str(candidate.relative_to(repository_root)),
-            "sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
-        },
-        "generator": {
-            "path": str(generator.relative_to(repository_root)),
-            "sha256": sha256_file(generator),
-        },
-        "source_lineage": [
-            str((CAMPAIGN / name).relative_to(repository_root))
+    return write_json_candidate(
+        payload=metrics,
+        authoritative=authoritative,
+        candidate=candidate,
+        repository_root=ROOT,
+        generator=Path(__file__).resolve(),
+        generated_at=generated_at.isoformat(),
+        reason="recompute anonymous campaign metrics without replacing preserved evidence",
+        relationship="candidate recomputation of the authoritative campaign metrics",
+        source_lineage=[
+            CAMPAIGN / name
             for name in ("browser", "discovery", "pipelines", "scrape", "search")
         ],
-        "generation_settings": {
+        generation_settings={
             "anonymous_aggregates_only": True,
             "theme_names": sorted(THEMES),
             "friction_pattern_sha256": hashlib.sha256(
@@ -355,15 +338,9 @@ def write_candidate(metrics: dict, generated_at: datetime) -> Path:
             ).hexdigest(),
             "model_profile": None,
         },
-    }
-
-    # Exclusive creation is deliberate: an existing candidate is preserved too.
-    with candidate.open("x", encoding="utf-8") as handle:
-        handle.write(encoded)
-    with provenance.open("x", encoding="utf-8") as handle:
-        json.dump(candidate_record, handle, indent=2, sort_keys=True)
-        handle.write("\n")
-    return candidate
+        generator_dependencies=[ROOT / "evidence" / "preservation.py"],
+        sort_keys=True,
+    )
 
 
 def main() -> None:

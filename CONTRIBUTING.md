@@ -2,7 +2,8 @@
 
 Start with the [code tour](docs/code-tour.md), then use
 `make check` before handing a change to someone else. The command runs formatting,
-strict linting, all tests, and warning-free API documentation. It is deliberately
+strict linting, all Rust tests, the evidence-preservation regression tests, and
+warning-free API documentation. It is deliberately
 local: reviewing the repository does not require GitHub Actions, credentials,
 Bright Data credits, or a model endpoint. Once Cargo has fetched the declared
 Rust dependencies, the gate makes no project-service or model calls.
@@ -38,6 +39,8 @@ Rust dependencies, the gate makes no project-service or model calls.
 - Missing, unreadable, or changed claimed evidence must fail verification.
 - Payload, worker output, record count, journal growth, prompts, and repair
   attempts remain explicitly bounded.
+- Evidence recomputation must create an exclusive candidate plus provenance;
+  it must never replace the authoritative artifact or an earlier candidate.
 
 The [architecture](docs/architecture.md) explains why those boundaries exist.
 The [scalability model](docs/scalability.md) records current capacity limits and

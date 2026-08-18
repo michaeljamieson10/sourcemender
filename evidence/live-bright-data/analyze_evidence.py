@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from evidence.preservation import write_json_candidate
+
 EVIDENCE = ROOT / "evidence" / "live-bright-data"
 STRICT = EVIDENCE / "2026-08-17-competition-run-01" / "sourcemender" / "signal"
 SAFETY = EVIDENCE / "2026-08-17-competition-heal-proof-01" / "sourcemender" / "signal"
@@ -123,62 +127,29 @@ def doctor() -> dict[str, Any]:
     return json.loads(result.stdout)
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(64 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def write_candidate(metrics: dict[str, Any], generated_at: str) -> Path:
     """Write a provenance-linked sibling without replacing audited metrics."""
     authoritative = EVIDENCE / "metrics.json"
     stamp = generated_at.replace("-", "").replace(":", "")
     candidate = EVIDENCE / f"metrics.recomputed-{stamp}.candidate.json"
-    provenance = candidate.with_name(f"{candidate.stem}.provenance.json")
-    generator = Path(__file__).resolve()
-    encoded = json.dumps(metrics, indent=2, ensure_ascii=False) + "\n"
-    if candidate.exists() or provenance.exists():
-        raise FileExistsError("the timestamped metrics candidate already exists")
-
-    candidate_record = {
-        "schema_version": "sourcemender.metrics-candidate-provenance.v1",
-        "generated_at": generated_at,
-        "reason": "recompute audited metrics without replacing preserved evidence",
-        "relationship": "candidate recomputation of the authoritative metrics artifact",
-        "authoritative_asset": {
-            "path": str(authoritative.relative_to(ROOT)),
-            "sha256": sha256_file(authoritative),
-        },
-        "candidate_asset": {
-            "path": str(candidate.relative_to(ROOT)),
-            "sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
-        },
-        "generator": {
-            "path": str(generator.relative_to(ROOT)),
-            "sha256": sha256_file(generator),
-        },
-        "source_lineage": [
-            str(STRICT.relative_to(ROOT)),
-            str(SAFETY.relative_to(ROOT)),
-            str(HEAL.relative_to(ROOT)),
-        ],
-        "generation_settings": {
+    return write_json_candidate(
+        payload=metrics,
+        authoritative=authoritative,
+        candidate=candidate,
+        repository_root=ROOT,
+        generator=Path(__file__).resolve(),
+        generated_at=generated_at,
+        reason="recompute audited metrics without replacing preserved evidence",
+        relationship="candidate recomputation of the authoritative metrics artifact",
+        source_lineage=[STRICT, SAFETY, HEAL],
+        generation_settings={
             "required_fields": REQUIRED_FIELDS,
             "semantic_fingerprint_omits": ["extracted_at"],
             "fixture_runs_included": 0,
             "model_profile": None,
         },
-    }
-
-    # Exclusive creation is deliberate: an existing candidate is preserved too.
-    with candidate.open("x", encoding="utf-8") as handle:
-        handle.write(encoded)
-    with provenance.open("x", encoding="utf-8") as handle:
-        json.dump(candidate_record, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
-    return candidate
+        generator_dependencies=[ROOT / "evidence" / "preservation.py"],
+    )
 
 
 def main() -> None:

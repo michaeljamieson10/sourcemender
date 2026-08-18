@@ -29,6 +29,11 @@ and settings. It also re-runs the privacy-safe `sourcemender signal doctor
 --json` check to record Bright Data CLI readiness and version without reading
 or printing the credential.
 
+Both metrics analyzers delegate candidate creation to the shared
+`evidence/preservation.py` boundary. `make evidence-test` exercises that policy
+only in temporary directories and proves existing authoritative, candidate, and
+provenance bytes cannot be replaced.
+
 ## Primary evidence
 
 - `2026-08-17-competition-run-01`: discovery, collector creation, and three
