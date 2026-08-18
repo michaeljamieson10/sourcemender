@@ -65,7 +65,7 @@ macro_rules! timeout_spec {
     };
 }
 
-const TIMEOUT_CLASS_COUNT: usize = TimeoutClass::AiJob as usize + 1;
+pub(super) const TIMEOUT_CLASS_COUNT: usize = TimeoutClass::AiJob as usize + 1;
 const TIMEOUT_SPECS: [TimeoutSpec; TIMEOUT_CLASS_COUNT] = [
     timeout_spec!(Immediate, 60, None),
     timeout_spec!(Collection, 15 * 60, Some(10 * 60)),
@@ -199,7 +199,7 @@ macro_rules! operation_spec {
     };
 }
 
-const OPERATION_KIND_COUNT: usize = OperationKind::Discover as usize + 1;
+pub(super) const OPERATION_KIND_COUNT: usize = OperationKind::Discover as usize + 1;
 const OPERATION_SPECS: [OperationSpec; OPERATION_KIND_COUNT] = [
     operation_spec!(Version, "version", Immediate, false),
     operation_spec!(Create, "scraper.create", AiJob, true),

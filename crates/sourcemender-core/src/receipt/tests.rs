@@ -88,7 +88,7 @@ fn assert_shape_problem(receipt: &RunReceipt, expected: &str) {
 
 #[test]
 fn execution_modes_have_stable_wire_and_banner_text() {
-    for (mode, wire, banner) in [
+    let modes = [
         (
             RunMode::Live,
             "live",
@@ -104,7 +104,9 @@ fn execution_modes_have_stable_wire_and_banner_text() {
             "unknown",
             "UNKNOWN — the receipt does not say",
         ),
-    ] {
+    ];
+    assert_eq!(modes.len(), RUN_MODE_SPECS.len());
+    for (mode, wire, banner) in modes {
         assert_eq!(mode.as_str(), wire);
         assert_eq!(mode.banner(), banner);
         assert_eq!(serde_json::to_value(mode).unwrap(), json!(wire));

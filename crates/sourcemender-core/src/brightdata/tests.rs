@@ -73,7 +73,7 @@ fn every_allowlisted_operation_is_covered_by_the_security_invariants() {
     // so an operation missing from it is an operation nobody checked.
     assert_eq!(
         sample_operations().len(),
-        6,
+        operation::OPERATION_KIND_COUNT,
         "an operation was added without extending the security sample"
     );
 }
@@ -406,11 +406,13 @@ fn binary_resolution_sources_keep_human_and_persisted_labels_explicit() {
 
 #[test]
 fn timeout_classes_are_finite_and_outlive_the_cli_poll() {
-    for class in [
+    let classes = [
         TimeoutClass::Immediate,
         TimeoutClass::Collection,
         TimeoutClass::AiJob,
-    ] {
+    ];
+    assert_eq!(classes.len(), operation::TIMEOUT_CLASS_COUNT);
+    for class in classes {
         assert!(class.duration() > Duration::ZERO);
         assert!(class.duration() <= Duration::from_secs(24 * 60 * 60));
         if let Some(seconds) = class.cli_seconds() {
