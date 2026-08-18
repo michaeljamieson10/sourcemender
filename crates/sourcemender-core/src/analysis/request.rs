@@ -6,7 +6,7 @@ use serde::Serialize;
 use sourcemender_foundation::Fingerprint;
 
 use crate::opportunity::{ResearchDocument, ResearchOpportunity};
-use crate::text::collapse_whitespace_bounded;
+use crate::text::push_collapsed_whitespace_bounded;
 
 /// The instruction handed to the local model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -121,15 +121,9 @@ fn append_record_description(prompt: &mut String, index: usize, record: &Researc
         Some(false) => "no",
         None => "unknown",
     });
-    let _ = write!(
-        prompt,
-        "\n   requirements: {}\n   source: ",
-        truncate(&record.requirements_summary, 240),
-    );
+    prompt.push_str("\n   requirements: ");
+    let _ = push_collapsed_whitespace_bounded(prompt, &record.requirements_summary, 240);
+    prompt.push_str("\n   source: ");
     let _ = record.source_url.write_display_origin(prompt);
     prompt.push('\n');
-}
-
-fn truncate(value: &str, max: usize) -> String {
-    collapse_whitespace_bounded(value, max).value
 }

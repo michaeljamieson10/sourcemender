@@ -58,36 +58,41 @@ pub(crate) struct CollapsedText {
 /// proportion to an untrusted input when the caller only needs a short prefix.
 pub(crate) fn collapse_whitespace_bounded(value: &str, max_chars: usize) -> CollapsedText {
     let mut collapsed = String::with_capacity(value.len().min(max_chars.saturating_mul(4)));
+    let was_truncated = push_collapsed_whitespace_bounded(&mut collapsed, value, max_chars);
+    CollapsedText {
+        value: collapsed,
+        was_truncated,
+    }
+}
+
+/// Append a whitespace-normalized prefix to an existing string.
+///
+/// Returns whether normalized text was omitted after `max_chars` scalar values.
+pub(crate) fn push_collapsed_whitespace_bounded(
+    output: &mut String,
+    value: &str,
+    max_chars: usize,
+) -> bool {
     let mut written = 0_usize;
 
     for (word_index, word) in value.split_whitespace().enumerate() {
         if word_index != 0 {
             if written == max_chars {
-                return CollapsedText {
-                    value: collapsed,
-                    was_truncated: true,
-                };
+                return true;
             }
-            collapsed.push(' ');
+            output.push(' ');
             written += 1;
         }
 
         for character in word.chars() {
             if written == max_chars {
-                return CollapsedText {
-                    value: collapsed,
-                    was_truncated: true,
-                };
+                return true;
             }
-            collapsed.push(character);
+            output.push(character);
             written += 1;
         }
     }
-
-    CollapsedText {
-        value: collapsed,
-        was_truncated: false,
-    }
+    false
 }
 
 /// Count scalar values after whitespace collapsing without allocating text.
@@ -203,6 +208,24 @@ mod tests {
         let empty = collapse_whitespace_bounded("word", 0);
         assert_eq!(empty.value, "");
         assert!(empty.was_truncated);
+    }
+
+    #[test]
+    fn bounded_append_matches_the_materialized_normalization() {
+        for (value, max) in [
+            ("", 20),
+            (" alpha\tbeta ", 10),
+            (" alpha\tbeta gamma ", 10),
+            ("éé\u{2003}éé", 4),
+            ("word", 0),
+        ] {
+            let expected = collapse_whitespace_bounded(value, max);
+            let mut appended = "prefix: ".to_owned();
+            let was_truncated = push_collapsed_whitespace_bounded(&mut appended, value, max);
+
+            assert_eq!(appended, format!("prefix: {}", expected.value));
+            assert_eq!(was_truncated, expected.was_truncated);
+        }
     }
 
     #[test]

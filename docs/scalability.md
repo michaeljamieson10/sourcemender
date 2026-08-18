@@ -129,7 +129,9 @@ retaining a second prompt-sized transcript while wrapping those descriptions.
 Typed prize, deadline, and solo-status fields append into that buffer without
 allocating per-record formatting fragments. Privacy-safe source origins append
 from borrowed URL slices as well; callers that need to persist an origin still
-receive the same owned projection.
+receive the same owned projection. Bounded requirements text uses the shared
+whitespace normalizer to append its retained prefix in place, so constructing a
+prompt does not create one short-lived excerpt allocation per record.
 
 Privacy scanning borrows ordinary payload text and performs ASCII policy-token
 matching without lowercase copies. It allocates a scrubbed view only when an
