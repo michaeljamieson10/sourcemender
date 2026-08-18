@@ -1313,7 +1313,7 @@ mod tests {
         let mut codes_fixture = fixture();
         let mut request: HealRequest = serde_json::from_slice(&codes_fixture.heal_request).unwrap();
         let stable_identity = request.fingerprint();
-        request.issue_codes.clear();
+        request.issue_codes = vec![crate::IssueCode::ResearchNotJson];
         assert_eq!(request.fingerprint(), stable_identity);
         codes_fixture.heal_request = serde_json::to_vec(&request).unwrap();
 
