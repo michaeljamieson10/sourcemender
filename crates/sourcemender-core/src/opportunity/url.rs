@@ -157,7 +157,15 @@ where
 
 /// Whether text is exactly the privacy-safe projection of a public URL.
 pub(crate) fn source_origin_is_canonical(origin: &str) -> bool {
-    let reconstructed = format!("https://{origin}");
+    const PREFIX: &str = "https://";
+    const MAX_ORIGIN_CHARS: usize = MAX_URL_CHARS - PREFIX.len();
+
+    if origin.chars().take(MAX_ORIGIN_CHARS + 1).count() > MAX_ORIGIN_CHARS {
+        return false;
+    }
+    let mut reconstructed = String::with_capacity(PREFIX.len() + origin.len());
+    reconstructed.push_str(PREFIX);
+    reconstructed.push_str(origin);
     SourceUrl::parse(&reconstructed).is_ok_and(|url| url.display_origin() == origin)
 }
 

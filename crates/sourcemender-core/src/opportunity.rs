@@ -71,6 +71,7 @@ impl LocationType {
     /// Normalize common source spellings into the stable location vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
+        let value = value.trim();
         if equals_any_location_alias(value, &["remote", "online", "virtual"]) {
             Self::Remote
         } else if equals_any_location_alias(
@@ -90,7 +91,6 @@ impl LocationType {
 fn equals_any_location_alias(value: &str, aliases: &[&str]) -> bool {
     aliases.iter().any(|alias| {
         value
-            .trim()
             .chars()
             .map(|character| match character {
                 '-' | ' ' => '_',
@@ -477,6 +477,7 @@ mod tests {
                 "admitted {value:?}"
             );
         }
+        assert!(!source_origin_is_canonical(&"x".repeat(MAX_URL_CHARS)));
     }
 
     #[test]
