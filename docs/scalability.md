@@ -54,6 +54,13 @@ diagnostics, with at most 32 unknown-field examples from one record, so a small
 malformed entry cannot amplify into an unbounded report. Streaming SHA-256 uses
 a heap buffer rather than placing 64 KiB on every worker stack.
 
+Text that is kept only as a bounded prefix—discovery titles, validation issue
+details, and AI request excerpts—is whitespace-normalized directly into that
+bounded destination. A multi-megabyte remote string therefore cannot force a
+same-sized normalized intermediate merely to retain a few hundred characters.
+Content identities feed ordered protocol parts directly into SHA-256 instead of
+joining complete title/URL, prompt, or repair-field payloads first.
+
 Those choices keep transient memory proportional to the admitted payload and
 its bounded normalized result. A future streaming parser could lower the
 constant further, but it must preserve exact raw-byte fingerprinting, envelope
