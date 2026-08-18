@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::contract::ExtractionContract;
-use crate::receipt::{RunMode, RunReceipt};
+use crate::receipt::{RunMode, RunReceipt, ValidationSummary};
+use crate::validate::{validate_payload, ValidationReport, ValidationStatus};
 
 mod check;
 mod collection;
@@ -135,7 +136,7 @@ pub fn verify_run(
         contract,
     ));
     checks.push(verify_schema_stability(&receipt));
-    checks.push(verify_document(evidence.document, &receipt));
+    checks.push(verify_document(evidence, &receipt, contract));
 
     VerificationReport {
         schema_version: VERIFICATION_SCHEMA_VERSION.to_owned(),
@@ -237,28 +238,111 @@ fn verify_schema_stability(receipt: &RunReceipt) -> VerificationCheck {
     }
 }
 
-fn verify_document(document: Option<&[u8]>, receipt: &RunReceipt) -> VerificationCheck {
-    match (document, receipt.document_fingerprint) {
-        (Some(bytes), Some(recorded)) => {
-            let actual = Fingerprint::sha256(bytes);
-            if actual == recorded {
-                VerificationCheck::passed(CheckId::DocumentFingerprint, actual.short(16))
-            } else {
-                VerificationCheck::failed(
-                    CheckId::DocumentFingerprint,
-                    "the accepted document does not hash to the recorded value",
-                    recorded.short(16),
-                    actual.short(16),
-                )
-            }
-        }
-        (bytes, recorded) => missing_bytes(
+fn verify_document(
+    evidence: &RunEvidence<'_>,
+    receipt: &RunReceipt,
+    contract: &ExtractionContract,
+) -> VerificationCheck {
+    let Some(recorded_fingerprint) = receipt.document_fingerprint else {
+        return VerificationCheck::skipped(
             CheckId::DocumentFingerprint,
-            bytes.is_some(),
-            recorded.is_some(),
             "no document fingerprint was recorded",
-        ),
+        );
+    };
+    let Some(document) = evidence.document else {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the receipt records this identity but the artifact is missing",
+            "the artifact on disk",
+            "missing",
+        );
+    };
+
+    let actual_fingerprint = Fingerprint::sha256(document);
+    if actual_fingerprint != recorded_fingerprint {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the accepted document does not hash to the recorded value",
+            recorded_fingerprint.short(16),
+            actual_fingerprint.short(16),
+        );
     }
+
+    let Some((payload, stored_validation, summary)) = document_source(evidence, receipt) else {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the receipt records a document without the passing collection that produced it",
+            "a passing validation and its payload",
+            "missing",
+        );
+    };
+    if summary.status != ValidationStatus::Passed {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the receipt records a document for a rejected collection",
+            "a passing validation",
+            "failed",
+        );
+    }
+    let Ok(recorded_validation) = serde_json::from_slice::<ValidationReport>(stored_validation)
+    else {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the document's stored validation report could not be parsed",
+            "a validation report",
+            "unreadable",
+        );
+    };
+    let Some(reconstructed) =
+        validate_payload(payload, contract, recorded_validation.validated_at).document
+    else {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "re-validating the document's source payload did not admit a document",
+            "an admitted document",
+            "none",
+        );
+    };
+    let Ok(expected) = reconstructed.to_canonical_json() else {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the reconstructed document could not be encoded",
+            "canonical JSON",
+            "encoding failed",
+        );
+    };
+    if document != expected {
+        return VerificationCheck::failed(
+            CheckId::DocumentFingerprint,
+            "the accepted document was not derived from the admitted collector payload",
+            Fingerprint::sha256(expected).short(16),
+            actual_fingerprint.short(16),
+        );
+    }
+
+    VerificationCheck::passed(
+        CheckId::DocumentFingerprint,
+        format!("{}; reconstructed exactly", actual_fingerprint.short(16)),
+    )
+}
+
+/// Choose the collection that can legitimately produce the accepted document.
+///
+/// A repaired run uses its final collection. A happy-path run has no final
+/// collection and uses the initial one. Keeping that choice here prevents the
+/// hash check from accidentally proving a document against the wrong round.
+fn document_source<'a>(
+    evidence: &'a RunEvidence<'a>,
+    receipt: &'a RunReceipt,
+) -> Option<(&'a [u8], &'a [u8], &'a ValidationSummary)> {
+    if let Some(summary) = receipt.final_validation.as_ref() {
+        return Some((evidence.collect_2?, evidence.validation_2?, summary));
+    }
+    Some((
+        evidence.collect_1?,
+        evidence.validation_1?,
+        receipt.initial_validation.as_ref()?,
+    ))
 }
 
 /// The same decision for evidence that is raw bytes rather than a parsed type.
@@ -339,6 +423,7 @@ mod tests {
         approval: Vec<u8>,
         collect_2: Vec<u8>,
         validation_2: Vec<u8>,
+        document: Option<Vec<u8>>,
     }
 
     fn fixture() -> Fixture {
@@ -351,6 +436,9 @@ mod tests {
         let report_1 = validate_payload(&collect_1, &contract, now()).report;
         let outcome_2 = validate_payload(&collect_2, &contract, now());
         let report_2 = outcome_2.report.clone();
+        let document = outcome_2
+            .document
+            .and_then(|document| document.to_canonical_json().ok());
 
         let url = SourceUrl::parse("https://www.wemakedevs.org/hackathons/scrape-verse").unwrap();
         let collector = crate::CollectorId::parse("c_sourcemenderdemo01").unwrap();
@@ -390,6 +478,7 @@ mod tests {
         receipt.heal_proposal_fingerprint = Some(proposal.fingerprint());
         receipt.approval = Some(approval.clone());
         receipt.heal_rounds = 1;
+        receipt.document_fingerprint = document.as_deref().map(Fingerprint::sha256);
 
         Fixture {
             receipt: receipt.to_canonical_json().unwrap(),
@@ -401,6 +490,7 @@ mod tests {
             approval: serde_json::to_vec(&approval).unwrap(),
             collect_2,
             validation_2: serde_json::to_vec(&report_2).unwrap(),
+            document,
         }
     }
 
@@ -415,7 +505,7 @@ mod tests {
             approval: Some(&fixture.approval),
             collect_2: Some(&fixture.collect_2),
             validation_2: Some(&fixture.validation_2),
-            document: None,
+            document: fixture.document.as_deref(),
         }
     }
 
@@ -639,10 +729,60 @@ mod tests {
             CheckStatus::Failed
         );
 
-        let missing_report = verify_run(&evidence(&fixture), &contract(), now());
+        let mut missing = evidence(&fixture);
+        missing.document = None;
+        let missing_report = verify_run(&missing, &contract(), now());
         assert_eq!(
             status_of(&missing_report, CheckId::DocumentFingerprint),
             CheckStatus::Failed
+        );
+    }
+
+    #[test]
+    fn changing_both_the_document_and_its_receipt_hash_still_fails() {
+        let mut fixture = fixture();
+        let forged_document = br#"{"schema_version":"forged","records":[]}"#;
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.document_fingerprint = Some(Fingerprint::sha256(forged_document));
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+
+        let mut forged = evidence(&fixture);
+        forged.document = Some(forged_document);
+        let report = verify_run(&forged, &contract(), now());
+
+        assert_eq!(
+            status_of(&report, CheckId::DocumentFingerprint),
+            CheckStatus::Failed,
+            "the payload, not a mutable receipt hash, is the document authority"
+        );
+    }
+
+    #[test]
+    fn a_happy_path_document_reconstructs_from_the_initial_collection() {
+        let mut fixture = fixture();
+        let payload = repaired_payload();
+        let outcome = validate_payload(&payload, &contract(), now());
+        let report = outcome.report;
+        let document = outcome.document.unwrap().to_canonical_json().unwrap();
+
+        let mut receipt: RunReceipt = serde_json::from_slice(&fixture.receipt).unwrap();
+        receipt.initial_validation = Some(ValidationSummary::from_report(&report));
+        receipt.heal_request_fingerprint = None;
+        receipt.heal_proposal_fingerprint = None;
+        receipt.approval = None;
+        receipt.final_validation = None;
+        receipt.heal_rounds = 0;
+        receipt.document_fingerprint = Some(Fingerprint::sha256(&document));
+        fixture.receipt = receipt.to_canonical_json().unwrap();
+        fixture.collect_1 = payload;
+        fixture.validation_1 = serde_json::to_vec(&report).unwrap();
+        fixture.document = Some(document);
+
+        let verification = verify_run(&evidence(&fixture), &contract(), now());
+        assert!(verification.passed());
+        assert_eq!(
+            status_of(&verification, CheckId::DocumentFingerprint),
+            CheckStatus::Passed
         );
     }
 
@@ -828,6 +968,7 @@ mod tests {
         receipt.heal_proposal_fingerprint = None;
         receipt.approval = None;
         receipt.final_validation = None;
+        receipt.document_fingerprint = None;
         receipt.heal_rounds = 0;
         let receipt_bytes = receipt.to_canonical_json().unwrap();
         let evidence = RunEvidence {

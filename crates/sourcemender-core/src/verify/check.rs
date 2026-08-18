@@ -32,7 +32,7 @@ pub enum CheckId {
     Validation2Determinism,
     /// Initial and repaired results used the same contract.
     SchemaStability,
-    /// Accepted canonical document matches the receipt's fingerprint.
+    /// Accepted document matches both the receipt and its admitted payload.
     DocumentFingerprint,
 }
 
@@ -112,7 +112,9 @@ impl CheckId {
                 "Re-validating the repaired payload reproduces the recorded verdict exactly"
             }
             Self::SchemaStability => "Both verdicts match the contract declared by the receipt",
-            Self::DocumentFingerprint => "The accepted document matches its recorded hash",
+            Self::DocumentFingerprint => {
+                "The accepted document reconstructs from its admitted collector payload"
+            }
         }
     }
 }
