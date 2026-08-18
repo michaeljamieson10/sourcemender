@@ -22,7 +22,7 @@ SourceMender makes that adaptive workflow safe to consume downstream.
 | --- | --- | --- | --- |
 | 1. Contract | What must the collector return? | [`field.rs`](../crates/sourcemender-core/src/contract/field.rs), [`contract.rs`](../crates/sourcemender-core/src/contract.rs), [`contract/persistence.rs`](../crates/sourcemender-core/src/contract/persistence.rs) | `config.json` |
 | 2. Create/run | How is Scraper Studio invoked safely? | [`input.rs`](../crates/sourcemender-core/src/brightdata/input.rs), [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs), [`binary.rs`](../crates/sourcemender-core/src/brightdata/binary.rs), [`policy.rs`](../crates/sourcemender-cli/src/policy.rs), [`process.rs`](../crates/sourcemender-cli/src/process.rs) | `source-create*.json`, `collect-1.json` |
-| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`report.rs`](../crates/sourcemender-core/src/validate/report.rs), [`payload.rs`](../crates/sourcemender-core/src/validate/payload.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`field.rs`](../crates/sourcemender-core/src/validate/record/field.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs), [`code.rs`](../crates/sourcemender-core/src/issue/code.rs) | `validation-1.json` |
+| 3. Validate | Which exact fields or structures failed? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs), [`document.rs`](../crates/sourcemender-core/src/validate/document.rs), [`report.rs`](../crates/sourcemender-core/src/validate/report.rs), [`payload.rs`](../crates/sourcemender-core/src/validate/payload.rs), [`record.rs`](../crates/sourcemender-core/src/validate/record.rs), [`field.rs`](../crates/sourcemender-core/src/validate/record/field.rs), [`issue.rs`](../crates/sourcemender-core/src/issue.rs), [`code.rs`](../crates/sourcemender-core/src/issue/code.rs) | `validation-1.json` |
 | 4. Request repair | How is the heal kept inside the failed scope? | [`heal.rs`](../crates/sourcemender-core/src/heal.rs), [`heal/persistence.rs`](../crates/sourcemender-core/src/heal/persistence.rs) | `heal-request.json` |
 | 5. Review | What did Bright Data propose, and where does execution stop? | [`proposal.rs`](../crates/sourcemender-core/src/heal/proposal.rs), [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs), [`persistence.rs`](../crates/sourcemender-core/src/run/persistence.rs) | `heal-response.json`, `heal-proposal.json` |
 | 6. Approve | Was this exact proposal reviewed, or explicitly labeled unattended? | [`state.rs`](../crates/sourcemender-core/src/run/state.rs), [`run.rs`](../crates/sourcemender-core/src/run.rs) | `approval.json` |
@@ -62,8 +62,9 @@ The validation boundary has the same staged shape as the data: `payload.rs`
 admits bounded structured bytes, `record.rs` checks cross-field domain rules,
 `record/field.rs` parses each typed value, while `issue/code.rs` registers every
 stable machine-readable rejection identity and `issue.rs` attaches record and
-field context. `validate.rs` only orchestrates those stages and decides whether
-a canonical document may exist.
+field context. `validate.rs` orchestrates that live-payload path and decides
+whether a canonical document may exist; `validate/document.rs` separately
+admits and re-validates a persisted document envelope.
 
 Durable JSON follows the same ownership rule. A feature's `persistence.rs`
 contains its hostile-input admission, while the parent module owns domain
