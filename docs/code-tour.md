@@ -100,6 +100,11 @@ behavior; receipt `shape.rs` checks relationships between already typed claims.
 Shared identities—contract ids, public source origins, and model
 provenance—are admitted by one domain rule and reused by journals, repair
 requests, analyses, and receipts instead of being reinterpreted at each file.
+Required and optional one-line strings likewise use the same persisted-text
+reader while each field keeps its own ceiling and refusal wording; a new
+envelope cannot accidentally copy a weaker shape check. Run IDs and Bright
+Data Collector IDs share one trim-and-admit ownership primitive but retain
+their separate path-safe and `c_*` grammars.
 All seven core envelope version labels first cross the shared bounded admission
 in [`text.rs`](../crates/sourcemender-core/src/text.rs); each format then keeps
 authority over whether that bounded version is supported. Versioned domain

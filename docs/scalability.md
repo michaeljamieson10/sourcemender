@@ -128,7 +128,10 @@ citation URL during typed admission.
 Canonical collector identities follow the same owned-buffer path when durable
 evidence is replayed; the whitespace-tolerant public constructor keeps its
 established normalization behavior while allocating the trimmed spelling only
-once. The run-id constructor follows the same single-allocation path.
+once. The run-id constructor follows the same single-allocation path. Both
+delegate the four valid/invalid and trimmed/untrimmed ownership cases to one
+named helper, so adding another durable identifier cannot fork that allocation
+and diagnostic behavior.
 Durable run identities likewise reuse their JSON-owned allocation after their
 path-safe alphabet and length have been checked. Project-relative paths consume
 owned constructor and JSON buffers in the same way, so artifact replay does not
@@ -151,7 +154,9 @@ The same non-allocating predicate covers model provenance, discovery text,
 validation diagnostics, and verification rows, while their constructors still
 share the established normalizer for untrusted input. Its single-line policy
 checks the character ceiling, collapsed whitespace, and terminal-control safety
-in one pass. Control-only tokens contribute no separator, so a live diagnostic
+in one pass. Required and optional persisted-line readers apply that predicate
+without duplicating Serde plumbing; field-specific limits and diagnostics stay
+at the envelope boundary. Control-only tokens contribute no separator, so a live diagnostic
 or discovery result cannot become noncanonical merely because an escape was
 removed before durable replay.
 Canonical persisted prompts and ranked titles also retain their JSON-owned
