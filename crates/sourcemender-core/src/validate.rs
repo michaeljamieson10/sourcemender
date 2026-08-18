@@ -293,6 +293,18 @@ pub fn validate_document_bytes(
         ));
         return failed(issues);
     };
+    if object.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "schema_version" | "contract_id" | "collected_at" | "records"
+        )
+    }) {
+        issues.push(ValidationIssue::new(
+            IssueCode::ResearchUnexpectedShape,
+            "document has unknown top-level members",
+        ));
+        return failed(issues);
+    }
     match object.get("schema_version").and_then(Value::as_str) {
         None => {
             issues.push(ValidationIssue::new(

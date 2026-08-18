@@ -52,7 +52,8 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    modules, so widening one policy cannot silently widen the others.
 2. **Validation fails by name.** The validator owns 26 stable failure codes and
    bounds payload size, record count, field size, URLs, evidence count, and the
-   number of issues it will retain.
+   number of issues it will retain. Persisted v1 documents also use a closed
+   envelope, so edited metadata cannot be silently discarded on revalidation.
 3. **Repair scope comes from the rejection.** A `HealRequest` can only be built
    from a failed `ValidationReport`. Its prompt names the rejected fields and
    explicitly preserves fields that already work.

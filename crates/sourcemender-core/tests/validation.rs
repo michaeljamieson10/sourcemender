@@ -864,6 +864,26 @@ fn privacy_scanning_covers_the_complete_document_envelope() {
 }
 
 #[test]
+fn a_versioned_document_cannot_silently_drop_unknown_envelope_members() {
+    let mut document = serde_json::to_value(
+        validate_payload(&payload(&[complete_record()]), &strict(), now())
+            .document
+            .unwrap(),
+    )
+    .unwrap();
+    document["operator_note"] = json!("this member is not part of v1");
+
+    let outcome =
+        validate_document_bytes(&serde_json::to_vec(&document).unwrap(), &strict(), now());
+    assert_eq!(outcome.report.status, ValidationStatus::Failed);
+    assert_eq!(
+        outcome.report.issues[0].code,
+        IssueCode::ResearchUnexpectedShape
+    );
+    assert!(outcome.report.issues[0].detail.contains("top-level"));
+}
+
+#[test]
 fn an_oversized_persisted_document_is_refused_before_parsing() {
     let raw = vec![b' '; sourcemender_core::MAX_PAYLOAD_BYTES + 1];
     let outcome = validate_document_bytes(&raw, &strict(), now());
