@@ -36,6 +36,8 @@ const MAX_RANKED_ENTRIES: usize = 25;
 const MAX_RATIONALE_CHARS: usize = 400;
 const MAX_BRIEFING_CHARS: usize = 2_000;
 const MAX_NARRATION_CHARS: usize = 2_500;
+const MAX_MODEL_ID_CHARS: usize = 256;
+const MAX_MODEL_REVISION_CHARS: usize = 128;
 /// Largest local-model response admitted before JSON parsing.
 pub const MAX_ANALYSIS_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 /// A local model that has not answered in this long is not going to.
@@ -119,10 +121,10 @@ pub enum AnalysisError {
         /// Repeated model-authored title.
         title: String,
     },
-    /// A prose field exceeded its character ceiling.
+    /// A text field exceeded its character ceiling.
     #[error("{field} is {actual} characters; the limit is {max}")]
     TooLong {
-        /// Response field that exceeded its ceiling.
+        /// Text field that exceeded its ceiling.
         field: &'static str,
         /// Maximum admitted character count.
         max: usize,
@@ -140,7 +142,7 @@ pub enum AnalysisError {
     /// A required text field contained only whitespace.
     #[error("{field} must not be blank")]
     Blank {
-        /// Blank response member name.
+        /// Blank response or provenance member name.
         field: &'static str,
     },
 }
@@ -155,7 +157,8 @@ pub enum AnalysisError {
 ///
 /// Returns [`AnalysisError`] when the response exceeds the outer byte ceiling,
 /// is not JSON, omits a required member, exceeds a field bound, carries an
-/// invalid score, or ranks a title outside the request's validated allowlist.
+/// invalid score, ranks a title outside the request's validated allowlist, or
+/// supplies blank or oversized model provenance.
 pub fn parse_analysis(
     raw: &[u8],
     request: &AnalysisRequest,
@@ -169,6 +172,11 @@ pub fn parse_analysis(
             max: MAX_ANALYSIS_RESPONSE_BYTES,
         });
     }
+    admit_metadata(model, "model", MAX_MODEL_ID_CHARS)?;
+    if let Some(revision) = model_revision.as_deref() {
+        admit_metadata(revision, "model_revision", MAX_MODEL_REVISION_CHARS)?;
+    }
+
     let value: serde_json::Value =
         serde_json::from_slice(raw).map_err(|error| AnalysisError::NotJson(error.to_string()))?;
     let object = value
@@ -302,6 +310,18 @@ fn normalize_title(value: &str) -> String {
     collapse_whitespace_ascii_lowercase(value)
 }
 
+/// Validate service-authored identity text before it becomes persisted provenance.
+fn admit_metadata(value: &str, field: &'static str, max: usize) -> Result<(), AnalysisError> {
+    if value.trim().is_empty() {
+        return Err(AnalysisError::Blank { field });
+    }
+    let actual = value.chars().count();
+    if actual > max {
+        return Err(AnalysisError::TooLong { field, max, actual });
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -399,6 +419,58 @@ mod tests {
         assert_eq!(analysis.ranked.len(), 1);
         assert_eq!(analysis.ranked[0].score, 95);
         assert_eq!(analysis.schema_version, ANALYSIS_SCHEMA_VERSION);
+        assert_eq!(analysis.model, "llama3.3:latest");
+    }
+
+    #[test]
+    fn model_provenance_is_bounded_before_persistence() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+
+        assert_eq!(
+            parse_analysis(&raw, &request(), "  ", None, at()).unwrap_err(),
+            AnalysisError::Blank { field: "model" }
+        );
+        assert_eq!(
+            parse_analysis(&raw, &request(), "m", Some("\t".to_owned()), at()).unwrap_err(),
+            AnalysisError::Blank {
+                field: "model_revision"
+            }
+        );
+        assert_eq!(
+            parse_analysis(
+                &raw,
+                &request(),
+                &"m".repeat(MAX_MODEL_ID_CHARS + 1),
+                None,
+                at()
+            )
+            .unwrap_err(),
+            AnalysisError::TooLong {
+                field: "model",
+                max: MAX_MODEL_ID_CHARS,
+                actual: MAX_MODEL_ID_CHARS + 1,
+            }
+        );
+        assert_eq!(
+            parse_analysis(
+                &raw,
+                &request(),
+                "m",
+                Some("r".repeat(MAX_MODEL_REVISION_CHARS + 1)),
+                at()
+            )
+            .unwrap_err(),
+            AnalysisError::TooLong {
+                field: "model_revision",
+                max: MAX_MODEL_REVISION_CHARS,
+                actual: MAX_MODEL_REVISION_CHARS + 1,
+            }
+        );
     }
 
     #[test]

@@ -22,6 +22,7 @@ not claim distributed production throughput.
 | Automatic repair rounds | 1 by default | `run::DEFAULT_MAX_HEAL_ROUNDS` | Stop instead of looping or spending more credits |
 | Bright Data operation time | 60 s / 15 min / 30 min | `brightdata::TimeoutClass` | Terminate the process tree |
 | Model response | 2 MiB | CLI read boundary and `parse_analysis` | Refuse before JSON parsing |
+| Model identity / immutable revision | 256 / 128 characters | `analysis::parse_analysis` | Refuse before persistence |
 
 Strings, URLs, prompts, team sizes, prize values, discovery results, ranking
 entries and titles, report cells, and evidence excerpts have separate
