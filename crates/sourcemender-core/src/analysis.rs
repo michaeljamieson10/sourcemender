@@ -14,7 +14,7 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::text::collapse_whitespace;
+use crate::text::{collapse_whitespace, collapse_whitespace_ascii_lowercase};
 
 #[cfg(test)]
 use crate::opportunity::ResearchDocument;
@@ -256,7 +256,7 @@ fn bounded_prose(
 }
 
 fn normalize_title(value: &str) -> String {
-    collapse_whitespace(value).to_ascii_lowercase()
+    collapse_whitespace_ascii_lowercase(value)
 }
 
 #[cfg(test)]

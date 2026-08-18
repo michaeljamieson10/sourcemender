@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
-use crate::text::{collapse_whitespace, equals_any_ascii_case};
+use crate::text::{collapse_whitespace_ascii_lowercase, equals_any_ascii_case};
 
 mod date;
 mod url;
@@ -206,7 +206,7 @@ impl ResearchOpportunity {
     /// revisions, so they are deliberately excluded from identity.
     #[must_use]
     pub fn identity(&self) -> Fingerprint {
-        let normalized_title = collapse_whitespace(&self.title).to_ascii_lowercase();
+        let normalized_title = collapse_whitespace_ascii_lowercase(&self.title);
         let url = self
             .event_url
             .as_str()
@@ -526,7 +526,7 @@ mod tests {
     #[test]
     fn identity_retains_the_established_fingerprint_protocol() {
         let opportunity = sample();
-        let normalized_title = collapse_whitespace(&opportunity.title).to_ascii_lowercase();
+        let normalized_title = collapse_whitespace_ascii_lowercase(&opportunity.title);
         let url = opportunity
             .event_url
             .as_str()

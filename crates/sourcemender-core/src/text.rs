@@ -19,6 +19,26 @@ pub(crate) fn collapse_whitespace(value: &str) -> String {
     collapsed
 }
 
+/// Collapse whitespace and lowercase ASCII characters in one allocation.
+pub(crate) fn collapse_whitespace_ascii_lowercase(value: &str) -> String {
+    let mut words = value.split_whitespace();
+    let Some(first) = words.next() else {
+        return String::new();
+    };
+
+    let mut collapsed = String::with_capacity(value.len());
+    collapsed.extend(
+        first
+            .chars()
+            .map(|character| character.to_ascii_lowercase()),
+    );
+    for word in words {
+        collapsed.push(' ');
+        collapsed.extend(word.chars().map(|character| character.to_ascii_lowercase()));
+    }
+    collapsed
+}
+
 /// Whether `value` equals one member of a closed ASCII alias list.
 pub(crate) fn equals_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
     aliases
@@ -86,6 +106,21 @@ mod tests {
             ("alpha\u{2003}beta\u{00a0}gamma", "alpha beta gamma"),
         ] {
             assert_eq!(collapse_whitespace(input), expected);
+        }
+    }
+
+    #[test]
+    fn lowercase_collapse_matches_the_composed_legacy_operations() {
+        for value in [
+            "",
+            "Already Normalized",
+            "  Several\tWORDS\nAcross Lines  ",
+            "ÉCLAIR\u{2003}GPU",
+        ] {
+            assert_eq!(
+                collapse_whitespace_ascii_lowercase(value),
+                collapse_whitespace(value).to_ascii_lowercase()
+            );
         }
     }
 
