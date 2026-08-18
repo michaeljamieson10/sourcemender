@@ -324,11 +324,7 @@ fn check_timeline(
                 IssueCode::ResearchDateOrderImpossible,
                 index,
                 FieldName::AnnouncementDate.as_str(),
-                format!(
-                    "announced {} but the deadline is {}",
-                    announced.to_iso(),
-                    deadline.to_rfc3339()
-                ),
+                format!("announced {announced} but the deadline is {deadline}"),
             ));
         }
     }
