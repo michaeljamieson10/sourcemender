@@ -231,4 +231,28 @@ mod tests {
         assert_eq!(redactor.secrets, ["abcdefgh"]);
         assert_eq!(redactor.redact("value=abcdefgh"), "value=[redacted]");
     }
+
+    #[test]
+    fn credential_thresholds_keep_short_prose_and_mask_the_first_secret_length() {
+        let mut exact = Redactor::default();
+        exact.add_secret("a".repeat(MIN_EXACT_SECRET_CHARS - 1).as_str());
+        exact.add_secret("b".repeat(MIN_EXACT_SECRET_CHARS).as_str());
+        assert_eq!(exact.redact("aaaaaaa bbbbbbbb"), "aaaaaaa [redacted]");
+
+        let short_prefixed = format!("sk-{}", "a".repeat(MIN_PREFIXED_SECRET_CHARS - 1));
+        let secret_prefixed = format!("sk-{}", "b".repeat(MIN_PREFIXED_SECRET_CHARS));
+        assert_eq!(
+            Redactor::default().redact(&format!("{short_prefixed} {secret_prefixed}")),
+            format!("{short_prefixed} {REDACTION_PLACEHOLDER}")
+        );
+
+        let short_bearer = "a".repeat(MIN_BEARER_SECRET_CHARS - 1);
+        let secret_bearer = "b".repeat(MIN_BEARER_SECRET_CHARS);
+        assert_eq!(
+            Redactor::default().redact(&format!(
+                "Bearer {short_bearer} then Bearer {secret_bearer}"
+            )),
+            format!("Bearer {short_bearer} then Bearer {REDACTION_PLACEHOLDER}")
+        );
+    }
 }
