@@ -4,6 +4,8 @@
 //! the demo progress view. They are part of the public contract: renaming one
 //! invalidates existing receipts, so treat them as append-only.
 
+#![deny(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 
 /// A deterministic reason an extraction result was rejected.
@@ -249,6 +251,7 @@ impl std::fmt::Display for IssueCode {
 /// One deterministic reason a payload failed, with enough context to act on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ValidationIssue {
+    /// Stable machine-readable reason for the rejection.
     pub code: IssueCode,
     /// Index of the offending record, when the issue is record-scoped.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -261,6 +264,7 @@ pub struct ValidationIssue {
 }
 
 impl ValidationIssue {
+    /// Create a payload-level issue with bounded operator detail.
     #[must_use]
     pub fn new(code: IssueCode, detail: impl Into<String>) -> Self {
         Self {
@@ -271,6 +275,7 @@ impl ValidationIssue {
         }
     }
 
+    /// Create an issue scoped to one field of one record.
     #[must_use]
     pub fn field(
         code: IssueCode,
@@ -286,6 +291,7 @@ impl ValidationIssue {
         }
     }
 
+    /// Create an issue scoped to one record but no particular field.
     #[must_use]
     pub fn record(code: IssueCode, record_index: usize, detail: impl Into<String>) -> Self {
         Self {
