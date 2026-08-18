@@ -5,6 +5,19 @@ Bright Data boundary and making every acceptance decision local, bounded, and
 replayable. The current repository proves a single-controller workflow; it does
 not claim distributed production throughput.
 
+## The 30-second scaling answer
+
+| Question | Answer |
+| --- | --- |
+| What is the unit of work? | One isolated run directory with one writer, its own journal, artifacts, receipt, and verification report. |
+| What grows with input? | Deterministic validation is approximately `O(records × known fields)`; both dimensions and every retained artifact are bounded. |
+| Where does concurrency enter? | Queue run ids and assign different run directories to different workers, subject to Bright Data account and collector limits. |
+| What never moves? | Bright Data may collect or propose a repair, but the same local contract and verifier remain the authority for acceptance. |
+
+The current CLI deliberately supervises one remote worker at a time. Horizontal
+orchestration is an extension of the isolated-run seam, not a reason to put
+network, queue, or model decisions inside the deterministic core.
+
 ## What is bounded today
 
 | Resource | Bound | Enforced in | Failure behavior |
