@@ -888,6 +888,24 @@ fn every_state_has_stable_wire_text_and_human_text() {
 }
 
 #[test]
+fn state_rows_own_human_pause_and_content_identity_policy() {
+    for state in RunState::all() {
+        assert_eq!(state.is_paused(), *state == RunState::AwaitingApproval);
+        assert_eq!(
+            state.requires_content_identity(),
+            matches!(
+                state,
+                RunState::HealRequested
+                    | RunState::HealProposed
+                    | RunState::AwaitingApproval
+                    | RunState::HealApproved
+                    | RunState::HealRejected
+            )
+        );
+    }
+}
+
+#[test]
 fn run_ids_reject_path_shaped_text() {
     for value in [
         "run-20260817-0001",

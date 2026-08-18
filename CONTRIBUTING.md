@@ -14,7 +14,10 @@ Rust dependencies, the gate makes no project-service or model calls.
    and network effects in `sourcemender-cli`.
 2. Extend a typed registry or state machine instead of adding a parallel string
    convention. The primary registries are `FieldName`, `IssueCode`,
-   `ScraperOperation`, `RunState`, and `CheckId`.
+   `ScraperOperation`, `RunState`, and `CheckId`. Their compile-time checks make
+   row order, stable-identity uniqueness, and nonempty reviewer text part of
+   the build; contract profiles also prove their basic bounds and field
+   uniqueness there.
 3. Add a regression test at the boundary the change affects. Failure tests
    should assert the stable issue or verification code, not incidental prose.
    Keep substantial unit suites in the feature's adjacent `tests.rs` so the

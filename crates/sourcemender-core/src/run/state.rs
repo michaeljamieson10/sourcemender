@@ -50,6 +50,8 @@ struct RunStateSpec {
     wire_name: &'static str,
     summary: &'static str,
     allowed_next: &'static [RunState],
+    requires_content_identity: bool,
+    paused_for_decision: bool,
     permitted_products: ProductStage,
     required_products: ProductStage,
 }
@@ -77,14 +79,31 @@ impl ProductStage {
 
 macro_rules! state_spec {
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]) => {
-        state_spec!($state, $wire, $summary => [$($next),*]; products None / None)
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            content_identity false, paused false, products None / None)
+    };
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity) => {
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            content_identity true, paused false, products None / None)
+    };
+    ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; content_identity, paused) => {
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            content_identity true, paused true, products None / None)
     };
     ($state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?]; products $permitted:ident / $required:ident) => {
+        state_spec!(@full $state, $wire, $summary => [$($next),*];
+            content_identity false, paused false, products $permitted / $required)
+    };
+    (@full $state:ident, $wire:literal, $summary:literal => [$($next:ident),* $(,)?];
+        content_identity $content_identity:literal, paused $paused:literal,
+        products $permitted:ident / $required:ident) => {
         RunStateSpec {
             state: RunState::$state,
             wire_name: $wire,
             summary: $summary,
             allowed_next: &[$(RunState::$next),*],
+            requires_content_identity: $content_identity,
+            paused_for_decision: $paused,
             permitted_products: ProductStage::$permitted,
             required_products: ProductStage::$required,
         }
@@ -105,17 +124,18 @@ const RUN_STATE_SPECS: [RunStateSpec; RUN_STATE_COUNT] = [
     ]),
     state_spec!(HealRequested, "heal_requested", "a repair was requested" => [
         HealProposed, Exhausted,
-    ]),
+    ]; content_identity),
     state_spec!(HealProposed, "heal_proposed", "Bright Data proposed a repair" => [
         AwaitingApproval, Exhausted,
-    ]),
+    ]; content_identity),
     state_spec!(AwaitingApproval, "awaiting_approval", "waiting for your approval" => [
         HealApproved, HealRejected,
-    ]),
+    ]; content_identity, paused),
     state_spec!(HealApproved, "heal_approved", "the repair was approved" => [
         Recollected, Exhausted,
-    ]),
-    state_spec!(HealRejected, "heal_rejected", "the repair was rejected" => []),
+    ]; content_identity),
+    state_spec!(HealRejected, "heal_rejected", "the repair was rejected" => [];
+        content_identity),
     state_spec!(Recollected, "recollected", "the repaired scraper ran again" => [
         Validated, ValidationFailed, Exhausted,
     ]),
@@ -144,6 +164,14 @@ const _: () = {
         assert!(RUN_STATE_SPECS[index].state as usize == index);
         assert!(!RUN_STATE_SPECS[index].wire_name.is_empty());
         assert!(!RUN_STATE_SPECS[index].summary.is_empty());
+        assert!(
+            !RUN_STATE_SPECS[index].paused_for_decision
+                || RUN_STATE_SPECS[index].requires_content_identity
+        );
+        assert!(
+            !RUN_STATE_SPECS[index].paused_for_decision
+                || !RUN_STATE_SPECS[index].allowed_next.is_empty()
+        );
         assert!(
             RUN_STATE_SPECS[index].required_products as usize
                 <= RUN_STATE_SPECS[index].permitted_products as usize
@@ -208,20 +236,13 @@ impl RunState {
     /// Whether the run is paused for a human decision.
     #[must_use]
     pub const fn is_paused(self) -> bool {
-        matches!(self, Self::AwaitingApproval)
+        self.spec().paused_for_decision
     }
 
     /// Whether a durable event in this state must carry the identity of the
     /// request or proposal it records.
     pub(crate) const fn requires_content_identity(self) -> bool {
-        matches!(
-            self,
-            Self::HealRequested
-                | Self::HealProposed
-                | Self::AwaitingApproval
-                | Self::HealApproved
-                | Self::HealRejected
-        )
+        self.spec().requires_content_identity
     }
 
     /// Whether a receipt in this state may retain an accepted document.

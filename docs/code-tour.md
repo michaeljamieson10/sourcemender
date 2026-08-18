@@ -130,8 +130,9 @@ owns resume admission, and [`run.rs`](../crates/sourcemender-core/src/run.rs)
 owns generic journal transitions. [`repair.rs`](../crates/sourcemender-core/src/run/repair.rs)
 owns the content-bound request, proposal, and decision transitions. The
 `RUN_STATE_SPECS` registry keeps each state's wire name, plain-language
-explanation, `allowed_next` transition row, and document/analysis identity
-obligations together. The repair path is:
+explanation, `allowed_next` transition row, human-decision pause, repair-content
+identity requirement, and document/analysis identity obligations together. The
+repair path is:
 
 ```text
 validation_failed
