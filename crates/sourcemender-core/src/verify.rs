@@ -11,7 +11,7 @@
 //! and the verdict must come out byte-identical to the one recorded at the
 //! time. That is what makes "the gate is deterministic" a demonstrable
 //! property rather than a sentence in a README — anyone can run it, and
-//! editing any evidence file makes a named check fail.
+//! editing any artifact the receipt claims makes a named check fail.
 
 use sourcemender_foundation::{Fingerprint, FingerprintWriter, UtcTimestamp};
 
