@@ -1,17 +1,18 @@
 CARGO ?= cargo
 MSRV ?= 1.88.0
 
-.PHONY: help check submission-check format lint test release-test msrv-test docs supply-chain
+.PHONY: help check submission-check format lint test doctest release-test msrv-test docs supply-chain
 
 help:
 	@printf '%s\n' \
 	  'make check         Run the complete offline review gate' \
 	  'make submission-check  Run every local submission gate' \
+	  'make doctest       Execute Rust documentation examples' \
 	  'make release-test  Run every test with release optimizations' \
 	  'make msrv-test     Run every test on the declared minimum Rust version' \
 	  'make supply-chain  Check dependency policy and current advisories'
 
-check: format lint test docs
+check: format lint test doctest docs
 
 submission-check: check release-test msrv-test supply-chain
 
@@ -23,6 +24,9 @@ lint:
 
 test:
 	$(CARGO) test --locked --workspace --all-targets
+
+doctest:
+	$(CARGO) test --locked --workspace --doc
 
 release-test:
 	$(CARGO) test --locked --workspace --all-targets --release
