@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use sourcemender_core::{CheckId, FieldName, IssueCode};
+
 fn manifest(relative: &str) -> String {
     let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     fs::read_to_string(core_dir.join(relative)).expect("workspace manifest must be readable")
@@ -117,4 +119,33 @@ fn reviewer_documentation_links_resolve_inside_the_checkout() {
     ] {
         assert_local_links_exist(&workspace, document);
     }
+}
+
+#[test]
+fn reviewer_claim_counts_track_the_typed_registries() {
+    let core_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let docs = core_dir.join("../../docs");
+    let architecture =
+        fs::read_to_string(docs.join("architecture.md")).expect("architecture must be readable");
+    let judge_guide =
+        fs::read_to_string(docs.join("judge-guide.md")).expect("judge guide must be readable");
+    let scalability =
+        fs::read_to_string(docs.join("scalability.md")).expect("scalability must be readable");
+
+    let issue_count = IssueCode::all().len();
+    assert!(
+        architecture.contains(&format!("owns {issue_count} stable failure codes")),
+        "architecture issue-code count drifted from IssueCode::all()"
+    );
+    assert!(
+        judge_guide.contains(&format!("replays {} registered", CheckId::all().len())),
+        "judge-guide replay count drifted from CheckId::all()"
+    );
+    assert!(
+        scalability.contains(&format!(
+            "schema currently defines {} fields",
+            FieldName::all().len()
+        )),
+        "scalability field count drifted from FieldName::all()"
+    );
 }
