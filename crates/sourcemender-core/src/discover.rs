@@ -11,6 +11,8 @@
 //! structured. Discovery informs a human choice; it never silently
 //! reconfigures a collector.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
@@ -22,6 +24,12 @@ pub const DISCOVERY_SCHEMA_VERSION: &str = "sourcemender.research-discovery.v1";
 /// More candidates than this is noise for a human to choose from.
 pub const MAX_DISCOVERED_SOURCES: usize = 25;
 pub const MAX_SNIPPET_CHARS: usize = 400;
+
+/// Bright Data CLI spellings observed across supported response envelopes.
+const URL_ALIASES: [&str; 4] = ["url", "link", "page_url", "pageUrl"];
+const TITLE_ALIASES: [&str; 3] = ["title", "name", "headline"];
+const SNIPPET_ALIASES: [&str; 4] = ["snippet", "description", "summary", "content"];
+const RELEVANCE_ALIASES: [&str; 3] = ["relevance", "score", "rank_score"];
 
 /// One candidate page worth pointing a collector at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +90,7 @@ pub fn parse_discovery(
     let rows = extract_rows(&value).ok_or(DiscoveryError::UnexpectedShape)?;
 
     let mut sources: Vec<DiscoveredSource> = Vec::new();
+    let mut seen_origins = BTreeSet::new();
     let mut rejected = 0_usize;
     for row in rows {
         let Some(object) = row.as_object() else {
@@ -90,37 +99,24 @@ pub fn parse_discovery(
         };
         // The CLI has used more than one spelling across versions; accept the
         // documented aliases rather than guessing a single one.
-        let raw_url = ["url", "link", "page_url", "pageUrl"]
-            .iter()
-            .find_map(|key| object.get(*key).and_then(Value::as_str))
-            .unwrap_or_default();
+        let raw_url = aliased_str(object, &URL_ALIASES).unwrap_or_default();
         let Ok(url) = SourceUrl::parse(raw_url) else {
             rejected += 1;
             continue;
         };
         // One entry per origin: ten pages of the same site is one source.
-        if sources
-            .iter()
-            .any(|existing| existing.origin() == url.display_origin())
-        {
+        if !seen_origins.insert(url.display_origin()) {
             rejected += 1;
             continue;
         }
         let title = bounded_text(
-            ["title", "name", "headline"]
-                .iter()
-                .find_map(|key| object.get(*key).and_then(Value::as_str))
-                .unwrap_or_default(),
+            aliased_str(object, &TITLE_ALIASES).unwrap_or_default(),
             MAX_TITLE_CHARS,
         );
-        let snippet = ["snippet", "description", "summary", "content"]
-            .iter()
-            .find_map(|key| object.get(*key).and_then(Value::as_str))
+        let snippet = aliased_str(object, &SNIPPET_ALIASES)
             .map(|text| bounded_text(text, MAX_SNIPPET_CHARS))
             .filter(|text| !text.is_empty());
-        let relevance = ["relevance", "score", "rank_score"]
-            .iter()
-            .find_map(|key| object.get(*key).and_then(Value::as_u64))
+        let relevance = aliased_u64(object, &RELEVANCE_ALIASES)
             .and_then(|value| u32::try_from(value.min(100)).ok());
 
         sources.push(DiscoveredSource {
@@ -158,6 +154,21 @@ pub fn parse_discovery(
         response_fingerprint: Fingerprint::sha256(raw),
         discovered_at,
     })
+}
+
+fn aliased_str<'a>(
+    object: &'a serde_json::Map<String, Value>,
+    aliases: &[&str],
+) -> Option<&'a str> {
+    aliases
+        .iter()
+        .find_map(|key| object.get(*key).and_then(Value::as_str))
+}
+
+fn aliased_u64(object: &serde_json::Map<String, Value>, aliases: &[&str]) -> Option<u64> {
+    aliases
+        .iter()
+        .find_map(|key| object.get(*key).and_then(Value::as_u64))
 }
 
 /// Normalize, strip, and bound one piece of text from a remote worker.
