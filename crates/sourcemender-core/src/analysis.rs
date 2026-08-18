@@ -507,6 +507,78 @@ mod tests {
     }
 
     #[test]
+    fn persisted_analysis_rejects_noncanonical_authored_text() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+        let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
+        let baseline = serde_json::to_value(&analysis).unwrap();
+        let assert_rejected = |candidate, expected: &str| {
+            let error = serde_json::from_value::<ResearchAnalysis>(candidate).unwrap_err();
+            assert!(
+                error.to_string().contains(expected),
+                "expected {expected:?}, got {error}"
+            );
+        };
+
+        let mut padded_title = baseline.clone();
+        padded_title["ranked"][0]["title"] = json!(" Into the Scrape-Verse");
+        assert_rejected(padded_title, "ranked title is not canonical");
+
+        let mut blank_rationale = baseline.clone();
+        blank_rationale["ranked"][0]["why"] = json!("  ");
+        assert_rejected(blank_rationale, "why must not be blank");
+
+        let mut multiline_rationale = baseline.clone();
+        multiline_rationale["ranked"][0]["why"] = json!("first\nsecond");
+        assert_rejected(multiline_rationale, "persisted why is not canonical");
+
+        let mut blank_briefing = baseline.clone();
+        blank_briefing["briefing"] = json!("");
+        assert_rejected(blank_briefing, "briefing must not be blank");
+
+        let mut oversized_narration = baseline.clone();
+        oversized_narration["narration"] = json!("n".repeat(MAX_NARRATION_CHARS + 1));
+        assert_rejected(oversized_narration, "narration is 2501 characters");
+
+        let mut multiline_revision = baseline;
+        multiline_revision["model_revision"] = json!("revision\nforged");
+        assert_rejected(
+            multiline_revision,
+            "model_revision must be one canonical printable line",
+        );
+    }
+
+    #[test]
+    fn persisted_analysis_rejects_empty_and_misordered_rankings() {
+        let raw = serde_json::to_vec(&json!({
+            "ranked": [{"title": "Into the Scrape-Verse", "score": 95, "why": "real"}],
+            "briefing": "b",
+            "narration": "n"
+        }))
+        .unwrap();
+        let analysis = parse_analysis(&raw, &request(), "m", None, at()).unwrap();
+        let baseline = serde_json::to_value(&analysis).unwrap();
+
+        let mut empty = baseline.clone();
+        empty["ranked"] = json!([]);
+        assert!(serde_json::from_value::<ResearchAnalysis>(empty).is_err());
+
+        let mut wrong_title_order = baseline;
+        wrong_title_order["ranked"] = json!([
+            {"title": "Zulu", "score": 50, "why": "later"},
+            {"title": "Alpha", "score": 50, "why": "earlier"}
+        ]);
+        let error = serde_json::from_value::<ResearchAnalysis>(wrong_title_order).unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("analysis ranking is not in canonical score/title order"));
+    }
+
+    #[test]
     fn a_hallucinated_opportunity_is_refused() {
         // The whole point of the last gate: a model may rank, it may not invent.
         let raw = serde_json::to_vec(&json!({
