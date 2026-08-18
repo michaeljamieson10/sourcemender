@@ -13,6 +13,7 @@ pub struct RunId(String);
 
 impl RunId {
     /// Admit a lowercase, path-safe run identifier.
+    /// Surrounding whitespace is ignored.
     ///
     /// # Errors
     ///

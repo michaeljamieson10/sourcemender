@@ -41,7 +41,8 @@ impl SourceUrl {
     /// Deliberately hand-rolled and strict rather than permissive: this runs on
     /// data from a remote worker, and the checks it makes (scheme allowlist,
     /// no userinfo, host must look like a host) are exactly the ones a
-    /// general-purpose parser would happily accept.
+    /// general-purpose parser would happily accept. Surrounding whitespace is
+    /// ignored; whitespace inside the URL is refused.
     ///
     /// # Errors
     ///
@@ -102,7 +103,7 @@ impl SourceUrl {
         }
     }
 
-    /// Borrow the validated URL spelling exactly as supplied.
+    /// Borrow the validated URL spelling, after outer whitespace is removed.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0

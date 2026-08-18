@@ -63,6 +63,7 @@ pub struct CollectorId(String);
 
 impl CollectorId {
     /// Admit a `c_`-prefixed, alphanumeric Bright Data collector identifier.
+    /// Surrounding whitespace is ignored.
     ///
     /// # Errors
     ///
@@ -245,6 +246,7 @@ pub struct ScraperName(String);
 
 impl ScraperName {
     /// Admit an argv-safe scraper name of at most 64 characters.
+    /// Surrounding whitespace is ignored.
     ///
     /// # Errors
     ///

@@ -23,7 +23,7 @@ impl std::error::Error for DateParseError {}
 pub struct CalendarDate(Date);
 
 impl CalendarDate {
-    /// Parse a strict `YYYY-MM-DD` date.
+    /// Parse a strict `YYYY-MM-DD` date after trimming surrounding whitespace.
     ///
     /// Hand-rolled rather than using a format description so the crate does not
     /// need the `time` crate's `macros` feature, which the workspace does not
