@@ -10,9 +10,9 @@ use super::{json_kind, CLOCK_SKEW_TOLERANCE_SECONDS};
 use crate::contract::{ExtractionContract, FieldName};
 use crate::issue::{IssueCode, ValidationIssue};
 use crate::opportunity::{
-    CalendarDate, LocationType, PrizeType, ResearchOpportunity, MAX_HARDWARE_PRIZE_CHARS,
-    MAX_LOCATION_CHARS, MAX_ORGANIZER_CHARS, MAX_PRIZE_VALUE_USD, MAX_SUMMARY_CHARS, MAX_TEAM_SIZE,
-    MAX_TITLE_CHARS,
+    CalendarDate, LocationType, PrizeType, ResearchOpportunity, SourceEvidence, SourceUrl,
+    MAX_HARDWARE_PRIZE_CHARS, MAX_LOCATION_CHARS, MAX_ORGANIZER_CHARS, MAX_PRIZE_VALUE_USD,
+    MAX_SUMMARY_CHARS, MAX_TEAM_SIZE, MAX_TITLE_CHARS,
 };
 
 mod field;
@@ -33,6 +33,67 @@ pub(super) fn validate_record(
     let before = issues.len();
     check_unknown_fields(record, index, contract, issues);
 
+    let identity = read_identity(record, index, contract, issues);
+    let timeline = read_timeline(record, index, contract, issues);
+    check_timeline(timeline, index, contract, now, issues);
+    let location = read_location(record, index, contract, issues);
+    let prize = read_prize(record, index, contract, issues);
+    let team = read_team(record, index, contract, issues);
+    let solo_allowed = solo_allowed_field(record, index, contract, issues);
+    let narrative = read_narrative(record, index, contract, issues);
+
+    ensure_structural_fields(
+        [
+            (identity.title.is_some(), FieldName::Title),
+            (identity.organizer.is_some(), FieldName::Organizer),
+            (identity.event_url.is_some(), FieldName::EventUrl),
+            (identity.source_url.is_some(), FieldName::SourceUrl),
+            (timeline.extracted_at.is_some(), FieldName::ExtractedAt),
+        ],
+        index,
+        contract,
+        issues,
+    );
+
+    if issues.len() != before {
+        return None;
+    }
+    Some(ResearchOpportunity {
+        title: identity.title?,
+        organizer: identity.organizer?,
+        event_url: identity.event_url?,
+        source_url: identity.source_url?,
+        announcement_date: timeline.announcement_date,
+        submission_deadline: timeline.submission_deadline,
+        location_type: location.location_type,
+        location_name: location.location_name,
+        solo_allowed,
+        team_minimum: team.minimum,
+        team_maximum: team.maximum,
+        prize_type: prize.prize_type,
+        hardware_prize: prize.hardware_prize,
+        estimated_prize_value_usd: prize.estimated_value_usd,
+        requirements_summary: narrative.requirements,
+        eligibility_summary: narrative.eligibility,
+        source_evidence: narrative.evidence,
+        extracted_at: timeline.extracted_at?,
+    })
+}
+
+/// Fields that establish a record's human and public identity.
+struct IdentityFields {
+    title: Option<String>,
+    organizer: Option<String>,
+    event_url: Option<SourceUrl>,
+    source_url: Option<SourceUrl>,
+}
+
+fn read_identity(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> IdentityFields {
     let title = text_field(
         record,
         FieldName::Title,
@@ -51,7 +112,28 @@ pub(super) fn validate_record(
     );
     let event_url = url_field(record, FieldName::EventUrl, index, contract, issues);
     let source_url = url_field(record, FieldName::SourceUrl, index, contract, issues);
+    IdentityFields {
+        title,
+        organizer,
+        event_url,
+        source_url,
+    }
+}
 
+/// Check relationships between individually valid dates and timestamps.
+#[derive(Clone, Copy)]
+struct Timeline {
+    announcement_date: Option<CalendarDate>,
+    submission_deadline: Option<UtcTimestamp>,
+    extracted_at: Option<UtcTimestamp>,
+}
+
+fn read_timeline(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> Timeline {
     let announcement_date =
         date_field(record, FieldName::AnnouncementDate, index, contract, issues);
     let submission_deadline = timestamp_field(
@@ -62,19 +144,24 @@ pub(super) fn validate_record(
         issues,
     );
     let extracted_at = timestamp_field(record, FieldName::ExtractedAt, index, contract, issues);
+    Timeline {
+        announcement_date,
+        submission_deadline,
+        extracted_at,
+    }
+}
 
-    check_timeline(
-        Timeline {
-            announcement_date,
-            submission_deadline,
-            extracted_at,
-        },
-        index,
-        contract,
-        now,
-        issues,
-    );
+struct LocationFields {
+    location_type: LocationType,
+    location_name: String,
+}
 
+fn read_location(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> LocationFields {
     let location_type = location_type_field(record, index, contract, issues);
     let location_name = optional_text(
         record,
@@ -85,9 +172,25 @@ pub(super) fn validate_record(
         issues,
     )
     .unwrap_or_default();
+    LocationFields {
+        location_type,
+        location_name,
+    }
+}
 
+struct PrizeFields {
+    prize_type: PrizeType,
+    hardware_prize: String,
+    estimated_value_usd: Option<u64>,
+}
+
+fn read_prize(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> PrizeFields {
     let prize_type = prize_type_field(record, index, contract, issues);
-
     let hardware_prize = text_field(
         record,
         FieldName::HardwarePrize,
@@ -97,6 +200,7 @@ pub(super) fn validate_record(
         issues,
     )
     .unwrap_or_default();
+
     // A hardware prize that names no hardware is the exact failure mode this
     // project exists to catch: structurally present, semantically empty.
     if prize_type.requires_hardware_description() && hardware_prize.trim().is_empty() {
@@ -108,17 +212,45 @@ pub(super) fn validate_record(
         ));
     }
 
-    let estimated_prize_value_usd = prize_value_field(record, index, contract, issues);
+    PrizeFields {
+        prize_type,
+        hardware_prize,
+        estimated_value_usd: prize_value_field(record, index, contract, issues),
+    }
+}
 
-    let team_minimum = number_field(record, FieldName::TeamMinimum, index, contract, issues)
+struct TeamFields {
+    minimum: Option<u32>,
+    maximum: Option<u32>,
+}
+
+fn read_team(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> TeamFields {
+    let minimum = number_field(record, FieldName::TeamMinimum, index, contract, issues)
         .map(|value| u32::try_from(value).unwrap_or(u32::MAX));
-    let team_maximum = number_field(record, FieldName::TeamMaximum, index, contract, issues)
+    let maximum = number_field(record, FieldName::TeamMaximum, index, contract, issues)
         .map(|value| u32::try_from(value).unwrap_or(u32::MAX));
-    check_team_bounds(team_minimum, team_maximum, index, issues);
+    check_team_bounds(minimum, maximum, index, issues);
+    TeamFields { minimum, maximum }
+}
 
-    let solo_allowed = solo_allowed_field(record, index, contract, issues);
+struct NarrativeFields {
+    requirements: String,
+    eligibility: String,
+    evidence: Vec<SourceEvidence>,
+}
 
-    let requirements_summary = optional_text(
+fn read_narrative(
+    record: &Map<String, Value>,
+    index: usize,
+    contract: &ExtractionContract,
+    issues: &mut Vec<ValidationIssue>,
+) -> NarrativeFields {
+    let requirements = optional_text(
         record,
         FieldName::RequirementsSummary,
         MAX_SUMMARY_CHARS,
@@ -127,7 +259,7 @@ pub(super) fn validate_record(
         issues,
     )
     .unwrap_or_default();
-    let eligibility_summary = optional_text(
+    let eligibility = optional_text(
         record,
         FieldName::EligibilitySummary,
         MAX_SUMMARY_CHARS,
@@ -136,45 +268,12 @@ pub(super) fn validate_record(
         issues,
     )
     .unwrap_or_default();
-
-    let source_evidence = evidence_field(record, index, contract, issues);
-
-    ensure_structural_fields(
-        [
-            (title.is_some(), FieldName::Title),
-            (organizer.is_some(), FieldName::Organizer),
-            (event_url.is_some(), FieldName::EventUrl),
-            (source_url.is_some(), FieldName::SourceUrl),
-            (extracted_at.is_some(), FieldName::ExtractedAt),
-        ],
-        index,
-        contract,
-        issues,
-    );
-
-    if issues.len() != before {
-        return None;
+    let evidence = evidence_field(record, index, contract, issues);
+    NarrativeFields {
+        requirements,
+        eligibility,
+        evidence,
     }
-    Some(ResearchOpportunity {
-        title: title?,
-        organizer: organizer?,
-        event_url: event_url?,
-        source_url: source_url?,
-        announcement_date,
-        submission_deadline,
-        location_type,
-        location_name,
-        solo_allowed,
-        team_minimum,
-        team_maximum,
-        prize_type,
-        hardware_prize,
-        estimated_prize_value_usd,
-        requirements_summary,
-        eligibility_summary,
-        source_evidence,
-        extracted_at: extracted_at?,
-    })
 }
 
 fn check_unknown_fields(
@@ -196,14 +295,6 @@ fn check_unknown_fields(
             ));
         }
     }
-}
-
-/// Check relationships between individually valid dates and timestamps.
-#[derive(Clone, Copy)]
-struct Timeline {
-    announcement_date: Option<CalendarDate>,
-    submission_deadline: Option<UtcTimestamp>,
-    extracted_at: Option<UtcTimestamp>,
 }
 
 fn check_timeline(

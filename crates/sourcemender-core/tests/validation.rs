@@ -283,6 +283,40 @@ fn a_blank_required_field_is_distinguished_from_a_missing_one() {
 }
 
 #[test]
+fn record_issue_order_follows_the_documented_validation_stages() {
+    let mut record = complete_record();
+    record["title"] = json!(42);
+    record["announcement_date"] = json!("not-a-date");
+    record["location_name"] = json!(false);
+    record["hardware_prize"] = json!("   ");
+    record["team_minimum"] = json!(0);
+    record["solo_allowed"] = json!("yes");
+    record["requirements_summary"] = json!(true);
+
+    let outcome = validate_payload(&payload(&[record]), &strict(), now());
+    let codes: Vec<IssueCode> = outcome
+        .report
+        .issues
+        .iter()
+        .map(|issue| issue.code)
+        .collect();
+
+    assert_eq!(
+        codes,
+        [
+            IssueCode::ResearchFieldType,
+            IssueCode::ResearchDateMalformed,
+            IssueCode::ResearchFieldType,
+            IssueCode::ResearchFieldEmpty,
+            IssueCode::ResearchHardwarePrizeUndescribed,
+            IssueCode::ResearchTeamSizeInvalid,
+            IssueCode::ResearchFieldType,
+            IssueCode::ResearchFieldType,
+        ]
+    );
+}
+
+#[test]
 fn a_required_field_of_the_wrong_type_is_rejected() {
     let mut record = complete_record();
     record["title"] = json!(12345);
