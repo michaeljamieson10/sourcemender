@@ -137,7 +137,7 @@ fn supervise_child(
             None if capture.exceeded_limit() => {
                 terminate_tree(child, TERMINATION_GRACE);
                 let _ = child.wait();
-                return Err(WorkerProcessError::OutputTooLarge(capture.output_limit));
+                return Err(WorkerProcessError::OutputTooLarge(capture.output_limit()));
             }
             None if started.elapsed() >= timeout => {
                 terminate_tree(child, TERMINATION_GRACE);
@@ -158,8 +158,7 @@ struct StreamCapture {
     stdout: Arc<Mutex<Vec<u8>>>,
     stderr: Arc<Mutex<Vec<u8>>>,
     capture_failed: Arc<AtomicBool>,
-    output_exceeded: Arc<AtomicBool>,
-    output_limit: usize,
+    budget: Arc<CaptureBudget>,
     readers: Vec<thread::JoinHandle<std::io::Result<()>>>,
 }
 
@@ -169,11 +168,41 @@ struct CapturedStreams {
     stderr: Vec<u8>,
 }
 
+/// One atomic byte allowance shared by the stdout and stderr readers.
+struct CaptureBudget {
+    bytes_seen: AtomicUsize,
+    exceeded: AtomicBool,
+    limit: usize,
+}
+
+impl CaptureBudget {
+    fn new(limit: usize) -> Self {
+        Self {
+            bytes_seen: AtomicUsize::new(0),
+            exceeded: AtomicBool::new(false),
+            limit,
+        }
+    }
+
+    /// Reserve one observed chunk; `false` means the shared ceiling was crossed.
+    fn admit(&self, bytes: usize) -> bool {
+        let previous = self.bytes_seen.fetch_add(bytes, Ordering::AcqRel);
+        if previous.saturating_add(bytes) <= self.limit {
+            return true;
+        }
+        self.exceeded.store(true, Ordering::Release);
+        false
+    }
+
+    fn was_exceeded(&self) -> bool {
+        self.exceeded.load(Ordering::Acquire)
+    }
+}
+
 impl StreamCapture {
     fn start(child: &mut std::process::Child, output_limit: usize) -> Self {
-        let output_bytes = Arc::new(AtomicUsize::new(0));
         let capture_failed = Arc::new(AtomicBool::new(false));
-        let output_exceeded = Arc::new(AtomicBool::new(false));
+        let budget = Arc::new(CaptureBudget::new(output_limit));
         let stdout = Arc::new(Mutex::new(Vec::new()));
         let stderr = Arc::new(Mutex::new(Vec::new()));
         let mut readers = Vec::with_capacity(2);
@@ -182,20 +211,16 @@ impl StreamCapture {
             readers.push(spawn_collector(
                 reader,
                 Arc::clone(&stdout),
-                Arc::clone(&output_bytes),
                 Arc::clone(&capture_failed),
-                Arc::clone(&output_exceeded),
-                output_limit,
+                Arc::clone(&budget),
             ));
         }
         if let Some(reader) = child.stderr.take() {
             readers.push(spawn_collector(
                 reader,
                 Arc::clone(&stderr),
-                output_bytes,
                 Arc::clone(&capture_failed),
-                Arc::clone(&output_exceeded),
-                output_limit,
+                Arc::clone(&budget),
             ));
         }
 
@@ -203,14 +228,17 @@ impl StreamCapture {
             stdout,
             stderr,
             capture_failed,
-            output_exceeded,
-            output_limit,
+            budget,
             readers,
         }
     }
 
     fn exceeded_limit(&self) -> bool {
-        self.output_exceeded.load(Ordering::Acquire)
+        self.budget.was_exceeded()
+    }
+
+    fn output_limit(&self) -> usize {
+        self.budget.limit
     }
 
     fn failed(&self) -> bool {
@@ -222,8 +250,7 @@ impl StreamCapture {
             stdout,
             stderr,
             capture_failed: _,
-            output_exceeded,
-            output_limit,
+            budget,
             readers,
         } = self;
 
@@ -239,8 +266,8 @@ impl StreamCapture {
         if let Some(error) = capture_error {
             return Err(WorkerProcessError::Capture(error));
         }
-        if output_exceeded.load(Ordering::Acquire) {
-            return Err(WorkerProcessError::OutputTooLarge(output_limit));
+        if budget.was_exceeded() {
+            return Err(WorkerProcessError::OutputTooLarge(budget.limit));
         }
 
         Ok(CapturedStreams {
@@ -309,10 +336,8 @@ impl Drop for ActiveProcessGroup {
 fn spawn_collector(
     mut reader: impl Read + Send + 'static,
     output: Arc<Mutex<Vec<u8>>>,
-    output_bytes: Arc<AtomicUsize>,
     capture_failed: Arc<AtomicBool>,
-    output_exceeded: Arc<AtomicBool>,
-    output_limit: usize,
+    budget: Arc<CaptureBudget>,
 ) -> thread::JoinHandle<std::io::Result<()>> {
     thread::spawn(move || {
         let mut buffer = [0_u8; 16 * 1024];
@@ -327,9 +352,7 @@ fn spawn_collector(
             if read == 0 {
                 return Ok(());
             }
-            let previous = output_bytes.fetch_add(read, Ordering::AcqRel);
-            if previous.saturating_add(read) > output_limit {
-                output_exceeded.store(true, Ordering::Release);
+            if !budget.admit(read) {
                 return Ok(());
             }
             let mut output = match output.lock() {
@@ -473,10 +496,8 @@ mod tests {
         let reader = spawn_collector(
             FailingReader,
             Arc::new(Mutex::new(Vec::new())),
-            Arc::new(AtomicUsize::new(0)),
             Arc::clone(&capture_failed),
-            Arc::new(AtomicBool::new(false)),
-            1_024,
+            Arc::new(CaptureBudget::new(1_024)),
         );
 
         let error = reader.join().unwrap().unwrap_err();
