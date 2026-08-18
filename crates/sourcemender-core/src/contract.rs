@@ -22,8 +22,10 @@ pub struct ExtractionContract {
     #[serde(deserialize_with = "persistence::deserialize_contract_id")]
     pub contract_id: String,
     /// Human label for the demo view.
+    #[serde(deserialize_with = "persistence::deserialize_contract_label")]
     pub label: String,
     /// Fields that must be present, non-null, and well formed.
+    #[serde(deserialize_with = "persistence::deserialize_required_fields")]
     pub required_fields: Vec<FieldName>,
     /// Reject a run that returns fewer records than this.
     pub min_records: usize,
@@ -170,6 +172,18 @@ mod tests {
         let mut oversized = baseline.clone();
         oversized["contract_id"] = serde_json::json!("x".repeat(129));
         assert!(serde_json::from_value::<ExtractionContract>(oversized).is_err());
+
+        let mut oversized_label = baseline.clone();
+        oversized_label["label"] = serde_json::json!("x".repeat(201));
+        assert!(serde_json::from_value::<ExtractionContract>(oversized_label).is_err());
+
+        let mut duplicate_field = baseline.clone();
+        let field = duplicate_field["required_fields"][0].clone();
+        duplicate_field["required_fields"]
+            .as_array_mut()
+            .unwrap()
+            .push(field);
+        assert!(serde_json::from_value::<ExtractionContract>(duplicate_field).is_err());
 
         let mut unknown_member = baseline;
         unknown_member["future_policy"] = serde_json::json!(true);
