@@ -8,6 +8,23 @@ use sourcemender_foundation::Fingerprint;
 use crate::opportunity::{ResearchDocument, ResearchOpportunity};
 use crate::text::push_collapsed_whitespace_bounded;
 
+/// Fixed role and authority boundary supplied to the local model.
+const ANALYST_SYSTEM_PROMPT: &str =
+    "You are a research analyst for a solo developer who builds AI video \
+             tooling on local hardware. Rank opportunities by how worth entering they are. \
+             Weigh prize value, whether a solo entrant can win, how close the deadline is, and \
+             how well the requirements match local-AI and web-data engineering. Answer with JSON \
+             only. Never invent an opportunity that is not in the list.";
+
+/// Closed response protocol appended after the admitted record transcript.
+const RESPONSE_INSTRUCTIONS: &str = "\nReturn JSON with exactly this shape:\n\
+             {\"ranked\": [{\"title\": \"<must match a title above exactly>\", \"score\": <0-100>, \
+             \"why\": \"<one or two sentences>\"}], \
+             \"briefing\": \"<a short sourced paragraph a busy developer can act on>\", \
+             \"narration\": \"<the same briefing written to be read aloud in about 45 seconds, \
+             in complete spoken sentences, with no bullet points, no markdown, and no URLs>\"}\n\
+             Rank every opportunity. Use the titles exactly as written above.";
+
 /// The instruction handed to the local model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AnalysisRequest {
@@ -47,25 +64,10 @@ impl AnalysisRequest {
             permitted_titles.push(record.title.clone());
             append_record_description(&mut user_prompt, index, record);
         }
-        user_prompt.push_str(
-            "\nReturn JSON with exactly this shape:\n\
-             {\"ranked\": [{\"title\": \"<must match a title above exactly>\", \"score\": <0-100>, \
-             \"why\": \"<one or two sentences>\"}], \
-             \"briefing\": \"<a short sourced paragraph a busy developer can act on>\", \
-             \"narration\": \"<the same briefing written to be read aloud in about 45 seconds, \
-             in complete spoken sentences, with no bullet points, no markdown, and no URLs>\"}\n\
-             Rank every opportunity. Use the titles exactly as written above.",
-        );
-
-        let system_prompt = "You are a research analyst for a solo developer who builds AI video \
-             tooling on local hardware. Rank opportunities by how worth entering they are. \
-             Weigh prize value, whether a solo entrant can win, how close the deadline is, and \
-             how well the requirements match local-AI and web-data engineering. Answer with JSON \
-             only. Never invent an opportunity that is not in the list."
-            .to_owned();
+        user_prompt.push_str(RESPONSE_INSTRUCTIONS);
 
         Ok(Self {
-            system_prompt,
+            system_prompt: ANALYST_SYSTEM_PROMPT.to_owned(),
             user_prompt,
             permitted_titles,
             document_fingerprint: document.fingerprint()?,
