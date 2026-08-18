@@ -345,22 +345,33 @@ impl RunReceipt {
         }
     }
 
-    /// Whether this run is evidence of a genuine Bright Data self-heal.
+    /// Whether this receipt carries an internally consistent live self-heal claim.
     ///
-    /// Requires all four: live mode, a real repair round, an approval, and a
-    /// final verdict that passed. Anything less is not the claim.
+    /// The claim requires live mode, a failed first verdict, a bounded repair,
+    /// the request/proposal identities, an approval bound to that exact
+    /// proposal, and a passing verdict against the unchanged contract. This is
+    /// deliberately stricter than merely seeing a successful final status.
+    /// Independent evidence still has to pass [`crate::verify_run`] before a
+    /// presentation can call the claim verified.
     #[must_use]
     pub fn proves_live_self_heal(&self) -> bool {
         matches!(self.mode, RunMode::Live)
             && self.heal_rounds > 0
+            && self.heal_rounds <= self.max_heal_rounds
             && self
-                .approval
+                .initial_validation
                 .as_ref()
-                .is_some_and(|approval| matches!(approval.decision, ApprovalDecision::Approve))
+                .is_some_and(|validation| !validation.status.passed())
+            && self.heal_request_fingerprint.is_some()
+            && self.approval.as_ref().is_some_and(|approval| {
+                matches!(approval.decision, ApprovalDecision::Approve)
+                    && self.heal_proposal_fingerprint == Some(approval.proposal_fingerprint)
+            })
             && self
                 .final_validation
                 .as_ref()
                 .is_some_and(|validation| validation.status.passed())
+            && self.schema_remained_stable()
     }
 
     /// Whether the repaired output kept the same contract as the failed one.
@@ -519,7 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn a_receipt_only_claims_a_live_heal_when_all_four_conditions_hold() {
+    fn a_receipt_only_claims_a_live_heal_for_a_complete_consistent_chain() {
         let receipt = healed_receipt();
         assert!(receipt.proves_live_self_heal());
 
@@ -542,6 +553,38 @@ mod tests {
         let mut still_broken = receipt.clone();
         still_broken.final_validation.as_mut().unwrap().status = ValidationStatus::Failed;
         assert!(!still_broken.proves_live_self_heal());
+
+        // There must be a failed state to repair in the first place.
+        let mut never_failed = receipt.clone();
+        never_failed.initial_validation.as_mut().unwrap().status = ValidationStatus::Passed;
+        assert!(!never_failed.proves_live_self_heal());
+
+        // A complete content-identity chain is required.
+        let mut missing_request = receipt.clone();
+        missing_request.heal_request_fingerprint = None;
+        assert!(!missing_request.proves_live_self_heal());
+
+        let mut stale_approval = receipt.clone();
+        stale_approval
+            .approval
+            .as_mut()
+            .unwrap()
+            .proposal_fingerprint = Fingerprint::sha256(b"a different proposal");
+        assert!(!stale_approval.proves_live_self_heal());
+
+        // A repair cannot earn the label by exceeding its declared budget.
+        let mut over_budget = receipt.clone();
+        over_budget.heal_rounds = over_budget.max_heal_rounds + 1;
+        assert!(!over_budget.proves_live_self_heal());
+
+        // Changing the acceptance contract is not repairing the collector.
+        let mut contract_drift = receipt;
+        contract_drift
+            .final_validation
+            .as_mut()
+            .unwrap()
+            .contract_id = "an-easier-contract".to_owned();
+        assert!(!contract_drift.proves_live_self_heal());
     }
 
     #[test]
