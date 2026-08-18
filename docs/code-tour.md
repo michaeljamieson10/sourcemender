@@ -113,7 +113,8 @@ The Bright Data boundary is intentionally readable as small, focused policies:
 field when refusing blank, oversized, control-bearing, or option-shaped input;
 `operation.rs` enumerates the only remote calls SourceMender may make,
 classifies each one with a named read-only or mutating policy,
-`binary.rs` resolves the worker and allowlists its environment, and `process.rs`
+`binary.rs` resolves the worker and exposes one compile-time duplicate-checked
+environment registry, and `process.rs`
 supervises that worker under finite time and output budgets. At the effect layer,
 `policy.rs` reads the
 operator's process-wide allow/deny setting at each live-effect boundary and
