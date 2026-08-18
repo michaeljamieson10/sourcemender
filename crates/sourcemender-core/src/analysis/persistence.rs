@@ -132,10 +132,10 @@ where
     use serde::de::Error as _;
 
     let prose = String::deserialize(deserializer)?;
-    if prose.split_whitespace().next().is_none() {
+    let actual = collapsed_char_count(&prose);
+    if actual == 0 {
         return Err(D::Error::custom(super::AnalysisError::Blank { field }));
     }
-    let actual = collapsed_char_count(&prose);
     if actual > max {
         return Err(D::Error::custom(super::AnalysisError::TooLong {
             field,
