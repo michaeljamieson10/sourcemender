@@ -13,7 +13,6 @@
 //! property rather than a sentence in a README — anyone can run it, and
 //! editing any evidence file makes a named check fail.
 
-use serde::{Deserialize, Serialize};
 use sourcemender_foundation::{Fingerprint, UtcTimestamp};
 
 use crate::contract::ExtractionContract;
@@ -23,13 +22,12 @@ use crate::validate::{validate_payload, ValidationReport, ValidationStatus, MAX_
 mod check;
 mod collection;
 mod repair;
+mod report;
 
 pub use check::{CheckId, CheckStatus, VerificationCheck};
 use collection::{verify_initial, verify_repaired};
 use repair::verify_repair_chain;
-
-/// Schema identifier written into each verification report.
-pub const VERIFICATION_SCHEMA_VERSION: &str = "sourcemender.research-verification.v1";
+pub use report::{VerificationReport, VERIFICATION_SCHEMA_VERSION};
 
 /// Largest structured proof artifact admitted to JSON parsing.
 ///
@@ -61,84 +59,6 @@ pub struct RunEvidence<'a> {
     pub validation_2: Option<&'a [u8]>,
     /// Accepted canonical document, when the run produced one.
     pub document: Option<&'a [u8]>,
-}
-
-/// Complete independent replay result for one persisted run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct VerificationReport {
-    /// Version of the persisted verification-report shape.
-    pub schema_version: String,
-    /// Run identity read from the receipt, empty only when unreadable.
-    pub run_id: String,
-    /// Whether the receipt claims live or fixture execution.
-    pub mode: RunMode,
-    /// Ordered proof results emitted from the stable check registry.
-    #[serde(deserialize_with = "check::deserialize_checks")]
-    pub checks: Vec<VerificationCheck>,
-    /// Injected UTC instant at which verification ran.
-    pub verified_at: UtcTimestamp,
-}
-
-impl VerificationReport {
-    /// True when the complete current registry is present and nothing failed.
-    ///
-    /// A persisted report can be truncated or edited independently of the
-    /// evidence it summarizes. Requiring the schema and every registered check
-    /// in canonical order prevents an empty or partial report from succeeding
-    /// vacuously. Skipped checks remain honest non-failures only when their
-    /// proof obligations are present in that complete registry.
-    #[must_use]
-    pub fn passed(&self) -> bool {
-        self.has_complete_registry()
-            && !self
-                .checks
-                .iter()
-                .any(|check| matches!(check.status, CheckStatus::Failed))
-    }
-
-    /// `(passed, failed, skipped)`, including structural incompleteness.
-    ///
-    /// When no row explicitly failed but the report schema or check registry is
-    /// incomplete, the failure count is one. This keeps count-based badges and
-    /// headlines from presenting a truncated report as green.
-    #[must_use]
-    pub fn counts(&self) -> (usize, usize, usize) {
-        let (passed, mut failed, skipped) =
-            self.checks
-                .iter()
-                .fold((0, 0, 0), |(p, f, s), check| match check.status {
-                    CheckStatus::Passed => (p + 1, f, s),
-                    CheckStatus::Failed => (p, f + 1, s),
-                    CheckStatus::Skipped => (p, f, s + 1),
-                });
-        if failed == 0 && !self.has_complete_registry() {
-            failed = 1;
-        }
-        (passed, failed, skipped)
-    }
-
-    /// Concise operator-facing summary of pass and failure counts.
-    #[must_use]
-    pub fn headline(&self) -> String {
-        let (passed, failed, skipped) = self.counts();
-        if failed == 0 {
-            format!("{passed} check(s) verified, {skipped} not applicable")
-        } else {
-            format!("{failed} check(s) FAILED, {passed} verified")
-        }
-    }
-
-    fn has_complete_registry(&self) -> bool {
-        self.schema_version == VERIFICATION_SCHEMA_VERSION
-            && crate::run::RunId::parse(&self.run_id).is_ok()
-            && self
-                .checks
-                .iter()
-                .zip(CheckId::all())
-                .all(|(check, expected_id)| check.id == *expected_id && check.is_well_formed())
-            && self.checks.len() == CheckId::all().len()
-    }
 }
 
 /// Re-derive every identity in a run from the bytes it left behind.
