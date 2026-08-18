@@ -130,12 +130,23 @@ where
     use serde::de::Error as _;
 
     let excerpt = String::deserialize(deserializer)?;
-    if excerpt.trim().is_empty() || excerpt.chars().count() > MAX_EXCERPT_CHARS {
+    if !evidence_excerpt_is_admissible(&excerpt) {
         return Err(D::Error::custom(format_args!(
             "source excerpt must contain at most {MAX_EXCERPT_CHARS} characters"
         )));
     }
     Ok(excerpt)
+}
+
+/// Check citation content and length together, stopping once rejection is certain.
+fn evidence_excerpt_is_admissible(excerpt: &str) -> bool {
+    let mut has_content = false;
+    let mut count = 0_usize;
+    for character in excerpt.chars().take(MAX_EXCERPT_CHARS + 1) {
+        count += 1;
+        has_content |= !character.is_whitespace();
+    }
+    has_content && count <= MAX_EXCERPT_CHARS
 }
 
 pub(super) fn deserialize_evidence<'de, D>(deserializer: D) -> Result<Vec<SourceEvidence>, D::Error>
