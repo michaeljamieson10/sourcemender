@@ -238,16 +238,21 @@ impl RunJournal {
                         "pending proposal does not match the final event",
                     ));
                 }
-                let request_matches = self
+                let request_event = self
                     .events
                     .iter()
                     .rev()
-                    .find(|event| event.state == RunState::HealRequested)
-                    .and_then(|event| event.fingerprint)
-                    == Some(pending.request_fingerprint);
-                if !request_matches {
+                    .find(|event| event.state == RunState::HealRequested);
+                if request_event.and_then(|event| event.fingerprint)
+                    != Some(pending.request_fingerprint)
+                {
                     return Err(Self::invalid_journal(
                         "pending proposal does not match its repair request",
+                    ));
+                }
+                if request_event.is_some_and(|event| pending.proposed_at < event.at) {
+                    return Err(Self::invalid_journal(
+                        "pending proposal predates its repair request",
                     ));
                 }
             }

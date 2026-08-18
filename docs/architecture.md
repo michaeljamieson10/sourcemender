@@ -66,7 +66,8 @@ so adding an effect-capable dependency requires a visible trust-boundary review.
    `HealApproved`. Accepted transition times never move backward, while
    same-second events remain legal for atomic multi-event boundaries. Resume
    re-checks the closed journal envelope, event order, lifecycle edges, times,
-   repair count, final state, and pending proposal lineage before accepting it.
+   repair count, final state, and pending proposal lineage—including proposal
+   time after request time—before accepting it.
    Event explanations are length-bounded and privacy-admitted on both append
    and resume.
 5. **Approval is content-bound.** Before review, the journal refuses a proposal

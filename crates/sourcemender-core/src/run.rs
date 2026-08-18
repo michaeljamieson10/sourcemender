@@ -1222,6 +1222,11 @@ mod tests {
         pending["pending_approval"] = serde_json::Value::Null;
         cases.push((pending, "no pending proposal"));
 
+        let mut early_proposal = baseline.clone();
+        early_proposal["pending_approval"]["proposed_at"] =
+            serde_json::json!("2026-08-17T12:00:59Z");
+        cases.push((early_proposal, "predates its repair request"));
+
         let mut private_detail = baseline.clone();
         private_detail["events"][0]["detail"] =
             serde_json::json!("read /home/operator/private/collector.json");
