@@ -350,7 +350,6 @@ struct CanonicalJsonComparison {
 
 struct CanonicalJsonComparator<'a> {
     stored: &'a [u8],
-    encoded_bytes: usize,
     identical: bool,
     fingerprint: FingerprintWriter,
 }
@@ -359,28 +358,28 @@ impl<'a> CanonicalJsonComparator<'a> {
     fn new(stored: &'a [u8]) -> Self {
         Self {
             stored,
-            encoded_bytes: 0,
             identical: true,
             fingerprint: FingerprintWriter::new(),
         }
     }
 
     fn finish(self) -> CanonicalJsonComparison {
+        let identical = self.identical && self.fingerprint.bytes_written() == self.stored.len();
         CanonicalJsonComparison {
             fingerprint: self.fingerprint.finish(),
-            identical: self.identical && self.encoded_bytes == self.stored.len(),
+            identical,
         }
     }
 }
 
 impl std::io::Write for CanonicalJsonComparator<'_> {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let start = self.fingerprint.bytes_written();
         self.fingerprint.update(bytes);
         if self.identical {
-            let end = self.encoded_bytes.saturating_add(bytes.len());
-            self.identical = self.stored.get(self.encoded_bytes..end) == Some(bytes);
+            let end = self.fingerprint.bytes_written();
+            self.identical = self.stored.get(start..end) == Some(bytes);
         }
-        self.encoded_bytes = self.encoded_bytes.saturating_add(bytes.len());
         Ok(bytes.len())
     }
 
