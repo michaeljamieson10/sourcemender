@@ -805,6 +805,11 @@ mod tests {
     fn an_ordinary_receipt_encodes_and_round_trips() {
         let receipt = healed_receipt();
         let bytes = receipt.to_canonical_json().unwrap();
+        assert_eq!(
+            bytes,
+            serde_json::to_vec_pretty(&receipt).unwrap(),
+            "the bounded writer must preserve the established receipt wire bytes"
+        );
         let decoded: RunReceipt = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(decoded, receipt);
         assert_eq!(decoded.schema_version, RECEIPT_SCHEMA_VERSION);
