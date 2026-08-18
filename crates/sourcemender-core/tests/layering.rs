@@ -111,12 +111,15 @@ fn rust_sources_under(root: &Path) -> Vec<PathBuf> {
     sources
 }
 
-fn assert_grouped_std_imports_are_effect_free(path: &Path, source: &str) {
-    let compact = source
+fn compact_rust_source(source: &str) -> String {
+    source
         .chars()
         .filter(|character| !character.is_whitespace())
-        .collect::<String>();
-    let mut remaining = compact.as_str();
+        .collect()
+}
+
+fn assert_grouped_std_imports_are_effect_free(path: &Path, compact_source: &str) {
+    let mut remaining = compact_source;
     while let Some(group_start) = remaining.find("std::{") {
         let after_start = &remaining[group_start + "std::{".len()..];
         let group_end = after_start
@@ -226,14 +229,15 @@ fn core_source_cannot_reach_ambient_effect_primitives() {
 
     for path in rust_sources_under(&core_dir.join("src")) {
         let source = fs::read_to_string(&path).expect("core source must be readable");
+        let compact_source = compact_rust_source(&source);
         for (token, effect) in forbidden {
             assert!(
-                !source.contains(token),
+                !compact_source.contains(token),
                 "{} reaches {effect} through forbidden token {token:?}",
                 path.display()
             );
         }
-        assert_grouped_std_imports_are_effect_free(&path, &source);
+        assert_grouped_std_imports_are_effect_free(&path, &compact_source);
     }
 }
 
