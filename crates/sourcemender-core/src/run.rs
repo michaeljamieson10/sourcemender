@@ -86,6 +86,11 @@ pub struct RunId(String);
 
 impl RunId {
     /// Admit a lowercase, path-safe run identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunError::InvalidRunId`] when `value` is not 8–64 characters
+    /// from the lowercase, digit, and dash allowlist.
     pub fn parse(value: &str) -> Result<Self, RunError> {
         let trimmed = value.trim();
         let valid_start = trimmed
@@ -216,6 +221,11 @@ impl RunJournal {
     }
 
     /// Move to `next`, recording why.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunError::InvalidTransition`] when the lifecycle graph has no
+    /// edge to `next`, or [`RunError::JournalFull`] at the event ceiling.
     pub fn transition(
         &mut self,
         next: RunState,
@@ -246,6 +256,11 @@ impl RunJournal {
     }
 
     /// Record a bounded repair request, consuming one round of the budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunError::HealRoundsExhausted`] when no repair remains, or a
+    /// transition error if the journal cannot enter the requested state.
     pub fn request_heal(
         &mut self,
         request: &HealRequest,
@@ -274,6 +289,11 @@ impl RunJournal {
     }
 
     /// Record the proposal and stop at the approval boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a transition error if the journal cannot enter both
+    /// [`RunState::HealProposed`] and [`RunState::AwaitingApproval`].
     pub fn propose_heal(
         &mut self,
         proposal: &HealProposal,
@@ -305,6 +325,12 @@ impl RunJournal {
     /// The caller must present the fingerprint of the proposal it reviewed. A
     /// mismatch means the collector state moved on since then, and the stale
     /// decision is refused rather than silently applied.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunError::NoPendingApproval`] when no proposal is pending,
+    /// [`RunError::StaleApproval`] when `reviewed` does not match it, or a
+    /// transition error when approval cannot be recorded.
     pub fn approve(
         &mut self,
         reviewed: Fingerprint,
@@ -322,6 +348,12 @@ impl RunJournal {
     }
 
     /// Reject the pending repair. The collector is left unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunError::NoPendingApproval`] when no proposal is pending,
+    /// [`RunError::StaleApproval`] when `reviewed` does not match it, or a
+    /// transition error when rejection cannot be recorded.
     pub fn reject(
         &mut self,
         reviewed: Fingerprint,

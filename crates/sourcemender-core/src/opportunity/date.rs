@@ -20,6 +20,11 @@ impl CalendarDate {
     /// enable. Strictness is deliberate: `17/08/2026` and `2026-8-1` are
     /// rejected, because a collector that starts emitting a different date
     /// format has drifted and we want to hear about it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DateParseError`] when the spelling or calendar date is not
+    /// valid—for example, `2026-8-1` or `2026-02-30`.
     pub fn parse(value: &str) -> Result<Self, DateParseError> {
         let trimmed = value.trim();
         let bytes = trimmed.as_bytes();

@@ -238,11 +238,21 @@ impl ResearchDocument {
     /// `serde_json` preserves struct field declaration order, and every nested
     /// map in this type is a struct rather than a free-form object, so encoding
     /// the same document twice always yields the same bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a JSON serialization error if a document member cannot be
+    /// encoded.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, serde_json::Error> {
         serde_json::to_vec(self)
     }
 
     /// Content identity of the byte-stable canonical document.
+    ///
+    /// # Errors
+    ///
+    /// Returns the serialization error from [`Self::to_canonical_json`] rather
+    /// than fingerprinting incomplete bytes.
     pub fn fingerprint(&self) -> Result<Fingerprint, serde_json::Error> {
         Ok(Fingerprint::sha256(self.to_canonical_json()?))
     }

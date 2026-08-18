@@ -378,6 +378,12 @@ impl RunReceipt {
     }
 
     /// Encode, refusing to emit anything that would leak.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReceiptError::Encoding`] if JSON encoding fails, or a privacy
+    /// error if the encoded receipt contains a secret-shaped token or private
+    /// filesystem path.
     pub fn to_canonical_json(&self) -> Result<Vec<u8>, ReceiptError> {
         let bytes = serde_json::to_vec_pretty(self)
             .map_err(|error| ReceiptError::Encoding(error.to_string()))?;
@@ -389,6 +395,11 @@ impl RunReceipt {
     ///
     /// Runs over the *encoded* form rather than the struct so a field added
     /// later is covered automatically instead of needing a new check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReceiptError`] identifying the first prohibited secret shape
+    /// or private path found in `bytes`.
     pub fn verify_privacy(bytes: &[u8]) -> Result<(), ReceiptError> {
         privacy::verify(bytes)
     }

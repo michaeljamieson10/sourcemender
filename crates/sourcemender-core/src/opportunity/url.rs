@@ -28,6 +28,12 @@ impl SourceUrl {
     /// data from a remote worker, and the checks it makes (scheme allowlist,
     /// no userinfo, host must look like a host) are exactly the ones a
     /// general-purpose parser would happily accept.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UrlProblem::Malformed`] for an unusable absolute URL,
+    /// [`UrlProblem::SchemeDisallowed`] for a non-HTTP scheme, or
+    /// [`UrlProblem::TooLong`] when the bounded URL length is exceeded.
     pub fn parse(value: &str) -> Result<Self, UrlProblem> {
         let trimmed = value.trim();
         if trimmed.chars().count() > MAX_URL_CHARS {
