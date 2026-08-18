@@ -188,15 +188,7 @@ impl RunJournal {
             if event.at < previous_at {
                 return Err(Self::invalid_journal("event timestamps move backward"));
             }
-            if matches!(
-                event.state,
-                RunState::HealRequested
-                    | RunState::HealProposed
-                    | RunState::AwaitingApproval
-                    | RunState::HealApproved
-                    | RunState::HealRejected
-            ) && event.fingerprint.is_none()
-            {
+            if event.state.requires_content_identity() && event.fingerprint.is_none() {
                 return Err(Self::invalid_journal(
                     "a repair event is missing its content identity",
                 ));

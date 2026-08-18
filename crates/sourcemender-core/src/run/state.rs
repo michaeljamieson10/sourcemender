@@ -115,6 +115,19 @@ impl RunState {
         matches!(self, Self::AwaitingApproval)
     }
 
+    /// Whether a durable event in this state must carry the identity of the
+    /// request or proposal it records.
+    pub(crate) const fn requires_content_identity(self) -> bool {
+        matches!(
+            self,
+            Self::HealRequested
+                | Self::HealProposed
+                | Self::AwaitingApproval
+                | Self::HealApproved
+                | Self::HealRejected
+        )
+    }
+
     /// The legal successors of this state.
     ///
     /// Written as an explicit table rather than derived, because this table is
