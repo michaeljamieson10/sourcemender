@@ -136,8 +136,10 @@ distinguishes missing fields from wrong JSON types and prevents invented
 titles. The request module names its fixed analyst role and closed JSON response
 protocol separately from the one-pass record transcript assembly; a pinned
 request fingerprint makes any byte-level prompt change explicit. Cosmetic title
-spacing is collapsed once after allowlist matching, so a live accepted ranking
-is already terminal-safe and replayable;
+spacing is collapsed once after title-inventory matching. That inventory is a
+counted multiset: the model cannot rank an uncollected title, and it cannot
+repeat a real title more times than the deterministic document contains it. A
+live accepted ranking is therefore already terminal-safe and replayable;
 `analysis/persistence.rs` independently requires that canonical form.
 
 ## Read these four invariants in code
