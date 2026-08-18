@@ -69,7 +69,7 @@ impl LocationType {
     /// Normalize common source spellings into the stable location vocabulary.
     #[must_use]
     pub fn from_text(value: &str) -> Self {
-        let normalized = value.trim().to_ascii_lowercase().replace(['-', ' '], "_");
+        let normalized = normalize_location_token(value);
         match normalized.as_str() {
             "remote" | "online" | "virtual" => Self::Remote,
             "in_person" | "onsite" | "on_site" | "offline" | "physical" => Self::InPerson,
@@ -77,6 +77,18 @@ impl LocationType {
             _ => Self::Unknown,
         }
     }
+}
+
+/// Normalize one source spelling without allocating intermediate strings.
+fn normalize_location_token(value: &str) -> String {
+    value
+        .trim()
+        .chars()
+        .map(|character| match character {
+            '-' | ' ' => '_',
+            character => character.to_ascii_lowercase(),
+        })
+        .collect()
 }
 
 /// Primary form in which an opportunity awards its prize.
@@ -377,6 +389,32 @@ mod tests {
         assert!(PrizeType::from_text("Mixed").requires_hardware_description());
         assert!(!PrizeType::from_text("cash").requires_hardware_description());
         assert_eq!(PrizeType::from_text("bragging rights"), PrizeType::Other);
+    }
+
+    #[test]
+    fn location_type_normalizes_every_supported_source_spelling() {
+        let cases = [
+            ("remote", LocationType::Remote),
+            (" ONLINE ", LocationType::Remote),
+            ("Virtual", LocationType::Remote),
+            ("in person", LocationType::InPerson),
+            ("IN-PERSON", LocationType::InPerson),
+            ("onsite", LocationType::InPerson),
+            ("on site", LocationType::InPerson),
+            ("on-site", LocationType::InPerson),
+            ("offline", LocationType::InPerson),
+            ("physical", LocationType::InPerson),
+            ("hybrid", LocationType::Hybrid),
+            ("somewhere", LocationType::Unknown),
+        ];
+
+        for (source, expected) in cases {
+            assert_eq!(
+                LocationType::from_text(source),
+                expected,
+                "source: {source:?}"
+            );
+        }
     }
 
     #[test]
