@@ -11,6 +11,24 @@ against a versioned contract, turns named failures into one bounded repair,
 stops for approval, re-runs the collector, and produces a receipt that an
 independent verifier can replay.
 
+## The 90-second code path
+
+If you open only five implementation stops, follow the decision boundary in
+this order:
+
+| Question | Open here | What to look for |
+| --- | --- | --- |
+| What counts as usable data? | [`contract.rs`](../crates/sourcemender-core/src/contract.rs) | The baseline and hardware-grade `ContractSpec` rows |
+| What may call Bright Data? | [`operation.rs`](../crates/sourcemender-core/src/brightdata/operation.rs) | The closed `ScraperOperation` enum, policy registry, and exact argv builder |
+| Who decides pass or fail? | [`validate.rs`](../crates/sourcemender-core/src/validate.rs) | Pure validation over explicit bytes, contract, and time |
+| Where is approval unavoidable? | [`run/state.rs`](../crates/sourcemender-core/src/run/state.rs) | The `RUN_STATE_SPECS` transition graph |
+| Who checks the claim afterward? | [`verify.rs`](../crates/sourcemender-core/src/verify.rs) and [`verify/check.rs`](../crates/sourcemender-core/src/verify/check.rs) | Evidence-order replay and the complete 14-check registry |
+
+Then open the live run's
+[receipt](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/receipt.json)
+beside its independently produced
+[verification report](../evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/verification.json).
+
 ## What problem does it solve?
 
 HTTP success is not data success. A page redesign can leave a collector
