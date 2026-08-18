@@ -113,6 +113,9 @@ Persisted source excerpts check content and length together and stop scanning
 as soon as the 500-character citation ceiling has been exceeded. Newly
 collected excerpts borrow the same UTF-8-safe 500-character prefix before their
 single durable copy instead of collecting one scalar at a time.
+HTML and access-control responses are classified over the borrowed
+4,096-character inspection window with ASCII-insensitive byte predicates, so
+rejection does not allocate a lowercased copy of the page prefix.
 
 ## Peak-memory behavior
 

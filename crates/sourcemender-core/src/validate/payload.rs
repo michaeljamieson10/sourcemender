@@ -6,7 +6,9 @@ use sourcemender_foundation::contains_private_path;
 use super::{has_issue_capacity, json_kind, MAX_PAYLOAD_BYTES};
 use crate::contract::{FieldName, MAX_CONTRACT_RECORDS};
 use crate::issue::{IssueCode, ValidationIssue};
-use crate::text::char_prefix;
+use crate::text::{
+    char_prefix, contains_ascii_case_insensitive, starts_with_ascii_case_insensitive,
+};
 
 /// Markers that distinguish an access-control page from ordinary HTML.
 const BLOCK_PAGE_MARKERS: [&str; 10] = [
@@ -240,16 +242,15 @@ fn classify_non_structured(text: &str) -> Option<IssueCode> {
         return None;
     }
     let head = char_prefix(trimmed, INSPECTION_CHARS);
-    let lower = head.to_ascii_lowercase();
-    let looks_like_html = lower.starts_with("<!doctype html")
-        || lower.starts_with("<html")
-        || lower.contains("<body");
+    let looks_like_html = starts_with_ascii_case_insensitive(head, "<!doctype html")
+        || starts_with_ascii_case_insensitive(head, "<html")
+        || contains_ascii_case_insensitive(head, "<body");
     if !looks_like_html {
         return None;
     }
     if BLOCK_PAGE_MARKERS
         .iter()
-        .any(|marker| lower.contains(marker))
+        .any(|marker| contains_ascii_case_insensitive(head, marker))
     {
         return Some(IssueCode::ResearchBlockedPage);
     }

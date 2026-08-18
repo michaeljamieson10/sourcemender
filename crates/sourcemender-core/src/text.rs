@@ -46,6 +46,27 @@ pub(crate) fn equals_any_ascii_case(value: &str, aliases: &[&str]) -> bool {
         .any(|alias| value.eq_ignore_ascii_case(alias))
 }
 
+/// Whether an ASCII marker occurs in text, ignoring ASCII letter case.
+///
+/// Byte windows are intentional: ASCII markers cannot begin or end inside a
+/// multibyte UTF-8 scalar, and this avoids allocating a lowercased copy of the
+/// inspected text.
+pub(crate) fn contains_ascii_case_insensitive(value: &str, marker: &str) -> bool {
+    marker.is_empty()
+        || value
+            .as_bytes()
+            .windows(marker.len())
+            .any(|window| window.eq_ignore_ascii_case(marker.as_bytes()))
+}
+
+/// Whether text starts with an ASCII marker, ignoring ASCII letter case.
+pub(crate) fn starts_with_ascii_case_insensitive(value: &str, marker: &str) -> bool {
+    value
+        .as_bytes()
+        .get(..marker.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(marker.as_bytes()))
+}
+
 /// Join borrowed labels with the operator-facing `", "` separator.
 pub(crate) fn comma_separated<'a, I>(values: I) -> String
 where
@@ -281,6 +302,20 @@ mod tests {
         assert!(equals_any_ascii_case("SuCcEeDeD", &["done", "succeeded"]));
         assert!(!equals_any_ascii_case("successfully", &["success"]));
         assert!(!equals_any_ascii_case("done", &[]));
+    }
+
+    #[test]
+    fn ascii_marker_matching_borrows_mixed_case_utf8_text() {
+        let text = "Éclair <BoDy> CAPTCHA";
+        assert!(starts_with_ascii_case_insensitive(
+            "<!DoCtYpE html>",
+            "<!doctype html"
+        ));
+        assert!(contains_ascii_case_insensitive(text, "<body"));
+        assert!(contains_ascii_case_insensitive(text, "captcha"));
+        assert!(contains_ascii_case_insensitive(text, ""));
+        assert!(!contains_ascii_case_insensitive(text, "robot"));
+        assert!(!starts_with_ascii_case_insensitive(text, "éclair"));
     }
 
     #[test]
