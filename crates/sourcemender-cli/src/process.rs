@@ -1,4 +1,9 @@
 //! Bounded subprocess transport for the Bright Data CLI.
+//!
+//! This parent owns the serialized process-wide signal-handler boundary, spawn
+//! order, and final result assembly. [`capture`] owns the two pipe-reader
+//! threads and their shared byte budget; [`supervision`] owns deadlines,
+//! signal forwarding, and whole-process-tree termination.
 
 use std::fmt;
 use std::process::{Command, ExitStatus, Stdio};

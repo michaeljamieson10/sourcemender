@@ -1,4 +1,7 @@
 //! Concurrent stdout/stderr capture under one shared byte budget.
+//!
+//! Each pipe reader owns its retained bytes, so the read loop needs no buffer
+//! lock. Only the atomic combined-byte budget and early-failure flag are shared.
 
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
