@@ -106,12 +106,14 @@ fn verify_request_lineage(
             request_source_fingerprint.short(16),
         ));
     }
-    let request_source_origin = request.verify_url.display_origin();
-    if request_source_origin != receipt.source_origin {
+    if !request
+        .verify_url
+        .display_origin_matches(&receipt.source_origin)
+    {
         return Err(RequestMismatch::new(
             "the heal request source does not match the receipt's displayed origin",
             receipt.source_origin.clone(),
-            request_source_origin,
+            request.verify_url.display_origin(),
         ));
     }
     if !request

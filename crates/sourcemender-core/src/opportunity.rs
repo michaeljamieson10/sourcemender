@@ -480,6 +480,8 @@ mod tests {
         url.write_display_origin(&mut output).unwrap();
 
         assert_eq!(output, "source: example.com/hackathons");
+        assert!(url.display_origin_matches("example.com/hackathons"));
+        assert!(!url.display_origin_matches("example.com/final"));
         assert_eq!(
             output.strip_prefix("source: ").unwrap(),
             url.display_origin()
