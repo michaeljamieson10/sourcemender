@@ -68,38 +68,166 @@ pub enum IssueCode {
     ResearchPrivatePath,
 }
 
+#[derive(Clone, Copy)]
+struct IssueSpec {
+    code: IssueCode,
+    wire_name: &'static str,
+    summary: &'static str,
+}
+
+/// Append-only registry for validation codes and their operator-facing meaning.
+///
+/// Rows follow the enum declaration order so the hot-path lookups stay a
+/// direct array access. The registry test protects both that order and the
+/// exact serde spelling persisted in historical receipts.
+const ISSUE_SPECS: [IssueSpec; 26] = [
+    IssueSpec {
+        code: IssueCode::ResearchEmptyResult,
+        wire_name: "RESEARCH_EMPTY_RESULT",
+        summary: "the scraper returned no data",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchNotJson,
+        wire_name: "RESEARCH_NOT_JSON",
+        summary: "the scraper returned something that is not JSON",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchHtmlResponse,
+        wire_name: "RESEARCH_HTML_RESPONSE",
+        summary: "the scraper returned a web page instead of data",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchBlockedPage,
+        wire_name: "RESEARCH_BLOCKED_PAGE",
+        summary: "the scraper was served a block or login page",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchUnexpectedShape,
+        wire_name: "RESEARCH_UNEXPECTED_SHAPE",
+        summary: "the result is not a usable record or list of records",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchSchemaVersionMissing,
+        wire_name: "RESEARCH_SCHEMA_VERSION_MISSING",
+        summary: "the document has no schema version",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchSchemaVersionInvalid,
+        wire_name: "RESEARCH_SCHEMA_VERSION_INVALID",
+        summary: "the document uses an unreadable schema version",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchFieldMissing,
+        wire_name: "RESEARCH_FIELD_MISSING",
+        summary: "a required field is missing",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchFieldEmpty,
+        wire_name: "RESEARCH_FIELD_EMPTY",
+        summary: "a required field is blank",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchFieldType,
+        wire_name: "RESEARCH_FIELD_TYPE",
+        summary: "a field has the wrong type",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchFieldTooLong,
+        wire_name: "RESEARCH_FIELD_TOO_LONG",
+        summary: "a field is longer than the contract allows",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchUrlMalformed,
+        wire_name: "RESEARCH_URL_MALFORMED",
+        summary: "a URL is malformed",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchUrlSchemeDisallowed,
+        wire_name: "RESEARCH_URL_SCHEME_DISALLOWED",
+        summary: "a URL uses a disallowed scheme",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchDateMalformed,
+        wire_name: "RESEARCH_DATE_MALFORMED",
+        summary: "a date could not be parsed",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchDateOrderImpossible,
+        wire_name: "RESEARCH_DATE_ORDER_IMPOSSIBLE",
+        summary: "the dates are in an impossible order",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchSourceEvidenceMissing,
+        wire_name: "RESEARCH_SOURCE_EVIDENCE_MISSING",
+        summary: "the record cites no source",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchHardwarePrizeUndescribed,
+        wire_name: "RESEARCH_HARDWARE_PRIZE_UNDESCRIBED",
+        summary: "the record claims a hardware prize but never names the hardware",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchPrizeValueInvalid,
+        wire_name: "RESEARCH_PRIZE_VALUE_INVALID",
+        summary: "the prize value is not a plausible amount",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchTeamSizeInvalid,
+        wire_name: "RESEARCH_TEAM_SIZE_INVALID",
+        summary: "the team size range is impossible",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchDuplicateRecord,
+        wire_name: "RESEARCH_DUPLICATE_RECORD",
+        summary: "two records describe the same opportunity",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchRecordCountCollapse,
+        wire_name: "RESEARCH_RECORD_COUNT_COLLAPSE",
+        summary: "the scraper returned far fewer records than expected",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchRecordCountExcess,
+        wire_name: "RESEARCH_RECORD_COUNT_EXCESS",
+        summary: "the scraper returned more records than the contract allows",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchStaleExtraction,
+        wire_name: "RESEARCH_STALE_EXTRACTION",
+        summary: "the extraction timestamp is too old to trust",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchSchemaDrift,
+        wire_name: "RESEARCH_SCHEMA_DRIFT",
+        summary: "the record carries fields the contract does not know",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchSecretLeak,
+        wire_name: "RESEARCH_SECRET_LEAK",
+        summary: "the payload contains something shaped like a credential",
+    },
+    IssueSpec {
+        code: IssueCode::ResearchPrivatePath,
+        wire_name: "RESEARCH_PRIVATE_PATH",
+        summary: "the payload contains a private filesystem path",
+    },
+];
+
 impl IssueCode {
+    const fn spec(self) -> &'static IssueSpec {
+        &ISSUE_SPECS[self as usize]
+    }
+
+    /// All stable codes in receipt and presentation order.
+    #[must_use]
+    pub fn all() -> impl ExactSizeIterator<Item = Self> {
+        ISSUE_SPECS.iter().map(|spec| spec.code)
+    }
+
     /// The stable wire spelling used in receipts and JSON output.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ResearchEmptyResult => "RESEARCH_EMPTY_RESULT",
-            Self::ResearchNotJson => "RESEARCH_NOT_JSON",
-            Self::ResearchHtmlResponse => "RESEARCH_HTML_RESPONSE",
-            Self::ResearchBlockedPage => "RESEARCH_BLOCKED_PAGE",
-            Self::ResearchUnexpectedShape => "RESEARCH_UNEXPECTED_SHAPE",
-            Self::ResearchSchemaVersionMissing => "RESEARCH_SCHEMA_VERSION_MISSING",
-            Self::ResearchSchemaVersionInvalid => "RESEARCH_SCHEMA_VERSION_INVALID",
-            Self::ResearchFieldMissing => "RESEARCH_FIELD_MISSING",
-            Self::ResearchFieldEmpty => "RESEARCH_FIELD_EMPTY",
-            Self::ResearchFieldType => "RESEARCH_FIELD_TYPE",
-            Self::ResearchFieldTooLong => "RESEARCH_FIELD_TOO_LONG",
-            Self::ResearchUrlMalformed => "RESEARCH_URL_MALFORMED",
-            Self::ResearchUrlSchemeDisallowed => "RESEARCH_URL_SCHEME_DISALLOWED",
-            Self::ResearchDateMalformed => "RESEARCH_DATE_MALFORMED",
-            Self::ResearchDateOrderImpossible => "RESEARCH_DATE_ORDER_IMPOSSIBLE",
-            Self::ResearchSourceEvidenceMissing => "RESEARCH_SOURCE_EVIDENCE_MISSING",
-            Self::ResearchHardwarePrizeUndescribed => "RESEARCH_HARDWARE_PRIZE_UNDESCRIBED",
-            Self::ResearchPrizeValueInvalid => "RESEARCH_PRIZE_VALUE_INVALID",
-            Self::ResearchTeamSizeInvalid => "RESEARCH_TEAM_SIZE_INVALID",
-            Self::ResearchDuplicateRecord => "RESEARCH_DUPLICATE_RECORD",
-            Self::ResearchRecordCountCollapse => "RESEARCH_RECORD_COUNT_COLLAPSE",
-            Self::ResearchRecordCountExcess => "RESEARCH_RECORD_COUNT_EXCESS",
-            Self::ResearchStaleExtraction => "RESEARCH_STALE_EXTRACTION",
-            Self::ResearchSchemaDrift => "RESEARCH_SCHEMA_DRIFT",
-            Self::ResearchSecretLeak => "RESEARCH_SECRET_LEAK",
-            Self::ResearchPrivatePath => "RESEARCH_PRIVATE_PATH",
-        }
+        self.spec().wire_name
     }
 
     /// A short operator-facing sentence for the demo progress view.
@@ -108,40 +236,7 @@ impl IssueCode {
     /// carries plain language alongside its stable identifier.
     #[must_use]
     pub const fn summary(self) -> &'static str {
-        match self {
-            Self::ResearchEmptyResult => "the scraper returned no data",
-            Self::ResearchNotJson => "the scraper returned something that is not JSON",
-            Self::ResearchHtmlResponse => "the scraper returned a web page instead of data",
-            Self::ResearchBlockedPage => "the scraper was served a block or login page",
-            Self::ResearchUnexpectedShape => "the result is not a usable record or list of records",
-            Self::ResearchSchemaVersionMissing => "the document has no schema version",
-            Self::ResearchSchemaVersionInvalid => "the document uses an unreadable schema version",
-            Self::ResearchFieldMissing => "a required field is missing",
-            Self::ResearchFieldEmpty => "a required field is blank",
-            Self::ResearchFieldType => "a field has the wrong type",
-            Self::ResearchFieldTooLong => "a field is longer than the contract allows",
-            Self::ResearchUrlMalformed => "a URL is malformed",
-            Self::ResearchUrlSchemeDisallowed => "a URL uses a disallowed scheme",
-            Self::ResearchDateMalformed => "a date could not be parsed",
-            Self::ResearchDateOrderImpossible => "the dates are in an impossible order",
-            Self::ResearchSourceEvidenceMissing => "the record cites no source",
-            Self::ResearchHardwarePrizeUndescribed => {
-                "the record claims a hardware prize but never names the hardware"
-            }
-            Self::ResearchPrizeValueInvalid => "the prize value is not a plausible amount",
-            Self::ResearchTeamSizeInvalid => "the team size range is impossible",
-            Self::ResearchDuplicateRecord => "two records describe the same opportunity",
-            Self::ResearchRecordCountCollapse => {
-                "the scraper returned far fewer records than expected"
-            }
-            Self::ResearchRecordCountExcess => {
-                "the scraper returned more records than the contract allows"
-            }
-            Self::ResearchStaleExtraction => "the extraction timestamp is too old to trust",
-            Self::ResearchSchemaDrift => "the record carries fields the contract does not know",
-            Self::ResearchSecretLeak => "the payload contains something shaped like a credential",
-            Self::ResearchPrivatePath => "the payload contains a private filesystem path",
-        }
+        self.spec().summary
     }
 }
 
@@ -273,7 +368,9 @@ mod tests {
     fn every_issue_describes_itself_in_plain_language() {
         // The demo must be understandable without reading logs, so no code may
         // ship with an empty summary.
-        for code in ALL_CODES {
+        for (index, code) in IssueCode::all().enumerate() {
+            assert_eq!(code as usize, index, "the issue registry is out of order");
+            assert_eq!(serde_json::to_value(code).unwrap(), code.as_str());
             assert!(!code.summary().is_empty(), "{code} has no summary");
             assert!(
                 code.as_str().starts_with("RESEARCH_"),
@@ -281,33 +378,4 @@ mod tests {
             );
         }
     }
-
-    const ALL_CODES: [IssueCode; 26] = [
-        IssueCode::ResearchEmptyResult,
-        IssueCode::ResearchNotJson,
-        IssueCode::ResearchHtmlResponse,
-        IssueCode::ResearchBlockedPage,
-        IssueCode::ResearchUnexpectedShape,
-        IssueCode::ResearchSchemaVersionMissing,
-        IssueCode::ResearchSchemaVersionInvalid,
-        IssueCode::ResearchFieldMissing,
-        IssueCode::ResearchFieldEmpty,
-        IssueCode::ResearchFieldType,
-        IssueCode::ResearchFieldTooLong,
-        IssueCode::ResearchUrlMalformed,
-        IssueCode::ResearchUrlSchemeDisallowed,
-        IssueCode::ResearchDateMalformed,
-        IssueCode::ResearchDateOrderImpossible,
-        IssueCode::ResearchSourceEvidenceMissing,
-        IssueCode::ResearchHardwarePrizeUndescribed,
-        IssueCode::ResearchPrizeValueInvalid,
-        IssueCode::ResearchTeamSizeInvalid,
-        IssueCode::ResearchDuplicateRecord,
-        IssueCode::ResearchRecordCountCollapse,
-        IssueCode::ResearchRecordCountExcess,
-        IssueCode::ResearchStaleExtraction,
-        IssueCode::ResearchSchemaDrift,
-        IssueCode::ResearchSecretLeak,
-        IssueCode::ResearchPrivatePath,
-    ];
 }
