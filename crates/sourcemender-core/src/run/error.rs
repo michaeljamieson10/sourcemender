@@ -36,6 +36,13 @@ pub enum RunError {
         /// State whose event switched away from its predecessor's identity.
         state: &'static str,
     },
+    /// A collector-backed transition was attempted before assigning the
+    /// custom Scraper Studio collector that produced it.
+    #[error("state {state} requires a custom collector identity")]
+    CollectorIdentityMissing {
+        /// State whose producer identity was absent.
+        state: &'static str,
+    },
     /// The run has already consumed its configured repair budget.
     #[error("the repair budget of {max} round(s) is exhausted")]
     HealRoundsExhausted {

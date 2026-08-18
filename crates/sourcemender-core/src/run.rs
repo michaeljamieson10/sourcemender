@@ -154,7 +154,8 @@ impl RunJournal {
     /// edge to `next`, [`RunError::ContentBoundTransition`] when `next` belongs
     /// to the typed repair path, [`RunError::EventIdentityMissing`] or
     /// [`RunError::ContinuedIdentityMismatch`] when its evidence identity is
-    /// incomplete, [`RunError::JournalFull`] at the event ceiling,
+    /// incomplete, [`RunError::CollectorIdentityMissing`] when collector-backed
+    /// work has no custom Collector ID, [`RunError::JournalFull`] at the event ceiling,
     /// [`RunError::NonMonotonicTime`] when `at` moves the timeline backward, or
     /// a detail error when the explanation is unbounded or unsafe to persist.
     pub fn transition(
@@ -223,6 +224,11 @@ impl RunJournal {
                 state: next.as_str(),
             });
         }
+        if self.collector_id.is_none() && self.collector_identity_required_for(next) {
+            return Err(RunError::CollectorIdentityMissing {
+                state: next.as_str(),
+            });
+        }
         let sequence = u32::try_from(self.events.len()).map_err(|_| RunError::JournalFull)?;
         self.events.push(RunEvent {
             sequence,
@@ -234,6 +240,15 @@ impl RunJournal {
         self.state = next;
         self.updated_at = at;
         Ok(())
+    }
+
+    /// Whether the transition can only happen after a collector is assigned.
+    ///
+    /// `Prepared -> Exhausted` is the one legal terminal path that may fail
+    /// before any collector call. Entering `Collected` crosses that boundary;
+    /// every later source state proves it was crossed already.
+    const fn collector_identity_required_for(&self, next: RunState) -> bool {
+        !matches!(self.state, RunState::Prepared) || matches!(next, RunState::Collected)
     }
 
     fn ensure_transition(&self, next: RunState) -> Result<(), RunError> {

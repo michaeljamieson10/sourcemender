@@ -16,7 +16,7 @@ fn collector() -> CollectorId {
     CollectorId::parse("c_mpohus372o5tmid1jk").unwrap()
 }
 
-fn journal() -> RunJournal {
+fn unassigned_journal() -> RunJournal {
     RunJournal::new(
         RunId::parse("run-20260817-0001").unwrap(),
         "opportunity-hardware-grade",
@@ -24,6 +24,12 @@ fn journal() -> RunJournal {
         false,
         at("2026-08-17T12:00:00Z"),
     )
+}
+
+fn journal() -> RunJournal {
+    let mut journal = unassigned_journal();
+    journal.collector_id = Some(collector());
+    journal
 }
 
 fn heal_request() -> HealRequest {
@@ -244,6 +250,31 @@ fn live_transitions_require_the_same_evidence_identity_as_resume() {
     assert_eq!(journal, before, "a missing identity must be atomic");
 
     let collection = Fingerprint::sha256(b"collection");
+    let mut unassigned = unassigned_journal();
+    let before = unassigned.clone();
+    assert_eq!(
+        unassigned
+            .transition(
+                RunState::Collected,
+                at("2026-08-17T12:00:30Z"),
+                "ran",
+                Some(collection),
+            )
+            .unwrap_err(),
+        RunError::CollectorIdentityMissing { state: "collected" }
+    );
+    assert_eq!(unassigned, before, "an anonymous collection must be atomic");
+
+    let mut pre_call_failure = unassigned_journal();
+    pre_call_failure
+        .transition(
+            RunState::Exhausted,
+            at("2026-08-17T12:00:30Z"),
+            "collector could not start",
+            None,
+        )
+        .unwrap();
+
     journal
         .transition(
             RunState::Collected,
@@ -789,8 +820,9 @@ fn resume_requires_a_collector_identity_after_the_first_collection() {
         )
         .unwrap();
 
-    let encoded = serde_json::to_vec(&journal).unwrap();
-    let error = serde_json::from_slice::<RunJournal>(&encoded).unwrap_err();
+    let mut encoded = serde_json::to_value(&journal).unwrap();
+    encoded["collector_id"] = serde_json::Value::Null;
+    let error = serde_json::from_value::<RunJournal>(encoded).unwrap_err();
 
     assert!(error
         .to_string()

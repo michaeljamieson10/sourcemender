@@ -120,6 +120,7 @@
 //!     false,
 //!     verdict_at,
 //! );
+//! journal.collector_id = Some(request.collector_id.clone());
 //! let payload_identity = outcome.report.payload_fingerprint;
 //! journal.transition(
 //!     RunState::Collected,
