@@ -62,7 +62,14 @@ npm run dev
 ```
 
 Vite serves the candidate on port `4317` and listens on tailnet-reachable
-interfaces. The production build is fully static:
+interfaces. To reach it through a named private host, admit that exact hostname
+without checking it into the repository:
+
+```bash
+SOURCEMENDER_ALLOWED_HOSTS=your-hostname.example npm run dev
+```
+
+Multiple hostnames may be comma-separated. The production build is fully static:
 
 ```bash
 npm run build
