@@ -3,6 +3,9 @@
 Use this as the shortest technical interview path. For file-by-file evidence,
 continue into the [code tour](code-tour.md).
 
+For spoken practice, use the [five-minute judge rehearsal](rehearsal/judge-rehearsal.md)
+and its accompanying MP3.
+
 ## The 15-second answer
 
 SourceMender catches a scraper that is still online but has quietly stopped

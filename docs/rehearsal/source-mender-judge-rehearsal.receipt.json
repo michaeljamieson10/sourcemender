@@ -1,0 +1,49 @@
+{
+  "schema_version": "sourcemender.judge-rehearsal-audio.v1",
+  "created_at": "2026-08-19T14:08:30Z",
+  "purpose": "Spoken practice for the SourceMender technical judging interview.",
+  "source_script": {
+    "path": "judge-rehearsal-narration.txt",
+    "sha256": "ffc3e29b7c01c3733c009fb9eb7edcf9a6ba5b61d505e086c5e3e925ca4800f8"
+  },
+  "synthesis": {
+    "provider": "Fish Audio hosted API",
+    "model": "s2.1-pro-free",
+    "take": 1,
+    "source_chunks": 11,
+    "seed": 42,
+    "top_p": 0.45,
+    "top_k": 30,
+    "temperature": 0.24,
+    "repetition_penalty": 1.04,
+    "reference_id_sha256": "1c7d0e72f3ce32cc6c3a7e8c518863c61a0a083defa020cdde4049607f45fb2b"
+  },
+  "artifacts": [
+    {
+      "path": "audio/source-mender-judge-rehearsal-fish-s2-take1.wav",
+      "role": "preserved synthesis original",
+      "sha256": "05e0073a8f6289568d9abee2f9c83511ce068a80453088643f805d3b13d62c8a",
+      "bytes": 26566280
+    },
+    {
+      "path": "source-mender-judge-rehearsal.mp3",
+      "role": "playback derivative",
+      "sha256": "39fe5781eb8e4c99d667e519559a2bb516ea55b6c642fc91e8a25f395f5abd35",
+      "bytes": 7230528
+    },
+    {
+      "path": "audio/source-mender-judge-rehearsal-asr.words.json",
+      "role": "ASR review evidence",
+      "sha256": "9bc138cf720d88a57f8e801ac332dc2f07539e865eb005bd3d183efe22201ed1",
+      "bytes": 50852
+    }
+  ],
+  "asr_review": {
+    "model": "large-v3-turbo",
+    "duration_seconds": 301.204,
+    "lcs_coverage": 0.9744,
+    "missing_token_count": 15,
+    "inserted_token_count": 18,
+    "note": "ASR is a review aid, not a substitute for listening to the preserved take."
+  }
+}

@@ -1,0 +1,2993 @@
+{
+  "schema_version": "sourcemender.judge-rehearsal-asr.v1",
+  "model": "large-v3-turbo",
+  "duration_seconds": 301.204,
+  "authored_tokens": 586,
+  "heard_tokens": 589,
+  "lcs_coverage": 0.9744,
+  "missing_tokens": [
+    "a",
+    "a",
+    "tighter",
+    "nine",
+    "reran",
+    "five",
+    "nine",
+    "nine",
+    "nine",
+    "fourteen",
+    "fourteen",
+    "filesystem",
+    "subprocess",
+    "allowlisted",
+    "writer"
+  ],
+  "inserted_tokens": [
+    "the",
+    "the",
+    "titer",
+    "9",
+    "re",
+    "ran",
+    "5",
+    "9",
+    "9",
+    "9",
+    "14",
+    "14",
+    "file",
+    "system",
+    "subsets",
+    "allow",
+    "listed",
+    "rider"
+  ],
+  "transcript": "Hi, I built SourceMender because a scraper can return HTTP 200 and valid JSON while quietly returning unusable data. The page changes, important fields go missing, and downstream systems may never notice. SourceMender puts a deterministic trust boundary around Bright Data Scraper Studio. Bright Data does the adaptive work. It creates and runs the collector and can propose a repair. SourceMender decides whether the resulting data is acceptable. It validates every result against the versioned contract, names the exact failures, derives one bounded repair request, stops for approval, then runs the same collector again and independently verifies the evidence chain. The controlled live proof makes that concrete. I created a new custom Bright Data Collector for one official public page. Under the Titer 9 field contract, the first result filled only five required fields. SourceMender rejected it and named the four missing fields. Submission deadline, prize type, hardware prize, and source evidence. It did not loosen the contract or ask a model whether the data looked good. SourceMender converted those named failures into a bounded heal request. Bright Data returned a repair proposal. The workflow then entered an explicit approval state. Approval is bound to the exact proposal fingerprint, so a changed or unrelated proposal cannot reuse the decision. After approval, Bright Data repaired and re -ran the same custom collector ID. The second result filled all nine required fields. For this controlled record, required field completeness moved from 5 of 9, or 55 .6 percent, to 9 of 9, or 100 percent, a 44 .4 percentage point recovery. That successful result was not accepted merely because the remote call succeeded. SourceMender replayed 14 deterministic checks across the raw payloads, validation reports, repair request, Bright Data response, proposal, approval, journal, accepted document, and receipt. All 14 passed. A separate live collection after the repair also passed in 1 .635 seconds and matched the approved result semantically after excluding the expected per -run extraction timestamp. The architecture has three layers. The Foundation Crate owns hashes, timestamps, and privacy -safe paths. The deterministic Rust core owns contracts, validation, repair scope, run states, receipts, and replay verification. It has no network, file system, subsets, or ambient clock authority. The CLI is the effect boundary. It owns files, bounded processes, authentication handoff, and the allow listed Bright Data operations. The React experience only presents checked -in evidence. It cannot change a verdict. Bright Data is central, not decorative. Scraper Studio creates the real custom collector, runs it, receives the failure -derived HEAL request, proposes the adaptive change, applies the approved repair, and reruns the collector. What SourceMender adds is the independent acceptance boundary around that adaptive system. Bright Data proposes and executes. Deterministic Local Code validates. The human approves the exact change. The innovation is that the system can adapt without surrendering authority to the adaptive component. The contract stays fixed. One repair round is allowed by default. Missing, changed, stale, or contradictory evidence fails closed. Every meaningful transition is content bound and replayable. I am careful about the claim. This repository proves one controlled repair on one page, plus repeated collections and an independent verification trail. It does not prove that every scraper can always heal, or that this is already a distributed production service. The durable unit is an isolated run directory, so the next scaling step is multiple single -rider workers behind a queue while preserving the same contract, approval, and verification boundaries. That is SourceMender. Bright Data makes the collector adaptive, and SourceMender makes the adaptation safe to trust.",
+  "words": [
+    {
+      "word": "Hi,",
+      "start": 0.0,
+      "end": 0.22
+    },
+    {
+      "word": "I",
+      "start": 0.46,
+      "end": 1.06
+    },
+    {
+      "word": "built",
+      "start": 1.06,
+      "end": 1.36
+    },
+    {
+      "word": "SourceMender",
+      "start": 1.36,
+      "end": 2.06
+    },
+    {
+      "word": "because",
+      "start": 2.06,
+      "end": 2.68
+    },
+    {
+      "word": "a",
+      "start": 2.68,
+      "end": 2.9
+    },
+    {
+      "word": "scraper",
+      "start": 2.9,
+      "end": 3.36
+    },
+    {
+      "word": "can",
+      "start": 3.36,
+      "end": 3.7
+    },
+    {
+      "word": "return",
+      "start": 3.7,
+      "end": 4.1
+    },
+    {
+      "word": "HTTP",
+      "start": 4.1,
+      "end": 4.62
+    },
+    {
+      "word": "200",
+      "start": 4.62,
+      "end": 5.92
+    },
+    {
+      "word": "and",
+      "start": 5.92,
+      "end": 6.38
+    },
+    {
+      "word": "valid",
+      "start": 6.38,
+      "end": 6.72
+    },
+    {
+      "word": "JSON",
+      "start": 6.72,
+      "end": 7.1
+    },
+    {
+      "word": "while",
+      "start": 7.1,
+      "end": 7.78
+    },
+    {
+      "word": "quietly",
+      "start": 7.78,
+      "end": 8.26
+    },
+    {
+      "word": "returning",
+      "start": 8.26,
+      "end": 8.82
+    },
+    {
+      "word": "unusable",
+      "start": 8.82,
+      "end": 9.78
+    },
+    {
+      "word": "data.",
+      "start": 9.78,
+      "end": 10.18
+    },
+    {
+      "word": "The",
+      "start": 10.4,
+      "end": 10.56
+    },
+    {
+      "word": "page",
+      "start": 10.56,
+      "end": 10.9
+    },
+    {
+      "word": "changes,",
+      "start": 10.9,
+      "end": 11.46
+    },
+    {
+      "word": "important",
+      "start": 11.96,
+      "end": 12.46
+    },
+    {
+      "word": "fields",
+      "start": 12.46,
+      "end": 13.0
+    },
+    {
+      "word": "go",
+      "start": 13.0,
+      "end": 13.34
+    },
+    {
+      "word": "missing,",
+      "start": 13.34,
+      "end": 13.74
+    },
+    {
+      "word": "and",
+      "start": 14.14,
+      "end": 14.36
+    },
+    {
+      "word": "downstream",
+      "start": 14.36,
+      "end": 14.8
+    },
+    {
+      "word": "systems",
+      "start": 14.8,
+      "end": 15.48
+    },
+    {
+      "word": "may",
+      "start": 15.48,
+      "end": 15.92
+    },
+    {
+      "word": "never",
+      "start": 15.92,
+      "end": 16.24
+    },
+    {
+      "word": "notice.",
+      "start": 16.24,
+      "end": 16.72
+    },
+    {
+      "word": "SourceMender",
+      "start": 17.48,
+      "end": 18.32
+    },
+    {
+      "word": "puts",
+      "start": 18.32,
+      "end": 18.84
+    },
+    {
+      "word": "a",
+      "start": 18.84,
+      "end": 18.98
+    },
+    {
+      "word": "deterministic",
+      "start": 18.98,
+      "end": 19.78
+    },
+    {
+      "word": "trust",
+      "start": 19.78,
+      "end": 20.1
+    },
+    {
+      "word": "boundary",
+      "start": 20.1,
+      "end": 20.64
+    },
+    {
+      "word": "around",
+      "start": 20.64,
+      "end": 21.36
+    },
+    {
+      "word": "Bright",
+      "start": 21.36,
+      "end": 21.7
+    },
+    {
+      "word": "Data",
+      "start": 21.7,
+      "end": 22.1
+    },
+    {
+      "word": "Scraper",
+      "start": 22.1,
+      "end": 22.56
+    },
+    {
+      "word": "Studio.",
+      "start": 22.56,
+      "end": 23.06
+    },
+    {
+      "word": "Bright",
+      "start": 23.48,
+      "end": 24.06
+    },
+    {
+      "word": "Data",
+      "start": 24.06,
+      "end": 24.44
+    },
+    {
+      "word": "does",
+      "start": 24.44,
+      "end": 24.94
+    },
+    {
+      "word": "the",
+      "start": 24.94,
+      "end": 25.16
+    },
+    {
+      "word": "adaptive",
+      "start": 25.16,
+      "end": 25.54
+    },
+    {
+      "word": "work.",
+      "start": 25.54,
+      "end": 26.0
+    },
+    {
+      "word": "It",
+      "start": 26.22,
+      "end": 26.64
+    },
+    {
+      "word": "creates",
+      "start": 26.64,
+      "end": 27.18
+    },
+    {
+      "word": "and",
+      "start": 27.18,
+      "end": 27.52
+    },
+    {
+      "word": "runs",
+      "start": 27.52,
+      "end": 27.86
+    },
+    {
+      "word": "the",
+      "start": 27.86,
+      "end": 28.06
+    },
+    {
+      "word": "collector",
+      "start": 28.06,
+      "end": 28.48
+    },
+    {
+      "word": "and",
+      "start": 28.48,
+      "end": 29.08
+    },
+    {
+      "word": "can",
+      "start": 29.08,
+      "end": 29.28
+    },
+    {
+      "word": "propose",
+      "start": 29.28,
+      "end": 29.74
+    },
+    {
+      "word": "a",
+      "start": 29.74,
+      "end": 29.94
+    },
+    {
+      "word": "repair.",
+      "start": 29.94,
+      "end": 30.3
+    },
+    {
+      "word": "SourceMender",
+      "start": 30.6,
+      "end": 31.32
+    },
+    {
+      "word": "decides",
+      "start": 31.32,
+      "end": 31.9
+    },
+    {
+      "word": "whether",
+      "start": 31.9,
+      "end": 32.46
+    },
+    {
+      "word": "the",
+      "start": 32.46,
+      "end": 32.68
+    },
+    {
+      "word": "resulting",
+      "start": 32.68,
+      "end": 33.1
+    },
+    {
+      "word": "data",
+      "start": 33.1,
+      "end": 33.46
+    },
+    {
+      "word": "is",
+      "start": 33.46,
+      "end": 33.96
+    },
+    {
+      "word": "acceptable.",
+      "start": 33.96,
+      "end": 34.48
+    },
+    {
+      "word": "It",
+      "start": 35.12,
+      "end": 35.52
+    },
+    {
+      "word": "validates",
+      "start": 35.52,
+      "end": 36.24
+    },
+    {
+      "word": "every",
+      "start": 36.24,
+      "end": 36.7
+    },
+    {
+      "word": "result",
+      "start": 36.7,
+      "end": 37.1
+    },
+    {
+      "word": "against",
+      "start": 37.1,
+      "end": 37.66
+    },
+    {
+      "word": "the",
+      "start": 37.66,
+      "end": 37.88
+    },
+    {
+      "word": "versioned",
+      "start": 37.88,
+      "end": 38.42
+    },
+    {
+      "word": "contract,",
+      "start": 38.42,
+      "end": 38.84
+    },
+    {
+      "word": "names",
+      "start": 39.32,
+      "end": 39.76
+    },
+    {
+      "word": "the",
+      "start": 39.76,
+      "end": 39.96
+    },
+    {
+      "word": "exact",
+      "start": 39.96,
+      "end": 40.32
+    },
+    {
+      "word": "failures,",
+      "start": 40.32,
+      "end": 40.84
+    },
+    {
+      "word": "derives",
+      "start": 41.52,
+      "end": 41.96
+    },
+    {
+      "word": "one",
+      "start": 41.96,
+      "end": 42.42
+    },
+    {
+      "word": "bounded",
+      "start": 42.42,
+      "end": 42.9
+    },
+    {
+      "word": "repair",
+      "start": 42.9,
+      "end": 43.28
+    },
+    {
+      "word": "request,",
+      "start": 43.28,
+      "end": 43.88
+    },
+    {
+      "word": "stops",
+      "start": 44.38,
+      "end": 44.64
+    },
+    {
+      "word": "for",
+      "start": 44.64,
+      "end": 44.86
+    },
+    {
+      "word": "approval,",
+      "start": 44.86,
+      "end": 45.32
+    },
+    {
+      "word": "then",
+      "start": 45.74,
+      "end": 45.98
+    },
+    {
+      "word": "runs",
+      "start": 45.98,
+      "end": 46.36
+    },
+    {
+      "word": "the",
+      "start": 46.36,
+      "end": 46.56
+    },
+    {
+      "word": "same",
+      "start": 46.56,
+      "end": 46.8
+    },
+    {
+      "word": "collector",
+      "start": 46.8,
+      "end": 47.24
+    },
+    {
+      "word": "again",
+      "start": 47.24,
+      "end": 47.62
+    },
+    {
+      "word": "and",
+      "start": 47.62,
+      "end": 48.1
+    },
+    {
+      "word": "independently",
+      "start": 48.1,
+      "end": 48.74
+    },
+    {
+      "word": "verifies",
+      "start": 48.74,
+      "end": 49.5
+    },
+    {
+      "word": "the",
+      "start": 49.5,
+      "end": 49.74
+    },
+    {
+      "word": "evidence",
+      "start": 49.74,
+      "end": 50.18
+    },
+    {
+      "word": "chain.",
+      "start": 50.18,
+      "end": 50.56
+    },
+    {
+      "word": "The",
+      "start": 51.06,
+      "end": 51.32
+    },
+    {
+      "word": "controlled",
+      "start": 51.32,
+      "end": 51.78
+    },
+    {
+      "word": "live",
+      "start": 51.78,
+      "end": 52.32
+    },
+    {
+      "word": "proof",
+      "start": 52.32,
+      "end": 52.68
+    },
+    {
+      "word": "makes",
+      "start": 52.68,
+      "end": 53.18
+    },
+    {
+      "word": "that",
+      "start": 53.18,
+      "end": 53.44
+    },
+    {
+      "word": "concrete.",
+      "start": 53.44,
+      "end": 53.9
+    },
+    {
+      "word": "I",
+      "start": 54.3,
+      "end": 55.1
+    },
+    {
+      "word": "created",
+      "start": 55.1,
+      "end": 55.6
+    },
+    {
+      "word": "a",
+      "start": 55.6,
+      "end": 55.92
+    },
+    {
+      "word": "new",
+      "start": 55.92,
+      "end": 56.14
+    },
+    {
+      "word": "custom",
+      "start": 56.14,
+      "end": 56.64
+    },
+    {
+      "word": "Bright",
+      "start": 56.64,
+      "end": 57.26
+    },
+    {
+      "word": "Data",
+      "start": 57.26,
+      "end": 57.64
+    },
+    {
+      "word": "Collector",
+      "start": 57.64,
+      "end": 58.2
+    },
+    {
+      "word": "for",
+      "start": 58.2,
+      "end": 58.66
+    },
+    {
+      "word": "one",
+      "start": 58.66,
+      "end": 58.94
+    },
+    {
+      "word": "official",
+      "start": 58.94,
+      "end": 59.48
+    },
+    {
+      "word": "public",
+      "start": 59.48,
+      "end": 60.0
+    },
+    {
+      "word": "page.",
+      "start": 60.0,
+      "end": 60.48
+    },
+    {
+      "word": "Under",
+      "start": 60.64,
+      "end": 60.96
+    },
+    {
+      "word": "the",
+      "start": 60.96,
+      "end": 61.16
+    },
+    {
+      "word": "Titer",
+      "start": 61.16,
+      "end": 61.5
+    },
+    {
+      "word": "9",
+      "start": 61.5,
+      "end": 61.78
+    },
+    {
+      "word": "field",
+      "start": 61.78,
+      "end": 62.12
+    },
+    {
+      "word": "contract,",
+      "start": 62.12,
+      "end": 62.56
+    },
+    {
+      "word": "the",
+      "start": 62.9,
+      "end": 63.2
+    },
+    {
+      "word": "first",
+      "start": 63.2,
+      "end": 63.48
+    },
+    {
+      "word": "result",
+      "start": 63.48,
+      "end": 63.94
+    },
+    {
+      "word": "filled",
+      "start": 63.94,
+      "end": 64.5
+    },
+    {
+      "word": "only",
+      "start": 64.5,
+      "end": 64.9
+    },
+    {
+      "word": "five",
+      "start": 64.9,
+      "end": 65.22
+    },
+    {
+      "word": "required",
+      "start": 65.22,
+      "end": 65.98
+    },
+    {
+      "word": "fields.",
+      "start": 65.98,
+      "end": 66.52
+    },
+    {
+      "word": "SourceMender",
+      "start": 67.34,
+      "end": 68.02
+    },
+    {
+      "word": "rejected",
+      "start": 68.02,
+      "end": 68.48
+    },
+    {
+      "word": "it",
+      "start": 68.48,
+      "end": 68.8
+    },
+    {
+      "word": "and",
+      "start": 68.8,
+      "end": 69.24
+    },
+    {
+      "word": "named",
+      "start": 69.24,
+      "end": 69.54
+    },
+    {
+      "word": "the",
+      "start": 69.54,
+      "end": 69.8
+    },
+    {
+      "word": "four",
+      "start": 69.8,
+      "end": 70.06
+    },
+    {
+      "word": "missing",
+      "start": 70.06,
+      "end": 70.34
+    },
+    {
+      "word": "fields.",
+      "start": 70.34,
+      "end": 70.9
+    },
+    {
+      "word": "Submission",
+      "start": 71.38,
+      "end": 72.06
+    },
+    {
+      "word": "deadline,",
+      "start": 72.06,
+      "end": 72.34
+    },
+    {
+      "word": "prize",
+      "start": 72.96,
+      "end": 73.3
+    },
+    {
+      "word": "type,",
+      "start": 73.3,
+      "end": 73.56
+    },
+    {
+      "word": "hardware",
+      "start": 74.04,
+      "end": 74.34
+    },
+    {
+      "word": "prize,",
+      "start": 74.34,
+      "end": 74.8
+    },
+    {
+      "word": "and",
+      "start": 74.94,
+      "end": 75.32
+    },
+    {
+      "word": "source",
+      "start": 75.32,
+      "end": 75.64
+    },
+    {
+      "word": "evidence.",
+      "start": 75.64,
+      "end": 76.06
+    },
+    {
+      "word": "It",
+      "start": 76.4,
+      "end": 76.64
+    },
+    {
+      "word": "did",
+      "start": 76.64,
+      "end": 76.78
+    },
+    {
+      "word": "not",
+      "start": 76.78,
+      "end": 77.08
+    },
+    {
+      "word": "loosen",
+      "start": 77.08,
+      "end": 77.46
+    },
+    {
+      "word": "the",
+      "start": 77.46,
+      "end": 77.72
+    },
+    {
+      "word": "contract",
+      "start": 77.72,
+      "end": 78.18
+    },
+    {
+      "word": "or",
+      "start": 78.18,
+      "end": 78.7
+    },
+    {
+      "word": "ask",
+      "start": 78.7,
+      "end": 79.02
+    },
+    {
+      "word": "a",
+      "start": 79.02,
+      "end": 79.2
+    },
+    {
+      "word": "model",
+      "start": 79.2,
+      "end": 79.46
+    },
+    {
+      "word": "whether",
+      "start": 79.46,
+      "end": 80.08
+    },
+    {
+      "word": "the",
+      "start": 80.08,
+      "end": 80.36
+    },
+    {
+      "word": "data",
+      "start": 80.36,
+      "end": 80.66
+    },
+    {
+      "word": "looked",
+      "start": 80.66,
+      "end": 81.02
+    },
+    {
+      "word": "good.",
+      "start": 81.02,
+      "end": 81.42
+    },
+    {
+      "word": "SourceMender",
+      "start": 82.0,
+      "end": 82.68
+    },
+    {
+      "word": "converted",
+      "start": 82.68,
+      "end": 83.18
+    },
+    {
+      "word": "those",
+      "start": 83.18,
+      "end": 83.52
+    },
+    {
+      "word": "named",
+      "start": 83.52,
+      "end": 83.88
+    },
+    {
+      "word": "failures",
+      "start": 83.88,
+      "end": 84.38
+    },
+    {
+      "word": "into",
+      "start": 84.38,
+      "end": 84.86
+    },
+    {
+      "word": "a",
+      "start": 84.86,
+      "end": 85.08
+    },
+    {
+      "word": "bounded",
+      "start": 85.08,
+      "end": 85.36
+    },
+    {
+      "word": "heal",
+      "start": 85.36,
+      "end": 85.68
+    },
+    {
+      "word": "request.",
+      "start": 85.68,
+      "end": 86.26
+    },
+    {
+      "word": "Bright",
+      "start": 86.5,
+      "end": 87.3
+    },
+    {
+      "word": "Data",
+      "start": 87.3,
+      "end": 87.66
+    },
+    {
+      "word": "returned",
+      "start": 87.66,
+      "end": 88.26
+    },
+    {
+      "word": "a",
+      "start": 88.26,
+      "end": 88.44
+    },
+    {
+      "word": "repair",
+      "start": 88.44,
+      "end": 88.76
+    },
+    {
+      "word": "proposal.",
+      "start": 88.76,
+      "end": 89.28
+    },
+    {
+      "word": "The",
+      "start": 89.68,
+      "end": 89.76
+    },
+    {
+      "word": "workflow",
+      "start": 89.76,
+      "end": 90.24
+    },
+    {
+      "word": "then",
+      "start": 90.24,
+      "end": 90.82
+    },
+    {
+      "word": "entered",
+      "start": 90.82,
+      "end": 91.22
+    },
+    {
+      "word": "an",
+      "start": 91.22,
+      "end": 91.6
+    },
+    {
+      "word": "explicit",
+      "start": 91.6,
+      "end": 92.16
+    },
+    {
+      "word": "approval",
+      "start": 92.16,
+      "end": 92.78
+    },
+    {
+      "word": "state.",
+      "start": 92.78,
+      "end": 93.2
+    },
+    {
+      "word": "Approval",
+      "start": 93.9,
+      "end": 94.52
+    },
+    {
+      "word": "is",
+      "start": 94.52,
+      "end": 94.68
+    },
+    {
+      "word": "bound",
+      "start": 94.68,
+      "end": 94.96
+    },
+    {
+      "word": "to",
+      "start": 94.96,
+      "end": 95.2
+    },
+    {
+      "word": "the",
+      "start": 95.2,
+      "end": 95.34
+    },
+    {
+      "word": "exact",
+      "start": 95.34,
+      "end": 95.7
+    },
+    {
+      "word": "proposal",
+      "start": 95.7,
+      "end": 96.28
+    },
+    {
+      "word": "fingerprint,",
+      "start": 96.28,
+      "end": 96.82
+    },
+    {
+      "word": "so",
+      "start": 97.12,
+      "end": 97.6
+    },
+    {
+      "word": "a",
+      "start": 97.6,
+      "end": 97.78
+    },
+    {
+      "word": "changed",
+      "start": 97.78,
+      "end": 98.18
+    },
+    {
+      "word": "or",
+      "start": 98.18,
+      "end": 98.56
+    },
+    {
+      "word": "unrelated",
+      "start": 98.56,
+      "end": 99.14
+    },
+    {
+      "word": "proposal",
+      "start": 99.14,
+      "end": 99.7
+    },
+    {
+      "word": "cannot",
+      "start": 99.7,
+      "end": 100.38
+    },
+    {
+      "word": "reuse",
+      "start": 100.38,
+      "end": 100.92
+    },
+    {
+      "word": "the",
+      "start": 100.92,
+      "end": 101.26
+    },
+    {
+      "word": "decision.",
+      "start": 101.26,
+      "end": 101.7
+    },
+    {
+      "word": "After",
+      "start": 102.04,
+      "end": 102.32
+    },
+    {
+      "word": "approval,",
+      "start": 102.32,
+      "end": 102.78
+    },
+    {
+      "word": "Bright",
+      "start": 103.32,
+      "end": 103.44
+    },
+    {
+      "word": "Data",
+      "start": 103.44,
+      "end": 103.82
+    },
+    {
+      "word": "repaired",
+      "start": 103.82,
+      "end": 104.56
+    },
+    {
+      "word": "and",
+      "start": 104.56,
+      "end": 105.02
+    },
+    {
+      "word": "re",
+      "start": 105.02,
+      "end": 105.34
+    },
+    {
+      "word": "-ran",
+      "start": 105.34,
+      "end": 105.54
+    },
+    {
+      "word": "the",
+      "start": 105.54,
+      "end": 106.04
+    },
+    {
+      "word": "same",
+      "start": 106.04,
+      "end": 106.34
+    },
+    {
+      "word": "custom",
+      "start": 106.34,
+      "end": 106.78
+    },
+    {
+      "word": "collector",
+      "start": 106.78,
+      "end": 107.28
+    },
+    {
+      "word": "ID.",
+      "start": 107.28,
+      "end": 107.62
+    },
+    {
+      "word": "The",
+      "start": 108.02,
+      "end": 108.68
+    },
+    {
+      "word": "second",
+      "start": 108.68,
+      "end": 108.94
+    },
+    {
+      "word": "result",
+      "start": 108.94,
+      "end": 109.38
+    },
+    {
+      "word": "filled",
+      "start": 109.38,
+      "end": 109.88
+    },
+    {
+      "word": "all",
+      "start": 109.88,
+      "end": 110.2
+    },
+    {
+      "word": "nine",
+      "start": 110.2,
+      "end": 110.48
+    },
+    {
+      "word": "required",
+      "start": 110.48,
+      "end": 111.0
+    },
+    {
+      "word": "fields.",
+      "start": 111.0,
+      "end": 111.42
+    },
+    {
+      "word": "For",
+      "start": 111.66,
+      "end": 111.84
+    },
+    {
+      "word": "this",
+      "start": 111.84,
+      "end": 112.06
+    },
+    {
+      "word": "controlled",
+      "start": 112.06,
+      "end": 112.5
+    },
+    {
+      "word": "record,",
+      "start": 112.5,
+      "end": 112.94
+    },
+    {
+      "word": "required",
+      "start": 113.46,
+      "end": 113.96
+    },
+    {
+      "word": "field",
+      "start": 113.96,
+      "end": 114.28
+    },
+    {
+      "word": "completeness",
+      "start": 114.28,
+      "end": 114.98
+    },
+    {
+      "word": "moved",
+      "start": 114.98,
+      "end": 115.64
+    },
+    {
+      "word": "from",
+      "start": 115.64,
+      "end": 115.9
+    },
+    {
+      "word": "5",
+      "start": 115.9,
+      "end": 116.3
+    },
+    {
+      "word": "of",
+      "start": 116.3,
+      "end": 116.52
+    },
+    {
+      "word": "9,",
+      "start": 116.52,
+      "end": 116.86
+    },
+    {
+      "word": "or",
+      "start": 117.24,
+      "end": 117.48
+    },
+    {
+      "word": "55",
+      "start": 117.48,
+      "end": 118.02
+    },
+    {
+      "word": ".6",
+      "start": 118.02,
+      "end": 118.96
+    },
+    {
+      "word": "percent,",
+      "start": 118.96,
+      "end": 119.3
+    },
+    {
+      "word": "to",
+      "start": 119.66,
+      "end": 119.76
+    },
+    {
+      "word": "9",
+      "start": 119.76,
+      "end": 120.06
+    },
+    {
+      "word": "of",
+      "start": 120.06,
+      "end": 120.26
+    },
+    {
+      "word": "9,",
+      "start": 120.26,
+      "end": 120.54
+    },
+    {
+      "word": "or",
+      "start": 120.74,
+      "end": 121.08
+    },
+    {
+      "word": "100",
+      "start": 121.08,
+      "end": 121.58
+    },
+    {
+      "word": "percent,",
+      "start": 121.58,
+      "end": 122.04
+    },
+    {
+      "word": "a",
+      "start": 122.62,
+      "end": 122.86
+    },
+    {
+      "word": "44",
+      "start": 122.86,
+      "end": 123.34
+    },
+    {
+      "word": ".4",
+      "start": 123.34,
+      "end": 124.3
+    },
+    {
+      "word": "percentage",
+      "start": 124.3,
+      "end": 124.9
+    },
+    {
+      "word": "point",
+      "start": 124.9,
+      "end": 125.22
+    },
+    {
+      "word": "recovery.",
+      "start": 125.22,
+      "end": 125.88
+    },
+    {
+      "word": "That",
+      "start": 126.16,
+      "end": 126.5
+    },
+    {
+      "word": "successful",
+      "start": 126.5,
+      "end": 126.98
+    },
+    {
+      "word": "result",
+      "start": 126.98,
+      "end": 127.44
+    },
+    {
+      "word": "was",
+      "start": 127.44,
+      "end": 128.0
+    },
+    {
+      "word": "not",
+      "start": 128.0,
+      "end": 128.16
+    },
+    {
+      "word": "accepted",
+      "start": 128.16,
+      "end": 128.68
+    },
+    {
+      "word": "merely",
+      "start": 128.68,
+      "end": 129.18
+    },
+    {
+      "word": "because",
+      "start": 129.18,
+      "end": 129.58
+    },
+    {
+      "word": "the",
+      "start": 129.58,
+      "end": 129.82
+    },
+    {
+      "word": "remote",
+      "start": 129.82,
+      "end": 130.14
+    },
+    {
+      "word": "call",
+      "start": 130.14,
+      "end": 130.6
+    },
+    {
+      "word": "succeeded.",
+      "start": 130.6,
+      "end": 131.24
+    },
+    {
+      "word": "SourceMender",
+      "start": 131.66,
+      "end": 132.24
+    },
+    {
+      "word": "replayed",
+      "start": 132.24,
+      "end": 132.88
+    },
+    {
+      "word": "14",
+      "start": 132.88,
+      "end": 133.6
+    },
+    {
+      "word": "deterministic",
+      "start": 133.6,
+      "end": 134.68
+    },
+    {
+      "word": "checks",
+      "start": 134.68,
+      "end": 135.0
+    },
+    {
+      "word": "across",
+      "start": 135.0,
+      "end": 135.52
+    },
+    {
+      "word": "the",
+      "start": 135.52,
+      "end": 135.76
+    },
+    {
+      "word": "raw",
+      "start": 135.76,
+      "end": 135.96
+    },
+    {
+      "word": "payloads,",
+      "start": 135.96,
+      "end": 136.74
+    },
+    {
+      "word": "validation",
+      "start": 136.82,
+      "end": 137.58
+    },
+    {
+      "word": "reports,",
+      "start": 137.58,
+      "end": 138.24
+    },
+    {
+      "word": "repair",
+      "start": 138.62,
+      "end": 139.1
+    },
+    {
+      "word": "request,",
+      "start": 139.1,
+      "end": 139.56
+    },
+    {
+      "word": "Bright",
+      "start": 140.36,
+      "end": 140.5
+    },
+    {
+      "word": "Data",
+      "start": 140.5,
+      "end": 140.8
+    },
+    {
+      "word": "response,",
+      "start": 140.8,
+      "end": 141.26
+    },
+    {
+      "word": "proposal,",
+      "start": 141.72,
+      "end": 142.2
+    },
+    {
+      "word": "approval,",
+      "start": 142.52,
+      "end": 143.16
+    },
+    {
+      "word": "journal,",
+      "start": 143.66,
+      "end": 144.06
+    },
+    {
+      "word": "accepted",
+      "start": 144.48,
+      "end": 144.92
+    },
+    {
+      "word": "document,",
+      "start": 144.92,
+      "end": 145.44
+    },
+    {
+      "word": "and",
+      "start": 145.7,
+      "end": 146.1
+    },
+    {
+      "word": "receipt.",
+      "start": 146.1,
+      "end": 146.46
+    },
+    {
+      "word": "All",
+      "start": 146.76,
+      "end": 147.6
+    },
+    {
+      "word": "14",
+      "start": 147.6,
+      "end": 148.12
+    },
+    {
+      "word": "passed.",
+      "start": 148.12,
+      "end": 148.78
+    },
+    {
+      "word": "A",
+      "start": 149.0,
+      "end": 149.38
+    },
+    {
+      "word": "separate",
+      "start": 149.38,
+      "end": 149.72
+    },
+    {
+      "word": "live",
+      "start": 149.72,
+      "end": 150.04
+    },
+    {
+      "word": "collection",
+      "start": 150.04,
+      "end": 150.5
+    },
+    {
+      "word": "after",
+      "start": 150.5,
+      "end": 151.12
+    },
+    {
+      "word": "the",
+      "start": 151.12,
+      "end": 151.3
+    },
+    {
+      "word": "repair",
+      "start": 151.3,
+      "end": 151.68
+    },
+    {
+      "word": "also",
+      "start": 151.68,
+      "end": 152.4
+    },
+    {
+      "word": "passed",
+      "start": 152.4,
+      "end": 152.86
+    },
+    {
+      "word": "in",
+      "start": 152.86,
+      "end": 153.14
+    },
+    {
+      "word": "1",
+      "start": 153.14,
+      "end": 153.38
+    },
+    {
+      "word": ".635",
+      "start": 153.38,
+      "end": 154.64
+    },
+    {
+      "word": "seconds",
+      "start": 154.64,
+      "end": 155.32
+    },
+    {
+      "word": "and",
+      "start": 155.32,
+      "end": 156.02
+    },
+    {
+      "word": "matched",
+      "start": 156.02,
+      "end": 156.34
+    },
+    {
+      "word": "the",
+      "start": 156.34,
+      "end": 156.54
+    },
+    {
+      "word": "approved",
+      "start": 156.54,
+      "end": 156.88
+    },
+    {
+      "word": "result",
+      "start": 156.88,
+      "end": 157.3
+    },
+    {
+      "word": "semantically",
+      "start": 157.3,
+      "end": 158.18
+    },
+    {
+      "word": "after",
+      "start": 158.18,
+      "end": 158.98
+    },
+    {
+      "word": "excluding",
+      "start": 158.98,
+      "end": 159.52
+    },
+    {
+      "word": "the",
+      "start": 159.52,
+      "end": 159.8
+    },
+    {
+      "word": "expected",
+      "start": 159.8,
+      "end": 160.3
+    },
+    {
+      "word": "per",
+      "start": 160.3,
+      "end": 160.7
+    },
+    {
+      "word": "-run",
+      "start": 160.7,
+      "end": 160.98
+    },
+    {
+      "word": "extraction",
+      "start": 160.98,
+      "end": 161.62
+    },
+    {
+      "word": "timestamp.",
+      "start": 161.62,
+      "end": 162.44
+    },
+    {
+      "word": "The",
+      "start": 162.7,
+      "end": 163.3
+    },
+    {
+      "word": "architecture",
+      "start": 163.3,
+      "end": 163.78
+    },
+    {
+      "word": "has",
+      "start": 163.78,
+      "end": 164.12
+    },
+    {
+      "word": "three",
+      "start": 164.12,
+      "end": 164.36
+    },
+    {
+      "word": "layers.",
+      "start": 164.36,
+      "end": 164.8
+    },
+    {
+      "word": "The",
+      "start": 165.0,
+      "end": 165.2
+    },
+    {
+      "word": "Foundation",
+      "start": 165.2,
+      "end": 165.68
+    },
+    {
+      "word": "Crate",
+      "start": 165.68,
+      "end": 166.1
+    },
+    {
+      "word": "owns",
+      "start": 166.1,
+      "end": 166.58
+    },
+    {
+      "word": "hashes,",
+      "start": 166.58,
+      "end": 167.24
+    },
+    {
+      "word": "timestamps,",
+      "start": 167.68,
+      "end": 168.38
+    },
+    {
+      "word": "and",
+      "start": 168.54,
+      "end": 168.82
+    },
+    {
+      "word": "privacy",
+      "start": 168.82,
+      "end": 169.28
+    },
+    {
+      "word": "-safe",
+      "start": 169.28,
+      "end": 169.78
+    },
+    {
+      "word": "paths.",
+      "start": 169.78,
+      "end": 170.28
+    },
+    {
+      "word": "The",
+      "start": 170.92,
+      "end": 171.38
+    },
+    {
+      "word": "deterministic",
+      "start": 171.38,
+      "end": 172.2
+    },
+    {
+      "word": "Rust",
+      "start": 172.2,
+      "end": 172.52
+    },
+    {
+      "word": "core",
+      "start": 172.52,
+      "end": 172.9
+    },
+    {
+      "word": "owns",
+      "start": 172.9,
+      "end": 173.7
+    },
+    {
+      "word": "contracts,",
+      "start": 173.7,
+      "end": 174.26
+    },
+    {
+      "word": "validation,",
+      "start": 174.84,
+      "end": 175.32
+    },
+    {
+      "word": "repair",
+      "start": 175.92,
+      "end": 176.18
+    },
+    {
+      "word": "scope,",
+      "start": 176.18,
+      "end": 176.54
+    },
+    {
+      "word": "run",
+      "start": 177.04,
+      "end": 177.2
+    },
+    {
+      "word": "states,",
+      "start": 177.2,
+      "end": 177.52
+    },
+    {
+      "word": "receipts,",
+      "start": 178.02,
+      "end": 178.54
+    },
+    {
+      "word": "and",
+      "start": 178.88,
+      "end": 178.98
+    },
+    {
+      "word": "replay",
+      "start": 178.98,
+      "end": 179.38
+    },
+    {
+      "word": "verification.",
+      "start": 179.38,
+      "end": 180.02
+    },
+    {
+      "word": "It",
+      "start": 180.02,
+      "end": 180.7
+    },
+    {
+      "word": "has",
+      "start": 180.7,
+      "end": 180.92
+    },
+    {
+      "word": "no",
+      "start": 180.92,
+      "end": 181.2
+    },
+    {
+      "word": "network,",
+      "start": 181.2,
+      "end": 181.7
+    },
+    {
+      "word": "file",
+      "start": 182.04,
+      "end": 182.38
+    },
+    {
+      "word": "system,",
+      "start": 182.38,
+      "end": 182.84
+    },
+    {
+      "word": "subsets,",
+      "start": 183.26,
+      "end": 183.78
+    },
+    {
+      "word": "or",
+      "start": 183.96,
+      "end": 184.3
+    },
+    {
+      "word": "ambient",
+      "start": 184.3,
+      "end": 184.74
+    },
+    {
+      "word": "clock",
+      "start": 184.74,
+      "end": 185.1
+    },
+    {
+      "word": "authority.",
+      "start": 185.1,
+      "end": 185.64
+    },
+    {
+      "word": "The",
+      "start": 185.96,
+      "end": 186.46
+    },
+    {
+      "word": "CLI",
+      "start": 186.46,
+      "end": 187.06
+    },
+    {
+      "word": "is",
+      "start": 187.06,
+      "end": 187.56
+    },
+    {
+      "word": "the",
+      "start": 187.56,
+      "end": 187.72
+    },
+    {
+      "word": "effect",
+      "start": 187.72,
+      "end": 188.02
+    },
+    {
+      "word": "boundary.",
+      "start": 188.02,
+      "end": 188.5
+    },
+    {
+      "word": "It",
+      "start": 188.5,
+      "end": 189.2
+    },
+    {
+      "word": "owns",
+      "start": 189.2,
+      "end": 189.5
+    },
+    {
+      "word": "files,",
+      "start": 189.5,
+      "end": 190.02
+    },
+    {
+      "word": "bounded",
+      "start": 190.38,
+      "end": 190.7
+    },
+    {
+      "word": "processes,",
+      "start": 190.7,
+      "end": 191.24
+    },
+    {
+      "word": "authentication",
+      "start": 191.78,
+      "end": 192.28
+    },
+    {
+      "word": "handoff,",
+      "start": 192.28,
+      "end": 193.08
+    },
+    {
+      "word": "and",
+      "start": 193.2,
+      "end": 193.58
+    },
+    {
+      "word": "the",
+      "start": 193.58,
+      "end": 193.74
+    },
+    {
+      "word": "allow",
+      "start": 193.74,
+      "end": 194.04
+    },
+    {
+      "word": "listed",
+      "start": 194.04,
+      "end": 194.46
+    },
+    {
+      "word": "Bright",
+      "start": 194.46,
+      "end": 194.84
+    },
+    {
+      "word": "Data",
+      "start": 194.84,
+      "end": 195.22
+    },
+    {
+      "word": "operations.",
+      "start": 195.22,
+      "end": 195.94
+    },
+    {
+      "word": "The",
+      "start": 196.5,
+      "end": 197.08
+    },
+    {
+      "word": "React",
+      "start": 197.08,
+      "end": 197.4
+    },
+    {
+      "word": "experience",
+      "start": 197.4,
+      "end": 197.9
+    },
+    {
+      "word": "only",
+      "start": 197.9,
+      "end": 198.48
+    },
+    {
+      "word": "presents",
+      "start": 198.48,
+      "end": 199.0
+    },
+    {
+      "word": "checked",
+      "start": 199.0,
+      "end": 199.5
+    },
+    {
+      "word": "-in",
+      "start": 199.5,
+      "end": 199.74
+    },
+    {
+      "word": "evidence.",
+      "start": 199.74,
+      "end": 200.18
+    },
+    {
+      "word": "It",
+      "start": 200.18,
+      "end": 200.86
+    },
+    {
+      "word": "cannot",
+      "start": 200.86,
+      "end": 201.08
+    },
+    {
+      "word": "change",
+      "start": 201.08,
+      "end": 201.54
+    },
+    {
+      "word": "a",
+      "start": 201.54,
+      "end": 201.78
+    },
+    {
+      "word": "verdict.",
+      "start": 201.78,
+      "end": 202.12
+    },
+    {
+      "word": "Bright",
+      "start": 202.54,
+      "end": 202.78
+    },
+    {
+      "word": "Data",
+      "start": 202.78,
+      "end": 203.16
+    },
+    {
+      "word": "is",
+      "start": 203.16,
+      "end": 203.68
+    },
+    {
+      "word": "central,",
+      "start": 203.68,
+      "end": 204.18
+    },
+    {
+      "word": "not",
+      "start": 204.44,
+      "end": 205.0
+    },
+    {
+      "word": "decorative.",
+      "start": 205.0,
+      "end": 205.54
+    },
+    {
+      "word": "Scraper",
+      "start": 206.62,
+      "end": 207.04
+    },
+    {
+      "word": "Studio",
+      "start": 207.04,
+      "end": 207.38
+    },
+    {
+      "word": "creates",
+      "start": 207.38,
+      "end": 208.18
+    },
+    {
+      "word": "the",
+      "start": 208.18,
+      "end": 208.44
+    },
+    {
+      "word": "real",
+      "start": 208.44,
+      "end": 208.72
+    },
+    {
+      "word": "custom",
+      "start": 208.72,
+      "end": 209.14
+    },
+    {
+      "word": "collector,",
+      "start": 209.14,
+      "end": 209.66
+    },
+    {
+      "word": "runs",
+      "start": 210.18,
+      "end": 210.54
+    },
+    {
+      "word": "it,",
+      "start": 210.54,
+      "end": 210.8
+    },
+    {
+      "word": "receives",
+      "start": 211.36,
+      "end": 211.72
+    },
+    {
+      "word": "the",
+      "start": 211.72,
+      "end": 211.92
+    },
+    {
+      "word": "failure",
+      "start": 211.92,
+      "end": 212.26
+    },
+    {
+      "word": "-derived",
+      "start": 212.26,
+      "end": 212.78
+    },
+    {
+      "word": "HEAL",
+      "start": 212.78,
+      "end": 213.18
+    },
+    {
+      "word": "request,",
+      "start": 213.18,
+      "end": 213.7
+    },
+    {
+      "word": "proposes",
+      "start": 213.94,
+      "end": 214.72
+    },
+    {
+      "word": "the",
+      "start": 214.72,
+      "end": 214.98
+    },
+    {
+      "word": "adaptive",
+      "start": 214.98,
+      "end": 215.38
+    },
+    {
+      "word": "change,",
+      "start": 215.38,
+      "end": 215.8
+    },
+    {
+      "word": "applies",
+      "start": 216.22,
+      "end": 216.74
+    },
+    {
+      "word": "the",
+      "start": 216.74,
+      "end": 216.96
+    },
+    {
+      "word": "approved",
+      "start": 216.96,
+      "end": 217.34
+    },
+    {
+      "word": "repair,",
+      "start": 217.34,
+      "end": 217.76
+    },
+    {
+      "word": "and",
+      "start": 217.98,
+      "end": 218.42
+    },
+    {
+      "word": "reruns",
+      "start": 218.42,
+      "end": 218.98
+    },
+    {
+      "word": "the",
+      "start": 218.98,
+      "end": 219.24
+    },
+    {
+      "word": "collector.",
+      "start": 219.24,
+      "end": 219.68
+    },
+    {
+      "word": "What",
+      "start": 220.0,
+      "end": 220.48
+    },
+    {
+      "word": "SourceMender",
+      "start": 220.48,
+      "end": 221.06
+    },
+    {
+      "word": "adds",
+      "start": 221.06,
+      "end": 221.48
+    },
+    {
+      "word": "is",
+      "start": 221.48,
+      "end": 221.86
+    },
+    {
+      "word": "the",
+      "start": 221.86,
+      "end": 222.04
+    },
+    {
+      "word": "independent",
+      "start": 222.04,
+      "end": 222.66
+    },
+    {
+      "word": "acceptance",
+      "start": 222.66,
+      "end": 223.28
+    },
+    {
+      "word": "boundary",
+      "start": 223.28,
+      "end": 223.82
+    },
+    {
+      "word": "around",
+      "start": 223.82,
+      "end": 224.44
+    },
+    {
+      "word": "that",
+      "start": 224.44,
+      "end": 224.78
+    },
+    {
+      "word": "adaptive",
+      "start": 224.78,
+      "end": 225.34
+    },
+    {
+      "word": "system.",
+      "start": 225.34,
+      "end": 225.86
+    },
+    {
+      "word": "Bright",
+      "start": 226.36,
+      "end": 226.92
+    },
+    {
+      "word": "Data",
+      "start": 226.92,
+      "end": 227.3
+    },
+    {
+      "word": "proposes",
+      "start": 227.3,
+      "end": 228.26
+    },
+    {
+      "word": "and",
+      "start": 228.26,
+      "end": 228.62
+    },
+    {
+      "word": "executes.",
+      "start": 228.62,
+      "end": 229.4
+    },
+    {
+      "word": "Deterministic",
+      "start": 229.78,
+      "end": 230.62
+    },
+    {
+      "word": "Local",
+      "start": 230.62,
+      "end": 231.06
+    },
+    {
+      "word": "Code",
+      "start": 231.06,
+      "end": 231.54
+    },
+    {
+      "word": "validates.",
+      "start": 231.54,
+      "end": 232.54
+    },
+    {
+      "word": "The",
+      "start": 232.8,
+      "end": 233.02
+    },
+    {
+      "word": "human",
+      "start": 233.02,
+      "end": 233.28
+    },
+    {
+      "word": "approves",
+      "start": 233.28,
+      "end": 233.78
+    },
+    {
+      "word": "the",
+      "start": 233.78,
+      "end": 234.0
+    },
+    {
+      "word": "exact",
+      "start": 234.0,
+      "end": 234.4
+    },
+    {
+      "word": "change.",
+      "start": 234.4,
+      "end": 234.98
+    },
+    {
+      "word": "The",
+      "start": 235.28,
+      "end": 235.6
+    },
+    {
+      "word": "innovation",
+      "start": 235.6,
+      "end": 236.1
+    },
+    {
+      "word": "is",
+      "start": 236.1,
+      "end": 236.74
+    },
+    {
+      "word": "that",
+      "start": 236.74,
+      "end": 236.9
+    },
+    {
+      "word": "the",
+      "start": 236.9,
+      "end": 237.08
+    },
+    {
+      "word": "system",
+      "start": 237.08,
+      "end": 237.42
+    },
+    {
+      "word": "can",
+      "start": 237.42,
+      "end": 237.68
+    },
+    {
+      "word": "adapt",
+      "start": 237.68,
+      "end": 238.2
+    },
+    {
+      "word": "without",
+      "start": 238.2,
+      "end": 238.74
+    },
+    {
+      "word": "surrendering",
+      "start": 238.74,
+      "end": 239.56
+    },
+    {
+      "word": "authority",
+      "start": 239.56,
+      "end": 240.0
+    },
+    {
+      "word": "to",
+      "start": 240.0,
+      "end": 240.6
+    },
+    {
+      "word": "the",
+      "start": 240.6,
+      "end": 240.76
+    },
+    {
+      "word": "adaptive",
+      "start": 240.76,
+      "end": 241.18
+    },
+    {
+      "word": "component.",
+      "start": 241.18,
+      "end": 241.82
+    },
+    {
+      "word": "The",
+      "start": 242.16,
+      "end": 242.86
+    },
+    {
+      "word": "contract",
+      "start": 242.86,
+      "end": 243.32
+    },
+    {
+      "word": "stays",
+      "start": 243.32,
+      "end": 243.94
+    },
+    {
+      "word": "fixed.",
+      "start": 243.94,
+      "end": 244.56
+    },
+    {
+      "word": "One",
+      "start": 245.02,
+      "end": 245.64
+    },
+    {
+      "word": "repair",
+      "start": 245.64,
+      "end": 246.04
+    },
+    {
+      "word": "round",
+      "start": 246.04,
+      "end": 246.38
+    },
+    {
+      "word": "is",
+      "start": 246.38,
+      "end": 246.8
+    },
+    {
+      "word": "allowed",
+      "start": 246.8,
+      "end": 247.14
+    },
+    {
+      "word": "by",
+      "start": 247.14,
+      "end": 247.48
+    },
+    {
+      "word": "default.",
+      "start": 247.48,
+      "end": 247.96
+    },
+    {
+      "word": "Missing,",
+      "start": 248.34,
+      "end": 248.78
+    },
+    {
+      "word": "changed,",
+      "start": 248.96,
+      "end": 249.66
+    },
+    {
+      "word": "stale,",
+      "start": 250.1,
+      "end": 250.54
+    },
+    {
+      "word": "or",
+      "start": 250.66,
+      "end": 251.02
+    },
+    {
+      "word": "contradictory",
+      "start": 251.02,
+      "end": 251.6
+    },
+    {
+      "word": "evidence",
+      "start": 251.6,
+      "end": 252.28
+    },
+    {
+      "word": "fails",
+      "start": 252.28,
+      "end": 252.96
+    },
+    {
+      "word": "closed.",
+      "start": 252.96,
+      "end": 253.54
+    },
+    {
+      "word": "Every",
+      "start": 253.54,
+      "end": 254.64
+    },
+    {
+      "word": "meaningful",
+      "start": 254.64,
+      "end": 255.1
+    },
+    {
+      "word": "transition",
+      "start": 255.1,
+      "end": 255.64
+    },
+    {
+      "word": "is",
+      "start": 255.64,
+      "end": 256.28
+    },
+    {
+      "word": "content",
+      "start": 256.28,
+      "end": 256.68
+    },
+    {
+      "word": "bound",
+      "start": 256.68,
+      "end": 257.02
+    },
+    {
+      "word": "and",
+      "start": 257.02,
+      "end": 257.62
+    },
+    {
+      "word": "replayable.",
+      "start": 257.62,
+      "end": 258.3
+    },
+    {
+      "word": "I",
+      "start": 258.6,
+      "end": 258.96
+    },
+    {
+      "word": "am",
+      "start": 258.96,
+      "end": 259.14
+    },
+    {
+      "word": "careful",
+      "start": 259.14,
+      "end": 259.54
+    },
+    {
+      "word": "about",
+      "start": 259.54,
+      "end": 259.92
+    },
+    {
+      "word": "the",
+      "start": 259.92,
+      "end": 260.12
+    },
+    {
+      "word": "claim.",
+      "start": 260.12,
+      "end": 260.44
+    },
+    {
+      "word": "This",
+      "start": 260.72,
+      "end": 261.46
+    },
+    {
+      "word": "repository",
+      "start": 261.46,
+      "end": 262.06
+    },
+    {
+      "word": "proves",
+      "start": 262.06,
+      "end": 262.82
+    },
+    {
+      "word": "one",
+      "start": 262.82,
+      "end": 263.12
+    },
+    {
+      "word": "controlled",
+      "start": 263.12,
+      "end": 263.58
+    },
+    {
+      "word": "repair",
+      "start": 263.58,
+      "end": 263.98
+    },
+    {
+      "word": "on",
+      "start": 263.98,
+      "end": 264.52
+    },
+    {
+      "word": "one",
+      "start": 264.52,
+      "end": 264.78
+    },
+    {
+      "word": "page,",
+      "start": 264.78,
+      "end": 265.28
+    },
+    {
+      "word": "plus",
+      "start": 265.46,
+      "end": 265.98
+    },
+    {
+      "word": "repeated",
+      "start": 265.98,
+      "end": 266.54
+    },
+    {
+      "word": "collections",
+      "start": 266.54,
+      "end": 267.1
+    },
+    {
+      "word": "and",
+      "start": 267.1,
+      "end": 267.76
+    },
+    {
+      "word": "an",
+      "start": 267.76,
+      "end": 267.94
+    },
+    {
+      "word": "independent",
+      "start": 267.94,
+      "end": 268.48
+    },
+    {
+      "word": "verification",
+      "start": 268.48,
+      "end": 269.34
+    },
+    {
+      "word": "trail.",
+      "start": 269.34,
+      "end": 269.8
+    },
+    {
+      "word": "It",
+      "start": 270.04,
+      "end": 270.26
+    },
+    {
+      "word": "does",
+      "start": 270.26,
+      "end": 270.44
+    },
+    {
+      "word": "not",
+      "start": 270.44,
+      "end": 270.68
+    },
+    {
+      "word": "prove",
+      "start": 270.68,
+      "end": 271.08
+    },
+    {
+      "word": "that",
+      "start": 271.08,
+      "end": 271.52
+    },
+    {
+      "word": "every",
+      "start": 271.52,
+      "end": 271.88
+    },
+    {
+      "word": "scraper",
+      "start": 271.88,
+      "end": 272.34
+    },
+    {
+      "word": "can",
+      "start": 272.34,
+      "end": 272.8
+    },
+    {
+      "word": "always",
+      "start": 272.8,
+      "end": 273.22
+    },
+    {
+      "word": "heal,",
+      "start": 273.22,
+      "end": 273.56
+    },
+    {
+      "word": "or",
+      "start": 273.76,
+      "end": 274.34
+    },
+    {
+      "word": "that",
+      "start": 274.34,
+      "end": 274.54
+    },
+    {
+      "word": "this",
+      "start": 274.54,
+      "end": 274.78
+    },
+    {
+      "word": "is",
+      "start": 274.78,
+      "end": 274.94
+    },
+    {
+      "word": "already",
+      "start": 274.94,
+      "end": 275.42
+    },
+    {
+      "word": "a",
+      "start": 275.42,
+      "end": 275.94
+    },
+    {
+      "word": "distributed",
+      "start": 275.94,
+      "end": 276.52
+    },
+    {
+      "word": "production",
+      "start": 276.52,
+      "end": 277.1
+    },
+    {
+      "word": "service.",
+      "start": 277.1,
+      "end": 277.66
+    },
+    {
+      "word": "The",
+      "start": 278.0,
+      "end": 278.5
+    },
+    {
+      "word": "durable",
+      "start": 278.5,
+      "end": 278.84
+    },
+    {
+      "word": "unit",
+      "start": 278.84,
+      "end": 279.28
+    },
+    {
+      "word": "is",
+      "start": 279.28,
+      "end": 279.74
+    },
+    {
+      "word": "an",
+      "start": 279.74,
+      "end": 279.9
+    },
+    {
+      "word": "isolated",
+      "start": 279.9,
+      "end": 280.5
+    },
+    {
+      "word": "run",
+      "start": 280.5,
+      "end": 280.82
+    },
+    {
+      "word": "directory,",
+      "start": 280.82,
+      "end": 281.34
+    },
+    {
+      "word": "so",
+      "start": 281.34,
+      "end": 282.08
+    },
+    {
+      "word": "the",
+      "start": 282.08,
+      "end": 282.26
+    },
+    {
+      "word": "next",
+      "start": 282.26,
+      "end": 282.52
+    },
+    {
+      "word": "scaling",
+      "start": 282.52,
+      "end": 282.9
+    },
+    {
+      "word": "step",
+      "start": 282.9,
+      "end": 283.26
+    },
+    {
+      "word": "is",
+      "start": 283.26,
+      "end": 283.7
+    },
+    {
+      "word": "multiple",
+      "start": 283.7,
+      "end": 284.18
+    },
+    {
+      "word": "single",
+      "start": 284.18,
+      "end": 284.68
+    },
+    {
+      "word": "-rider",
+      "start": 284.68,
+      "end": 285.0
+    },
+    {
+      "word": "workers",
+      "start": 285.0,
+      "end": 285.46
+    },
+    {
+      "word": "behind",
+      "start": 285.46,
+      "end": 286.02
+    },
+    {
+      "word": "a",
+      "start": 286.02,
+      "end": 286.32
+    },
+    {
+      "word": "queue",
+      "start": 286.32,
+      "end": 286.58
+    },
+    {
+      "word": "while",
+      "start": 286.58,
+      "end": 287.34
+    },
+    {
+      "word": "preserving",
+      "start": 287.34,
+      "end": 287.86
+    },
+    {
+      "word": "the",
+      "start": 287.86,
+      "end": 288.08
+    },
+    {
+      "word": "same",
+      "start": 288.08,
+      "end": 288.32
+    },
+    {
+      "word": "contract,",
+      "start": 288.32,
+      "end": 288.86
+    },
+    {
+      "word": "approval,",
+      "start": 289.16,
+      "end": 289.72
+    },
+    {
+      "word": "and",
+      "start": 289.98,
+      "end": 290.34
+    },
+    {
+      "word": "verification",
+      "start": 290.34,
+      "end": 290.88
+    },
+    {
+      "word": "boundaries.",
+      "start": 290.88,
+      "end": 291.58
+    },
+    {
+      "word": "That",
+      "start": 291.92,
+      "end": 292.24
+    },
+    {
+      "word": "is",
+      "start": 292.24,
+      "end": 292.48
+    },
+    {
+      "word": "SourceMender.",
+      "start": 292.48,
+      "end": 293.42
+    },
+    {
+      "word": "Bright",
+      "start": 293.82,
+      "end": 294.44
+    },
+    {
+      "word": "Data",
+      "start": 294.44,
+      "end": 294.74
+    },
+    {
+      "word": "makes",
+      "start": 294.74,
+      "end": 295.3
+    },
+    {
+      "word": "the",
+      "start": 295.3,
+      "end": 295.48
+    },
+    {
+      "word": "collector",
+      "start": 295.48,
+      "end": 295.88
+    },
+    {
+      "word": "adaptive,",
+      "start": 295.88,
+      "end": 296.58
+    },
+    {
+      "word": "and",
+      "start": 296.98,
+      "end": 297.44
+    },
+    {
+      "word": "SourceMender",
+      "start": 297.44,
+      "end": 298.16
+    },
+    {
+      "word": "makes",
+      "start": 298.16,
+      "end": 298.64
+    },
+    {
+      "word": "the",
+      "start": 298.64,
+      "end": 298.8
+    },
+    {
+      "word": "adaptation",
+      "start": 298.8,
+      "end": 299.38
+    },
+    {
+      "word": "safe",
+      "start": 299.38,
+      "end": 300.12
+    },
+    {
+      "word": "to",
+      "start": 300.12,
+      "end": 300.46
+    },
+    {
+      "word": "trust.",
+      "start": 300.46,
+      "end": 300.8
+    }
+  ]
+}
