@@ -12,11 +12,17 @@ evidence and replays the validator instead of trusting a receipt.
 
 ## Demo video
 
-Watch the 6:32 Bright Data demonstration,
+Watch the 6:32 long-form Bright Data demonstration,
 [SourceMender: The Scraper That Heals Itself](https://www.youtube.com/watch?v=I7_fNpiN6uQ).
 The 4K presentation master is intentionally kept outside this source repository;
 the repository contains the deterministic collection, repair, and verification
 code used by the demonstration.
+
+The official submission form caps its YouTube demo at three minutes. A dedicated
+2:41.917 judge cut has passed media QA and is ready for upload; until its YouTube
+link is available, the film above remains the long-form presentation rather than
+the form submission. See the current [readiness audit](docs/submission-readiness.source-notes.md)
+and [form draft](docs/submission-form-draft.md).
 
 A self-contained alternative lives in this repository: the interactive React
 evidence experience replays the verified live run (Run → Approve → Verify),

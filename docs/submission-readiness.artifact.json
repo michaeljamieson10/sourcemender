@@ -5,12 +5,12 @@
     "surface": "report",
     "title": "SourceMender Submission Readiness",
     "description": "An evidence-backed readiness check for the Into the Scrape-Verse submission.",
-    "generatedAt": "2026-08-18T02:07:24Z",
+    "generatedAt": "2026-08-20T12:56:44Z",
     "charts": [
       {
         "id": "readiness_chart",
         "title": "Submission requirements by status",
-        "subtitle": "Eleven mandatory technical and administrative gates reviewed on August 18, 2026.",
+        "subtitle": "Eleven mandatory technical and administrative gates reviewed on August 20, 2026.",
         "type": "bar",
         "dataset": "readiness_counts",
         "sourceId": "submission_readiness_audit",
@@ -41,7 +41,7 @@
       {
         "id": "requirement_matrix",
         "title": "Official requirement matrix",
-        "subtitle": "Mandatory technical and administrative gates reviewed on August 18, 2026.",
+        "subtitle": "Mandatory technical and administrative gates reviewed on August 20, 2026.",
         "dataset": "requirements",
         "sourceId": "submission_readiness_audit",
         "defaultSort": {
@@ -84,13 +84,13 @@
         "id": "executive_summary",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Executive Summary\n\n- **The technical package is ready.** SourceMender has a clear README, custom Bright Data Scraper Studio proof, example structured output, a verified 4K demo, reproducible evidence, and the required AI-assistance disclosure.\n- **Two formal gates remain.** The repository is intentionally private, while the rules require a public repository at submission; the official submission form is not yet live.\n- **One owner check remains.** Registration cannot be proven from the repository. The owner should confirm registration, and every member must register individually if this is a team entry.\n- **The honest verdict is ready to submit, not already submitted.** Keep the repository private now, then make it public only with explicit owner approval when the form opens and file the entry by August 23."
+        "body": "## Executive Summary\n\n- **The engineering package is green.** The full Rust submission gate, React production build, Playwright suite (43 passed, 1 intentional mobile skip), dependency audits, repository integrity check, and full-history secret scan all passed on August 20.\n- **The new video limit is covered locally.** The live form requires a YouTube demo no longer than three minutes. A 2:41.917 1080p cut with English captions, provenance, and a clean full decode is ready for upload; the existing 6:32 film is long-form material, not the form submission.\n- **Registration is confirmed.** The Google Forms receipt records Michael Jamieson as an individual entrant with team name Solo.\n- **Three owner-controlled gates remain.** Upload and verify the short YouTube video, explicitly make the repository public, and file the now-open form.\n- **The honest verdict is engineering-ready, not submitted.** The form gives an exact deadline of 8 p.m. BST on Sunday, August 23, 2026 (19:00 UTC); submit early and retain the emailed response copy."
       },
       {
         "id": "readiness_visual_intro",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Eight of eleven gates are already closed\n\nEight reviewed requirements are complete. The three remaining gates are not missing engineering work: one is the deliberate private-repository instruction, one needs owner confirmation, and one depends on the organizers publishing the submission form. The chart shows the count in each state; the table that follows identifies every requirement and its evidence."
+        "body": "## Eight of eleven gates are closed\n\nEight reviewed requirements are complete. The remaining three are explicit delivery actions rather than code defects: upload the already prepared short demo, make the repository public with owner authorization, and submit the open form. The chart shows each state; the table that follows identifies every requirement and its evidence."
       },
       {
         "id": "readiness_visual",
@@ -118,24 +118,24 @@
         "id": "next_steps",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Finish the two external gates\n\n1. Confirm that the owner is registered; if this is a team, confirm that every member registered individually and that no one is on another team.\n2. When the official submission form appears, explicitly authorize changing the GitHub repository from private to public.\n3. Submit the repository, 4K demo, project description, example output, and Scraper Studio explanation before submissions close on August 23.\n4. Open the public repository and video in a signed-out browser before filing, then save the submission receipt."
+        "body": "## Finish the three owner-controlled gates\n\n1. Upload the prepared 2:41.917 submission cut and English captions to YouTube, wait for 1080p processing, and verify the link signed out.\n2. Explicitly authorize changing the GitHub repository from private to public, then verify the repository signed out.\n3. Use `docs/submission-form-draft.md` to file the open form before 8 p.m. BST on Sunday, August 23 (19:00 UTC), then retain the emailed response copy."
       },
       {
         "id": "further_questions",
         "type": "markdown",
-        "body": "## One question only the owner can close\n\nHas the individual registration form already been submitted for the owner and, if applicable, every team member? Nothing in the repository can establish that administrative fact."
+        "body": "## Owner-only submission fields\n\nRegistration, individual status, and the Solo team name are confirmed by the Google Forms receipt. The repository still cannot supply the owner's required first-person Bright Data ratings and feedback; those answers remain deliberately unfilled in `docs/submission-form-draft.md`."
       },
       {
         "id": "caveats",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Caveats that keep the claim credible\n\nThe checked-in evidence proves one controlled live repair on one official public page; it does not prove universal repair success or production-scale reliability. The visible official pages say submissions close August 23 but do not publish an exact closing time or timezone, so the project should submit early and avoid citing a precise time. The optional LinkedIn Daily Bugle post is a prize opportunity, not a core eligibility requirement."
+        "body": "## Caveats that keep the claim credible\n\nThe checked-in evidence proves one controlled live repair on one official public page; it does not prove universal repair success or production-scale reliability. The submission form now supplies the precise deadline—8 p.m. BST on August 23—even though the overview and schedule still show only the date. The optional LinkedIn Daily Bugle post is a prize opportunity, not a core eligibility requirement."
       }
     ]
   },
   "snapshot": {
     "version": 1,
-    "generatedAt": "2026-08-18T02:07:24Z",
+    "generatedAt": "2026-08-20T12:56:44Z",
     "status": "ready",
     "datasets": {
       "readiness_counts": [
@@ -146,19 +146,19 @@
           "total_reviewed": 11
         },
         {
+          "status": "Upload pending",
+          "count": 1,
+          "share": 0.0909090909,
+          "total_reviewed": 11
+        },
+        {
           "status": "Private by instruction",
           "count": 1,
           "share": 0.0909090909,
           "total_reviewed": 11
         },
         {
-          "status": "Owner confirmation",
-          "count": 1,
-          "share": 0.0909090909,
-          "total_reviewed": 11
-        },
-        {
-          "status": "Form unavailable",
+          "status": "Submission pending",
           "count": 1,
           "share": 0.0909090909,
           "total_reviewed": 11
@@ -198,8 +198,8 @@
         {
           "order": 6,
           "requirement": "Demo video",
-          "status": "Ready",
-          "evidence": "6:32 YouTube demo with processed 2160p."
+          "status": "Upload pending",
+          "evidence": "2:41.917 1080p cut and English captions passed full decode; YouTube upload and signed-out verification remain."
         },
         {
           "order": 7,
@@ -222,14 +222,14 @@
         {
           "order": 10,
           "requirement": "Participant registration",
-          "status": "Owner confirmation needed",
-          "evidence": "External owner/team-member confirmation required."
+          "status": "Ready",
+          "evidence": "Google Forms receipt confirms Michael Jamieson registered as an individual entrant with team name Solo."
         },
         {
           "order": 11,
           "requirement": "Official submission form",
-          "status": "Not yet available",
-          "evidence": "Organizer has not published the form yet."
+          "status": "Open; not submitted",
+          "evidence": "Official form is open and closes at 8 p.m. BST on August 23; no submission receipt is present."
         }
       ]
     },
@@ -240,13 +240,13 @@
       "id": "submission_readiness_audit",
       "path": "docs/submission-readiness.source-notes.md",
       "label": "SourceMender submission-readiness audit",
-      "description": "Reconciles official competition requirements with the reviewed repository, live evidence, test results, and 4K demo status.",
+      "description": "Reconciles official competition requirements and live form fields with the reviewed repository, evidence, test results, and compliant-demo delivery status.",
       "query": {
         "engine": "sqlite",
         "language": "sql",
         "description": "Counts the eleven reviewed requirement rows by their audited readiness status.",
-        "executed_at": "2026-08-18T02:10:42Z",
-        "sql": "WITH requirement_status(status) AS (VALUES ('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Private by instruction'),('Owner confirmation'),('Form unavailable')) SELECT status, COUNT(*) AS count, CAST(COUNT(*) AS REAL) / (SELECT COUNT(*) FROM requirement_status) AS share, (SELECT COUNT(*) FROM requirement_status) AS total_reviewed FROM requirement_status GROUP BY status ORDER BY count DESC, status;"
+        "executed_at": "2026-08-20T12:56:44Z",
+        "sql": "WITH requirement_status(status) AS (VALUES ('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Upload pending'),('Ready'),('Ready'),('Private by instruction'),('Ready'),('Submission pending')) SELECT status, COUNT(*) AS count, CAST(COUNT(*) AS REAL) / (SELECT COUNT(*) FROM requirement_status) AS share, (SELECT COUNT(*) FROM requirement_status) AS total_reviewed FROM requirement_status GROUP BY status ORDER BY count DESC, status;"
       }
     }
   ]

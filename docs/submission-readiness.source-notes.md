@@ -1,6 +1,6 @@
 # SourceMender submission-readiness source notes
 
-Audit snapshot: August 18, 2026 at 02:07 UTC.
+Audit snapshot: August 20, 2026 at 12:56 UTC.
 
 ## Reporting job
 
@@ -8,10 +8,11 @@ Audit snapshot: August 18, 2026 at 02:07 UTC.
 - Audience: project owner preparing the official submission.
 - Decision: whether the technical package is complete and which remaining actions
   are still required for formal eligibility.
-- Scope: official rules and schedule, current private GitHub repository, checked-in
-  live evidence, 4K demo, local build/test results, and repository safety.
+- Scope: official rules, schedule, and live submission form; current private
+  GitHub repository; checked-in live evidence; long-form and compliant short-demo
+  media; local build/test results; and repository safety.
 - Baseline: the mandatory submission and participation requirements visible on the
-  official event pages on August 18, 2026.
+  official event pages and submission form on August 20, 2026.
 - Success criterion: every technical requirement has direct evidence, any external
   or user-controlled gate is explicit, and no unsupported claim is presented as
   submission-ready.
@@ -24,18 +25,24 @@ Audit snapshot: August 18, 2026 at 02:07 UTC.
 - Official resources: <https://www.wemakedevs.org/hackathons/scrape-verse/resources>
 - Kickoff guide: <https://www.wemakedevs.org/blogs/scrape-verse-kick-off>
 - Registration form: <https://forms.gle/sDXYyuaDTPwhWtca7>
+- Submission form: <https://forms.gle/iQf2SjHQViSJaRAv7>
 
-The visible official pages say submissions close on August 23, 2026. They do not
-state an exact closing time or timezone. The submission form was not yet visible
-on the competition page at the audit time.
+The overview and schedule say submissions close on August 23, 2026. The now-open
+submission form supplies the precise deadline: 8 p.m. BST on Sunday, August 23,
+which is 19:00 UTC. It requires a public GitHub repository and a YouTube video no
+longer than three minutes. It also asks for the project and Scraper Studio story,
+track selection, and required first-person product feedback.
 
 ## Repository and evidence reviewed
 
 - Repository: <https://github.com/michaeljamieson10/sourcemender>
-- Audit base commit: `e6b0557cec54a97f62b075a88229366dc2028346`
+- Audit base commit: `9f76f5f904dd4886d900ab07db27a3aa4038f7cf`
 - Repository created: August 17, 2026 at 15:28 UTC.
 - First commit: August 17, 2026 at 15:27 UTC.
-- 4K demo: <https://www.youtube.com/watch?v=I7_fNpiN6uQ>
+- Long-form 4K demo: <https://www.youtube.com/watch?v=I7_fNpiN6uQ>
+- Submission-demo delivery: a separate 2:41.917 1080p cut with English captions,
+  source hashes, exact edit ranges, and rebuild scripts, prepared outside the
+  source repository for YouTube upload.
 - Custom Scraper Studio collector: `c_msxk8bqf29gzigb16j`.
 - Live accepted document:
   `evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json`
@@ -56,24 +63,37 @@ on the competition page at the audit time.
   were filled and the semantic payload was stable after excluding the volatile
   extraction timestamp.
 - One independent post-heal collection passed in 1.635 seconds.
-- The full Rust workspace test gate passed with zero failures.
-- Formatting and clippy checks passed with warnings denied.
-- Offline fixture reproduction and clean-archive evidence recomputation passed.
-- The tracked repository and full Git history passed secret-shape and repository-
-  identity scans. No GitHub Actions workflow is present.
+- The Google Forms registration receipt dated August 4 confirms Michael Jamieson
+  registered as an individual entrant with team name Solo. The receipt remains
+  private and is not copied into this repository.
+- `make submission-check` passed: formatting, warning-denied Clippy, debug and
+  release tests, Rust 1.88 MSRV tests and doctests, warning-free public and
+  private docs, evidence recomputation, dependency policy, and current RustSec
+  advisories.
+- The React experience passed a clean install and production build. The
+  Playwright suite reported 43 passed and one intentional mobile skip for the
+  desktop-only section-navigation affordance. Production-only and full npm
+  audits both reported zero vulnerabilities.
+- Git object integrity and the full-history secret scan passed. No GitHub Actions
+  workflow is present.
 - The repository is private by explicit owner instruction. It was not made public
-  during this audit.
-- The unlisted demo is 3840 by 2160, 6 minutes 32 seconds, and YouTube reports a
-  processed 2160p rendition.
+  during this audit; GitHub metadata confirms `visibility: private` at the audit
+  base commit.
+- The existing unlisted 4K film is 6 minutes 32 seconds and therefore exceeds the
+  submission form's new three-minute limit.
+- The new submission cut is 2:41.917, H.264 1920 by 1080 at 24 fps with AAC 48 kHz
+  stereo. It passed full decode, measures -16.6 LUFS integrated with a -1.3 dBFS
+  true peak, and carries an English SRT track. Its SHA-256 is
+  `5e3cbf78cf6297f1e8cd9433ab68a45d0557f150964ba4a1d1f9e162daf4147f`.
 
 ## Claim boundaries
 
 The evidence supports one controlled live repair on one official public page. It
 does not establish universal repair success, production-scale reliability, or an
 always-heals claim. The official page was selected by the operator; it was not a
-discovery hit. The extracted document contains a normalized exact deadline time,
-but the visible official pages support only the August 23 closing date, not an
-exact time or timezone.
+discovery hit. The extracted document contains a normalized exact deadline time;
+that record remains separate from the submission deadline, whose exact 8 p.m.
+BST time now comes directly from the live organizer form.
 
 ## Report construction notes
 
