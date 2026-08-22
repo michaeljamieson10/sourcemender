@@ -1,6 +1,6 @@
 # SourceMender submission-readiness source notes
 
-Audit snapshot: August 20, 2026 at 12:56 UTC.
+Audit snapshot: August 22, 2026 at 12:07 UTC.
 
 ## Reporting job
 
@@ -12,7 +12,7 @@ Audit snapshot: August 20, 2026 at 12:56 UTC.
   GitHub repository; checked-in live evidence; long-form and compliant short-demo
   media; local build/test results; and repository safety.
 - Baseline: the mandatory submission and participation requirements visible on the
-  official event pages and submission form on August 20, 2026.
+  official event pages and submission form on August 22, 2026.
 - Success criterion: every technical requirement has direct evidence, any external
   or user-controlled gate is explicit, and no unsupported claim is presented as
   submission-ready.
@@ -36,13 +36,13 @@ track selection, and required first-person product feedback.
 ## Repository and evidence reviewed
 
 - Repository: <https://github.com/michaeljamieson10/sourcemender>
-- Audit base commit: `9f76f5f904dd4886d900ab07db27a3aa4038f7cf`
+- Audit base commit: `50b4a6937eac371fde232b2d9e0dc7512aef08b1`
 - Repository created: August 17, 2026 at 15:28 UTC.
 - First commit: August 17, 2026 at 15:27 UTC.
 - Long-form 4K demo: <https://www.youtube.com/watch?v=I7_fNpiN6uQ>
-- Submission-demo delivery: a separate 2:41.917 1080p cut with English captions,
-  source hashes, exact edit ranges, and rebuild scripts, prepared outside the
-  source repository for YouTube upload.
+- Submission demo: <https://www.youtube.com/watch?v=Ia-rhxeVdFU>, a 2:41.917
+  1080p cut with a separately preserved English SRT, source hashes, exact edit
+  ranges, and rebuild scripts.
 - Custom Scraper Studio collector: `c_msxk8bqf29gzigb16j`.
 - Live accepted document:
   `evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json`
@@ -66,25 +66,28 @@ track selection, and required first-person product feedback.
 - The Google Forms registration receipt dated August 4 confirms Michael Jamieson
   registered as an individual entrant with team name Solo. The receipt remains
   private and is not copied into this repository.
-- `make submission-check` passed: formatting, warning-denied Clippy, debug and
+- On August 22, `make submission-check` passed: formatting, warning-denied Clippy, debug and
   release tests, Rust 1.88 MSRV tests and doctests, warning-free public and
   private docs, evidence recomputation, dependency policy, and current RustSec
   advisories.
-- The React experience passed a clean install and production build. The
+- On August 22, the React experience passed a clean install and production build. The
   Playwright suite reported 43 passed and one intentional mobile skip for the
   desktop-only section-navigation affordance. Production-only and full npm
   audits both reported zero vulnerabilities.
-- Git object integrity and the full-history secret scan passed. No GitHub Actions
+- On August 22, Git object integrity and the full-history secret scan passed. No GitHub Actions
   workflow is present.
-- The repository is private by explicit owner instruction. It was not made public
-  during this audit; GitHub metadata confirms `visibility: private` at the audit
-  base commit.
+- The repository remains private pending explicit owner authorization. GitHub
+  metadata confirms `visibility: private` at the audit base commit.
 - The existing unlisted 4K film is 6 minutes 32 seconds and therefore exceeds the
   submission form's new three-minute limit.
 - The new submission cut is 2:41.917, H.264 1920 by 1080 at 24 fps with AAC 48 kHz
   stereo. It passed full decode, measures -16.6 LUFS integrated with a -1.3 dBFS
   true peak, and carries an English SRT track. Its SHA-256 is
   `5e3cbf78cf6297f1e8cd9433ab68a45d0557f150964ba4a1d1f9e162daf4147f`.
+- The short demo is live unlisted, signed-out accessible, embeddable, and fully
+  processed. YouTube exposes a 1080p rendition and automatic English captions;
+  the reviewed human-authored SRT remains in the local delivery package rather
+  than as a manually uploaded YouTube track.
 
 ## Claim boundaries
 

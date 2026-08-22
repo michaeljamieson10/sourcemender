@@ -16,7 +16,7 @@ owner identity, registration, or first-person product feedback.
 | Tracks | Best Use of Bright Data; Best UI; Best Clean Code |
 | GitHub link | `https://github.com/michaeljamieson10/sourcemender` |
 | Deployed link | Optional; leave blank unless a public deployment is deliberately created and verified |
-| YouTube demo | `[OWNER: upload the prepared 2:41.917 cut, verify it signed out at 1080p, then paste the URL]` |
+| YouTube demo | `https://www.youtube.com/watch?v=Ia-rhxeVdFU` |
 | LinkedIn post | Optional; add only a public qualifying post that tags WeMakeDevs and Bright Data |
 
 ### What does your project do?
@@ -61,9 +61,12 @@ These are subjective questions to answer in the owner's own words:
 ## Final preflight
 
 1. Registration is confirmed as an individual/Solo entry by the August 4 receipt.
-2. Upload the sub-three-minute demo and its English captions; wait for 1080p.
-3. Explicitly authorize making the repository public.
-4. Open the repository and video in a signed-out browser.
-5. Re-run `make submission-check` and the React build/browser suite at the final
-   commit.
+2. The 2:41.917 demo is uploaded unlisted, processed at 1080p, and verified in a
+   signed-out browser. Automatic English captions are available; the reviewed SRT
+   remains in the local delivery package if a manual caption track is desired.
+3. Explicitly authorize making the repository public, then verify it signed out.
+4. `make submission-check`, the clean React build/browser suite, repository
+   integrity, full-history secret scan, and dependency audits passed on August 22.
+5. Answer the five required Bright Data feedback questions in the owner's own
+   words.
 6. Submit before 19:00 UTC on August 23 and retain the emailed response copy.

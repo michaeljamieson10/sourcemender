@@ -5,12 +5,12 @@
     "surface": "report",
     "title": "SourceMender Submission Readiness",
     "description": "An evidence-backed readiness check for the Into the Scrape-Verse submission.",
-    "generatedAt": "2026-08-20T12:56:44Z",
+    "generatedAt": "2026-08-22T12:07:24Z",
     "charts": [
       {
         "id": "readiness_chart",
         "title": "Submission requirements by status",
-        "subtitle": "Eleven mandatory technical and administrative gates reviewed on August 20, 2026.",
+        "subtitle": "Eleven mandatory technical and administrative gates reviewed on August 22, 2026.",
         "type": "bar",
         "dataset": "readiness_counts",
         "sourceId": "submission_readiness_audit",
@@ -41,7 +41,7 @@
       {
         "id": "requirement_matrix",
         "title": "Official requirement matrix",
-        "subtitle": "Mandatory technical and administrative gates reviewed on August 20, 2026.",
+        "subtitle": "Mandatory technical and administrative gates reviewed on August 22, 2026.",
         "dataset": "requirements",
         "sourceId": "submission_readiness_audit",
         "defaultSort": {
@@ -84,13 +84,13 @@
         "id": "executive_summary",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Executive Summary\n\n- **The engineering package is green.** The full Rust submission gate, React production build, Playwright suite (43 passed, 1 intentional mobile skip), dependency audits, repository integrity check, and full-history secret scan all passed on August 20.\n- **The new video limit is covered locally.** The live form requires a YouTube demo no longer than three minutes. A 2:41.917 1080p cut with English captions, provenance, and a clean full decode is ready for upload; the existing 6:32 film is long-form material, not the form submission.\n- **Registration is confirmed.** The Google Forms receipt records Michael Jamieson as an individual entrant with team name Solo.\n- **Three owner-controlled gates remain.** Upload and verify the short YouTube video, explicitly make the repository public, and file the now-open form.\n- **The honest verdict is engineering-ready, not submitted.** The form gives an exact deadline of 8 p.m. BST on Sunday, August 23, 2026 (19:00 UTC); submit early and retain the emailed response copy."
+        "body": "## Executive Summary\n\n- **The engineering package is green.** The full Rust submission gate, React production build, Playwright suite (43 passed, 1 intentional mobile skip), dependency audits, repository integrity check, and full-history secret scan all passed on August 22.\n- **The video gate is closed.** The live form requires a YouTube demo no longer than three minutes. The 2:41.917 judge cut is live unlisted, signed-out accessible, processed at 1080p, and exposes automatic English captions; the reviewed human-authored SRT and media provenance remain in the local delivery package. The existing 6:32 film is supplementary long-form material.\n- **Registration is confirmed.** The Google Forms receipt records Michael Jamieson as an individual entrant with team name Solo.\n- **Two owner-controlled gates remain.** Explicitly make the repository public and file the open form with the owner's required first-person feedback.\n- **The honest verdict is engineering-ready, not submitted.** The form gives an exact deadline of 8 p.m. BST on Sunday, August 23, 2026 (19:00 UTC); submit early and retain the emailed response copy."
       },
       {
         "id": "readiness_visual_intro",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Eight of eleven gates are closed\n\nEight reviewed requirements are complete. The remaining three are explicit delivery actions rather than code defects: upload the already prepared short demo, make the repository public with owner authorization, and submit the open form. The chart shows each state; the table that follows identifies every requirement and its evidence."
+        "body": "## Nine of eleven gates are closed\n\nNine reviewed requirements are complete. The remaining two are explicit owner actions rather than code defects: make the repository public and submit the open form with the owner's first-person feedback. The chart shows each state; the table that follows identifies every requirement and its evidence."
       },
       {
         "id": "readiness_visual",
@@ -118,7 +118,7 @@
         "id": "next_steps",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Finish the three owner-controlled gates\n\n1. Upload the prepared 2:41.917 submission cut and English captions to YouTube, wait for 1080p processing, and verify the link signed out.\n2. Explicitly authorize changing the GitHub repository from private to public, then verify the repository signed out.\n3. Use `docs/submission-form-draft.md` to file the open form before 8 p.m. BST on Sunday, August 23 (19:00 UTC), then retain the emailed response copy."
+        "body": "## Finish the two owner-controlled gates\n\n1. Explicitly authorize changing the GitHub repository from private to public, then verify the repository signed out.\n2. Answer the five required Bright Data feedback questions in the owner's own words and use `docs/submission-form-draft.md` to file the open form before 8 p.m. BST on Sunday, August 23 (19:00 UTC), then retain the emailed response copy."
       },
       {
         "id": "further_questions",
@@ -135,20 +135,14 @@
   },
   "snapshot": {
     "version": 1,
-    "generatedAt": "2026-08-20T12:56:44Z",
+    "generatedAt": "2026-08-22T12:07:24Z",
     "status": "ready",
     "datasets": {
       "readiness_counts": [
         {
           "status": "Ready",
-          "count": 8,
-          "share": 0.7272727273,
-          "total_reviewed": 11
-        },
-        {
-          "status": "Upload pending",
-          "count": 1,
-          "share": 0.0909090909,
+          "count": 9,
+          "share": 0.8181818182,
           "total_reviewed": 11
         },
         {
@@ -198,8 +192,8 @@
         {
           "order": 6,
           "requirement": "Demo video",
-          "status": "Upload pending",
-          "evidence": "2:41.917 1080p cut and English captions passed full decode; YouTube upload and signed-out verification remain."
+          "status": "Ready",
+          "evidence": "The 2:41.917 demo is live unlisted, signed-out accessible, processed at 1080p, and exposes automatic English captions; its reviewed SRT and provenance remain preserved locally."
         },
         {
           "order": 7,
@@ -245,8 +239,8 @@
         "engine": "sqlite",
         "language": "sql",
         "description": "Counts the eleven reviewed requirement rows by their audited readiness status.",
-        "executed_at": "2026-08-20T12:56:44Z",
-        "sql": "WITH requirement_status(status) AS (VALUES ('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Upload pending'),('Ready'),('Ready'),('Private by instruction'),('Ready'),('Submission pending')) SELECT status, COUNT(*) AS count, CAST(COUNT(*) AS REAL) / (SELECT COUNT(*) FROM requirement_status) AS share, (SELECT COUNT(*) FROM requirement_status) AS total_reviewed FROM requirement_status GROUP BY status ORDER BY count DESC, status;"
+        "executed_at": "2026-08-22T12:07:24Z",
+        "sql": "WITH requirement_status(status) AS (VALUES ('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Private by instruction'),('Ready'),('Submission pending')) SELECT status, COUNT(*) AS count, CAST(COUNT(*) AS REAL) / (SELECT COUNT(*) FROM requirement_status) AS share, (SELECT COUNT(*) FROM requirement_status) AS total_reviewed FROM requirement_status GROUP BY status ORDER BY count DESC, status;"
       }
     }
   ]
