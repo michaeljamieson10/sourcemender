@@ -10,7 +10,19 @@ Every payload, validation report, repair request, proposal, approval, and final
 document is fingerprinted. `sourcemender signal verify` re-hashes the stored
 evidence and replays the validator instead of trusting a receipt.
 
-## Demo video
+## Videos
+
+### Start here: the SourceMender story
+
+[![Watch SourceMender: The Scraper That Heals Itself on YouTube](https://img.youtube.com/vi/I7_fNpiN6uQ/maxresdefault.jpg)](https://youtu.be/I7_fNpiN6uQ)
+
+▶ **[Watch “SourceMender: The Scraper That Heals Itself” on YouTube](https://youtu.be/I7_fNpiN6uQ)**
+
+This presentation is the explanation-first introduction: why self-healing
+scrapers need a deterministic evidence gate, how SourceMender works with Bright
+Data, and what the verified repair looks like end to end.
+
+### Then see the product work
 
 [![Play the 64-second SourceMender Playwright walkthrough](apps/evidence-experience/public/media/sourcemender-functional-walkthrough-poster.png)](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)
 
@@ -25,12 +37,10 @@ The earlier 2:42 judge demo,
 [SourceMender: A Deterministic Gate for Self-Healing Scrapers](https://www.youtube.com/watch?v=Ia-rhxeVdFU),
 remains available on YouTube.
 
-The longer 6:32 Bright Data presentation,
-[SourceMender: The Scraper That Heals Itself](https://www.youtube.com/watch?v=I7_fNpiN6uQ),
-remains available as supplementary material. The 4K presentation master is
-intentionally kept outside this source repository; the repository contains the
-deterministic collection, repair, and verification code used by both demos. See
-the current [readiness audit](docs/submission-readiness.source-notes.md) and
+The 4K presentation master is intentionally kept outside this source
+repository; the repository contains the deterministic collection, repair, and
+verification code used by both demos. See the current
+[readiness audit](docs/submission-readiness.source-notes.md) and
 [form draft](docs/submission-form-draft.md).
 
 A self-contained alternative lives in this repository: the interactive React
