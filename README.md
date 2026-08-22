@@ -24,14 +24,14 @@ Data, and what the verified repair looks like end to end.
 
 ### Then see the product work
 
-[![Play the 64-second SourceMender Playwright walkthrough](apps/evidence-experience/public/media/sourcemender-functional-walkthrough-poster.png)](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)
+[![Watch the 64-second SourceMender Playwright walkthrough on YouTube](https://img.youtube.com/vi/I-wdyLsXuuA/maxresdefault.jpg)](https://youtu.be/I-wdyLsXuuA)
 
-▶ **[Play the 64-second Playwright-only judge walkthrough](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)**
+▶ **[Watch “SourceMender in 64 Seconds: Run → Approve → Verify” on YouTube](https://youtu.be/I-wdyLsXuuA)**
 
-The front-page demo is the complete Run → Approve → Verify walkthrough. It is
-checked into this repository as a browser-compatible 1080p H.264 MP4, includes
-English captions in the interactive evidence experience, and contains no
-MiniMax/H3 animation or other generated interstitial.
+The short demo is the complete Run → Approve → Verify walkthrough. The 1080p
+YouTube version contains no MiniMax/H3 animation or other generated
+interstitial. The exact H.264 MP4 remains checked into this repository for the
+offline interactive evidence experience, where English captions are included.
 
 The earlier 2:42 judge demo,
 [SourceMender: A Deterministic Gate for Self-Healing Scrapers](https://www.youtube.com/watch?v=Ia-rhxeVdFU),
@@ -45,8 +45,8 @@ verification code used by both demos. See the current
 
 A self-contained alternative lives in this repository: the interactive React
 evidence experience replays the verified live run (Run → Approve → Verify),
-and embeds a narrated, captioned
-[64-second Playwright-only judge walkthrough](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)
+and embeds the same narrated, captioned
+[64-second Playwright-only judge walkthrough](apps/evidence-experience/README.md)
 served locally from
 [apps/evidence-experience/public/media/](apps/evidence-experience/public/media/),
 with its checked-in provenance alongside it and the source-review receipts in
