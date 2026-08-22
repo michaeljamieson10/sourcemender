@@ -1,0 +1,43 @@
+{
+  "schema_version": "sourcemender.submission-demo-provenance.v2",
+  "created_at": "2026-08-22T14:11:45Z",
+  "purpose": "Repository copy of the Playwright-only judge walkthrough with every MiniMax/H3 animation segment removed.",
+  "output": {
+    "path": "sourcemender-judge-demo-playwright-only-64s.mp4",
+    "sha256": "bab540cb74274c31414ece76cfef02fa585708f907f7af892beb6010d8f1d5a1",
+    "size_bytes": 8482955,
+    "duration_seconds": 64.12,
+    "video": "H.264 High, 1920x1080, 25 fps, yuv420p",
+    "audio": "AAC LC, 48 kHz stereo, copied without re-encoding",
+    "integrated_loudness_lufs": -19.5,
+    "true_peak_dbfs": -1.2,
+    "full_decode": "pass",
+    "video_frames_read": 1603,
+    "audio_frames_read": 3002
+  },
+  "source": {
+    "path": "sourcemender-functional-walkthrough-64s.mp4",
+    "sha256": "566b3ea71cdc2f27f9f68430d0b08a18011acbc9f3d5bf81abe6c91620ae010f",
+    "role": "sole video and audio source",
+    "description": "Reviewed candidate-04 Playwright-driven narrated walkthrough."
+  },
+  "captions": {
+    "path": "sourcemender-functional-walkthrough-64s.en.vtt",
+    "sha256": "396933b7570b2204eafb2a2167dddb498d2dfcf99c5a69bcf913b957affdcc9b",
+    "language": "English",
+    "cues": 18
+  },
+  "transform": {
+    "tool": "ffmpeg 8.0.1-3ubuntu2",
+    "video_filter": "scale=1728:1080:flags=lanczos,pad=1920:1080:96:0:color=0x07111f",
+    "video_encode": "libx264 preset slow CRF 18 High profile level 4.1 yuv420p",
+    "audio_policy": "stream copy",
+    "container_policy": "MP4 with fast-start metadata",
+    "content_policy": "One continuous source from 0.000 through 64.120 seconds; no cuts, inserts, generated animation, or replacement audio."
+  },
+  "review": {
+    "visual_timeline": "pass: SourceMender Playwright interface only",
+    "browser": "pass: Chromium metadata, start playback, 62-second seek, resumed playback, and captions",
+    "media_error": null
+  }
+}

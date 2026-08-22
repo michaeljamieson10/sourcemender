@@ -145,7 +145,7 @@ test('the local walkthrough recording is embedded with captions and transcript',
   const watch = page.locator('.demo-watch')
   await watch.scrollIntoViewIfNeeded()
   await expect(watch.getByRole('heading', { name: 'Prefer to watch it run?' })).toBeVisible()
-  await expect(watch.getByText('64-second functional walkthrough')).toBeVisible()
+  await expect(watch.getByText('64-second Playwright walkthrough')).toBeVisible()
 
   // A real local HTML5 player: controls, no autoplay, local poster, local
   // MP4 source, and a captions track — no remote dependency.
@@ -154,13 +154,15 @@ test('the local walkthrough recording is embedded with captions and transcript',
   await expect(video).toHaveAttribute('preload', 'metadata')
   await expect(video).toHaveAttribute('poster', '/media/sourcemender-functional-walkthrough-poster.png')
   expect(await video.getAttribute('autoplay')).toBeNull()
-  await expect(video.locator('source')).toHaveAttribute('src', '/media/sourcemender-functional-walkthrough-64s.mp4')
+  await expect(video).toHaveAttribute('width', '1920')
+  await expect(video).toHaveAttribute('height', '1080')
+  await expect(video.locator('source')).toHaveAttribute('src', '/media/sourcemender-judge-demo-playwright-only-64s.mp4')
   await expect(video.locator('track')).toHaveAttribute('kind', 'captions')
   await expect(video.locator('track')).toHaveAttribute('src', '/media/sourcemender-functional-walkthrough-64s.en.vtt')
 
   // The served files actually resolve locally.
   for (const url of [
-    '/media/sourcemender-functional-walkthrough-64s.mp4',
+    '/media/sourcemender-judge-demo-playwright-only-64s.mp4',
     '/media/sourcemender-functional-walkthrough-64s.en.vtt',
     '/media/sourcemender-functional-walkthrough-poster.png',
   ]) {

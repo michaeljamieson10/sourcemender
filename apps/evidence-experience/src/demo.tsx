@@ -477,7 +477,7 @@ export function DemoRun({ onOpenExcerpt }: { onOpenExcerpt: (fieldKey: string) =
 
       <div className="demo-watch">
         <div className="demo-watch-copy">
-          <span className="demo-watch-chip">64-second functional walkthrough</span>
+          <span className="demo-watch-chip">64-second Playwright walkthrough</span>
           <h3 id="walkthrough-title">Prefer to watch it run?</h3>
           <p>
             A recorded pass of this exact replay — Run, the approval decision, a source excerpt,
@@ -494,12 +494,12 @@ export function DemoRun({ onOpenExcerpt }: { onOpenExcerpt: (fieldKey: string) =
           controls
           playsInline
           preload="metadata"
-          width={1440}
-          height={900}
+          width={1920}
+          height={1080}
           poster="/media/sourcemender-functional-walkthrough-poster.png"
           aria-labelledby="walkthrough-title"
         >
-          <source src="/media/sourcemender-functional-walkthrough-64s.mp4" type="video/mp4" />
+          <source src="/media/sourcemender-judge-demo-playwright-only-64s.mp4" type="video/mp4" />
           <track
             kind="captions"
             src="/media/sourcemender-functional-walkthrough-64s.en.vtt"

@@ -22,8 +22,11 @@ recorded 64-second pass of it — narrated and captioned — is embedded beside
 it and served entirely from this repository:
 
 - canonical local media: `public/media/sourcemender-functional-walkthrough-64s.mp4`
-  (byte-identical to the preferred candidate-04 cut, see the provenance
-  sidecar next to it), with a poster still and WebVTT captions
+  preserves the preferred candidate-04 source cut
+- submission-ready local media:
+  `public/media/sourcemender-judge-demo-playwright-only-64s.mp4` is the 1080p
+  Playwright-only judge cut embedded by the application, with its provenance
+  sidecar next to it and the same poster still and WebVTT captions
 - authoritative review copy and receipts:
   `review/2026-08-18-react-candidate-04-functional-demo/`
 

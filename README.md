@@ -12,12 +12,18 @@ evidence and replays the validator instead of trusting a receipt.
 
 ## Demo video
 
-Watch the official 2:42 judge demo,
-[SourceMender: A Deterministic Gate for Self-Healing Scrapers](https://www.youtube.com/watch?v=Ia-rhxeVdFU).
-It is below the submission form's three-minute limit and has been verified signed
-out with a processed 1080p rendition. YouTube exposes automatic English captions;
-the separately preserved delivery package also contains the reviewed English SRT,
-source hashes, and reproducible edit ranges.
+[![Play the 64-second SourceMender Playwright walkthrough](apps/evidence-experience/public/media/sourcemender-functional-walkthrough-poster.png)](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)
+
+▶ **[Play the 64-second Playwright-only judge walkthrough](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)**
+
+The front-page demo is the complete Run → Approve → Verify walkthrough. It is
+checked into this repository as a browser-compatible 1080p H.264 MP4, includes
+English captions in the interactive evidence experience, and contains no
+MiniMax/H3 animation or other generated interstitial.
+
+The earlier 2:42 judge demo,
+[SourceMender: A Deterministic Gate for Self-Healing Scrapers](https://www.youtube.com/watch?v=Ia-rhxeVdFU),
+remains available on YouTube.
 
 The longer 6:32 Bright Data presentation,
 [SourceMender: The Scraper That Heals Itself](https://www.youtube.com/watch?v=I7_fNpiN6uQ),
@@ -30,15 +36,13 @@ the current [readiness audit](docs/submission-readiness.source-notes.md) and
 A self-contained alternative lives in this repository: the interactive React
 evidence experience replays the verified live run (Run → Approve → Verify),
 and embeds a narrated, captioned
-[64-second functional walkthrough](apps/evidence-experience/public/media/sourcemender-functional-walkthrough-64s.mp4)
+[64-second Playwright-only judge walkthrough](apps/evidence-experience/public/media/sourcemender-judge-demo-playwright-only-64s.mp4?raw=1)
 served locally from
 [apps/evidence-experience/public/media/](apps/evidence-experience/public/media/),
-with provenance and receipts in
+with its checked-in provenance alongside it and the source-review receipts in
 [the candidate-04 review set](apps/evidence-experience/review/2026-08-18-react-candidate-04-functional-demo/README.md).
 The long presentation stays on YouTube; the short functional demo needs no
 network at all.
-
-![SourceMender live Bright Data repair report showing the six-stage run journey, four fields repaired, and fourteen checks verified](docs/assets/2026-08-18-live-report-v3-hero.png)
 
 The additive [interactive evidence experience](apps/evidence-experience/README.md)
 rebuilds that same verified run as a React interface: a playable five-stage
