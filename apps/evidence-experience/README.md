@@ -85,7 +85,7 @@ npm run preview
 npm test
 ```
 
-The Playwright suite (30 checks across desktop and mobile projects) exercises
+The Playwright suite (44 checks across desktop and mobile projects) exercises
 the complete five-stage flow, the keyboard tablist, stage deep links, timed
 auto-play, the measured chronology, field filtering, excerpt paging in the
 source-evidence drawer, verification filtering and expand-all, the proof

@@ -5,7 +5,7 @@
     "surface": "report",
     "title": "SourceMender Submission Readiness",
     "description": "An evidence-backed readiness check for the Into the Scrape-Verse submission.",
-    "generatedAt": "2026-08-22T12:07:24Z",
+    "generatedAt": "2026-08-22T17:35:47Z",
     "charts": [
       {
         "id": "readiness_chart",
@@ -84,7 +84,7 @@
         "id": "executive_summary",
         "type": "markdown",
         "sourceId": "submission_readiness_audit",
-        "body": "## Executive Summary\n\n- **The engineering package is green.** The full Rust submission gate, React production build, Playwright suite (43 passed, 1 intentional mobile skip), dependency audits, repository integrity check, and full-history secret scan all passed on August 22.\n- **The video gate is closed.** The live form requires a YouTube demo no longer than three minutes. The 2:41.917 judge cut is live unlisted, signed-out accessible, processed at 1080p, and exposes automatic English captions; the reviewed human-authored SRT and media provenance remain in the local delivery package. The existing 6:32 film is supplementary long-form material.\n- **Registration is confirmed.** The Google Forms receipt records Michael Jamieson as an individual entrant with team name Solo.\n- **Two owner-controlled gates remain.** Explicitly make the repository public and file the open form with the owner's required first-person feedback.\n- **The honest verdict is engineering-ready, not submitted.** The form gives an exact deadline of 8 p.m. BST on Sunday, August 23, 2026 (19:00 UTC); submit early and retain the emailed response copy."
+        "body": "## Executive Summary\n\n- **The engineering package is green.** The full Rust submission gate, React production build, Playwright suite (43 passed, 1 intentional mobile skip), dependency audits, repository integrity check, and full-history secret scan all passed on August 22.\n- **The video gate is closed.** The live form requires a YouTube demo no longer than three minutes. The 64-second Playwright walkthrough is live unlisted, signed-out accessible, processed at 1080p, and exposes automatic English captions; the exact MP4, reviewed WebVTT captions, and media provenance are checked into the repository. The 6:32 film remains the supplementary explanation-first presentation.\n- **Registration is confirmed.** The Google Forms receipt records Michael Jamieson as an individual entrant with team name Solo.\n- **Two owner-controlled gates remain.** Explicitly make the repository public and file the open form with the owner's required first-person feedback.\n- **The honest verdict is engineering-ready, not submitted.** The form gives an exact deadline of 8 p.m. BST on Sunday, August 23, 2026 (19:00 UTC); submit early and retain the emailed response copy."
       },
       {
         "id": "readiness_visual_intro",
@@ -135,7 +135,7 @@
   },
   "snapshot": {
     "version": 1,
-    "generatedAt": "2026-08-22T12:07:24Z",
+    "generatedAt": "2026-08-22T17:35:47Z",
     "status": "ready",
     "datasets": {
       "readiness_counts": [
@@ -193,7 +193,7 @@
           "order": 6,
           "requirement": "Demo video",
           "status": "Ready",
-          "evidence": "The 2:41.917 demo is live unlisted, signed-out accessible, processed at 1080p, and exposes automatic English captions; its reviewed SRT and provenance remain preserved locally."
+          "evidence": "The 64-second Playwright walkthrough is live unlisted, signed-out accessible, processed at 1080p, and exposes automatic English captions; its exact MP4, reviewed WebVTT captions, and provenance are checked into the repository."
         },
         {
           "order": 7,
@@ -239,7 +239,7 @@
         "engine": "sqlite",
         "language": "sql",
         "description": "Counts the eleven reviewed requirement rows by their audited readiness status.",
-        "executed_at": "2026-08-22T12:07:24Z",
+        "executed_at": "2026-08-22T17:35:47Z",
         "sql": "WITH requirement_status(status) AS (VALUES ('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Ready'),('Private by instruction'),('Ready'),('Submission pending')) SELECT status, COUNT(*) AS count, CAST(COUNT(*) AS REAL) / (SELECT COUNT(*) FROM requirement_status) AS share, (SELECT COUNT(*) FROM requirement_status) AS total_reviewed FROM requirement_status GROUP BY status ORDER BY count DESC, status;"
       }
     }

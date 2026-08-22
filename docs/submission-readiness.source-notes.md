@@ -1,6 +1,6 @@
 # SourceMender submission-readiness source notes
 
-Audit snapshot: August 22, 2026 at 12:07 UTC.
+Audit snapshot: August 22, 2026 at 17:35 UTC.
 
 ## Reporting job
 
@@ -36,13 +36,14 @@ track selection, and required first-person product feedback.
 ## Repository and evidence reviewed
 
 - Repository: <https://github.com/michaeljamieson10/sourcemender>
-- Audit base commit: `50b4a6937eac371fde232b2d9e0dc7512aef08b1`
+- Audit base commit: `54bffd9e15a065cd1cc052c3684d9686ab777f6c`
 - Repository created: August 17, 2026 at 15:28 UTC.
 - First commit: August 17, 2026 at 15:27 UTC.
 - Long-form 4K demo: <https://www.youtube.com/watch?v=I7_fNpiN6uQ>
-- Submission demo: <https://www.youtube.com/watch?v=Ia-rhxeVdFU>, a 2:41.917
-  1080p cut with a separately preserved English SRT, source hashes, exact edit
-  ranges, and rebuild scripts.
+- Submission demo: <https://www.youtube.com/watch?v=I-wdyLsXuuA>, the 64.120-second
+  1080p Playwright-only Run → Approve → Verify walkthrough. The exact MP4,
+  English WebVTT captions, source hashes, and provenance are checked in under
+  `apps/evidence-experience/public/media/`.
 - Custom Scraper Studio collector: `c_msxk8bqf29gzigb16j`.
 - Live accepted document:
   `evidence/live-bright-data/2026-08-17-competition-heal-proof-02/sourcemender/signal/runs/run-20260817-182340/document.json`
@@ -80,14 +81,15 @@ track selection, and required first-person product feedback.
   metadata confirms `visibility: private` at the audit base commit.
 - The existing unlisted 4K film is 6 minutes 32 seconds and therefore exceeds the
   submission form's new three-minute limit.
-- The new submission cut is 2:41.917, H.264 1920 by 1080 at 24 fps with AAC 48 kHz
-  stereo. It passed full decode, measures -16.6 LUFS integrated with a -1.3 dBFS
-  true peak, and carries an English SRT track. Its SHA-256 is
-  `5e3cbf78cf6297f1e8cd9433ab68a45d0557f150964ba4a1d1f9e162daf4147f`.
+- The submission cut is 64.120 seconds, H.264 1920 by 1080 at 25 fps with AAC
+  48 kHz stereo. It passed full decode, measures -19.5 LUFS integrated with a
+  -1.2 dBFS true peak, and has a reviewed 18-cue English WebVTT track. Its
+  SHA-256 is
+  `bab540cb74274c31414ece76cfef02fa585708f907f7af892beb6010d8f1d5a1`.
 - The short demo is live unlisted, signed-out accessible, embeddable, and fully
   processed. YouTube exposes a 1080p rendition and automatic English captions;
-  the reviewed human-authored SRT remains in the local delivery package rather
-  than as a manually uploaded YouTube track.
+  the reviewed human-authored WebVTT remains checked in and active in the local
+  interactive player.
 
 ## Claim boundaries
 

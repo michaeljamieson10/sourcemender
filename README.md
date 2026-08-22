@@ -33,10 +33,6 @@ YouTube version contains no MiniMax/H3 animation or other generated
 interstitial. The exact H.264 MP4 remains checked into this repository for the
 offline interactive evidence experience, where English captions are included.
 
-The earlier 2:42 judge demo,
-[SourceMender: A Deterministic Gate for Self-Healing Scrapers](https://www.youtube.com/watch?v=Ia-rhxeVdFU),
-remains available on YouTube.
-
 The 4K presentation master is intentionally kept outside this source
 repository; the repository contains the deterministic collection, repair, and
 verification code used by both demos. See the current
